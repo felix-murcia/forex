@@ -40,7 +40,7 @@ def _resolver(barras, k, orden, entrada, spread_precio, pip, tol):
     return None
 
 
-def _paso(barras):
+def paso_de(barras):
     return float(barras["t"][1] - barras["t"][0])
 
 
@@ -55,7 +55,7 @@ class Punto:
 
 def puntos_h1(h1, calentamiento):
     """Un punto por vela H1 cerrada: se decide a su cierre y se entra en la apertura de la siguiente."""
-    paso = _paso(h1)
+    paso = paso_de(h1)
     return [Punto(float(h1["t"][i] + paso), float(h1["t"][i + 1]), float(h1["o"][i + 1]), i)
             for i in range(calentamiento, len(h1["t"]) - 1)]
 
@@ -68,7 +68,7 @@ def simular_puntos(puntos, h1, fino, decidir, *, pip, spread_pips, comision_lote
     cubran la entrada, se resuelve con las H1 posteriores a ella: nunca con datos anteriores a la entrada.
     """
     spread, tol = spread_pips * pip, tolerancia_pips * pip
-    paso = _paso(h1)
+    paso = paso_de(h1)
     ops, libre_desde = [], -np.inf
     for p in puntos:
         if p.t_decision < libre_desde:
@@ -84,7 +84,7 @@ def simular_puntos(puntos, h1, fino, decidir, *, pip, spread_pips, comision_lote
             if k < len(fino["t"]) and fino["t"][k] - t_ap < paso:
                 res = _resolver(fino, k, orden, entrada, spread, pip, tol)
                 if res is not None:
-                    resolucion, t_cierre = "M1", float(fino["t"][res[2]] + _paso(fino))
+                    resolucion, t_cierre = "M1", float(fino["t"][res[2]] + paso_de(fino))
         if res is None:
             res = _resolver(h1, int(np.searchsorted(h1["t"], t_ap)), orden, entrada, spread, pip, tol)
             resolucion = "H1"
