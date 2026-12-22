@@ -228,13 +228,33 @@ def test_probar_puntos_con_puntos_h1_da_lo_mismo_que_probar():
     assert a["resumen"] == b["resumen"] and a["tramos"] == b["tramos"]
 
 
+def h1_con_ondas(horas=300):
+    indice = pd.date_range("2026-01-05 00:00", periods=horas, freq="1h")
+    c = pd.Series(1.1 + 0.0003 * np.arange(horas) + 0.003 * np.sin(np.arange(horas) / 5), index=indice)
+    return pd.DataFrame({"open": c, "high": c + 0.0005, "low": c - 0.0005, "close": c})
+
+
+def adx_por_bloque(h1):
+    """ADX de cada bloque H4, indexado por la hora en que el bloque empieza."""
+    from src.domain.indicadores import adx
+    h4 = h1.resample("4h").agg({"high": "max", "low": "min", "close": "last"}).dropna()
+    return pd.Series(adx(h4["high"], h4["low"], h4["close"], 14), index=h4.index)
+
+
 def test_adx_h4_no_usa_la_h4_en_formacion():
     from src.application.probador import adx_h4_por_barra
+    h1 = h1_con_ondas()
+    serie, bloques = adx_h4_por_barra(h1, 14), adx_por_bloque(h1)
+    assert len(serie) == len(h1)
+    # la vela de las 06:00 cierra a las 07:00: la H4 de las 04:00 aún se está formando
+    assert serie[pd.Timestamp("2026-01-12 06:00")] == bloques[pd.Timestamp("2026-01-12 00:00")]
+    assert serie[pd.Timestamp("2026-01-12 04:00")] == serie[pd.Timestamp("2026-01-12 06:00")]
 
-    indice = pd.date_range("2026-01-05 00:00", periods=200, freq="1h")
-    c = pd.Series(1.1 + 0.0003 * pd.RangeIndex(200), index=indice)
-    h = pd.DataFrame({"open": c, "high": c + 0.0005, "low": c - 0.0005, "close": c})
-    serie = adx_h4_por_barra(h, 14)
-    assert len(serie) == 200
-    # dentro de una misma H4 el valor no cambia: solo cuenta la H4 ya cerrada
-    assert serie.iloc[149] == serie.iloc[150] == serie.iloc[151] and serie.iloc[149] == serie.iloc[149]
+
+def test_adx_h4_cuenta_la_h4_que_cierra_justo_con_la_vela():
+    from src.application.probador import adx_h4_por_barra
+    h1 = h1_con_ondas()
+    serie, bloques = adx_h4_por_barra(h1, 14), adx_por_bloque(h1)
+    # la vela de las 07:00 cierra a las 08:00, a la vez que la H4 de las 04:00: la operativa ya la cuenta
+    assert serie[pd.Timestamp("2026-01-12 07:00")] == bloques[pd.Timestamp("2026-01-12 04:00")]
+    assert serie[pd.Timestamp("2026-01-12 07:00")] != serie[pd.Timestamp("2026-01-12 06:00")]

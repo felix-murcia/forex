@@ -111,7 +111,11 @@ class DecisorHistorico:
 
 
 def adx_h4_por_barra(h1: pd.DataFrame, periodo_wilder: int) -> pd.Series:
-    """ADX de la última H4 ya cerrada, para cada vela H1 (la H4 en formación no cuenta)."""
+    """ADX de la última H4 ya cerrada cuando cierra cada vela H1, que es cuando la operativa decide.
+
+    Una H4 cuenta desde el instante en que cierra, también para la vela que cierra con ella (la H4 en formación no)."""
     h4 = h1.resample("4h").agg({"high": "max", "low": "min", "close": "last"}).dropna()
-    serie = pd.Series(adx(h4["high"], h4["low"], h4["close"], periodo_wilder), index=h4.index)
-    return serie.shift(1).reindex(h1.index, method="ffill")
+    h4_cerrada = pd.Series(adx(h4["high"], h4["low"], h4["close"], periodo_wilder), index=h4.index + pd.Timedelta("4h"))
+    serie = h4_cerrada.reindex(h1.index + pd.Timedelta(hours=1), method="ffill")
+    serie.index = h1.index
+    return serie
