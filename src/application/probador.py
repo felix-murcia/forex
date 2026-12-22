@@ -69,7 +69,7 @@ class DecisorHistorico:
         adx_h4 = float(self._adx.iloc[i])
         precio = apertura + (self._spread * c.par.pip_size if direccion == 1 else 0.0)
         mercado = Mercado(ventana, None if np.isnan(adx_h4) else adx_h4, int(self._h1.index[i + 1].hour),
-                          self._spread, precio, cambio, self._estado)
+                          self._spread, precio, cambio, self._estado, h1_actual=ventana)
         d = decidir(mercado, c)
         if d.operacion is None or not d.operacion.ok:
             return None

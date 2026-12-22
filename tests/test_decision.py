@@ -23,7 +23,8 @@ def h1(cierres):
 
 
 def mercado(cierres, **cambios):
-    base = dict(h1=h1(cierres), adx_h4=0.5, hora_broker=12, spread_pips=0.5, precio=cierres[-1],
+    cerradas = h1(cierres)
+    base = dict(h1=cerradas, h1_actual=cerradas, adx_h4=0.5, hora_broker=12, spread_pips=0.5, precio=cierres[-1],
                 divisa_por_eur=1.10, estado=SANA)
     return Mercado(**{**base, **cambios})
 
@@ -51,6 +52,36 @@ def test_los_filtros_y_la_cuenta_se_acumulan_como_motivos():
     assert any("horario" in m for m in d.motivos)
     assert any("spread" in m for m in d.motivos)
     assert any("por par" in m for m in d.motivos)
+
+
+def test_con_h1_actual_igual_a_h1_la_decision_no_cambia():
+    import hashlib
+    filas = []
+    for n in range(60, 160):
+        d = decidir(mercado(ONDAS[:n]), config())
+        op = d.operacion
+        filas.append((d.direccion, tuple(d.motivos),
+                      None if op is None else (op.ok, op.lotes, round(op.sl_pips, 6), round(op.tp_pips, 6))))
+    # huella calculada con la decisión anterior a existir h1_actual
+    assert hashlib.sha1(repr(filas).encode()).hexdigest() == "a48e30970f9848d882d865368438a70900ee3827"
+
+
+def test_rsi_y_extension_salen_de_la_vela_actual_y_el_gatillo_de_las_cerradas():
+    n = next(n for n in range(60, 160) if (d := decidir(mercado(ONDAS[:n]), config(rsi_hasta(0.9)))).operacion
+             and d.operacion.ok and d.direccion == 1)
+    cerradas = h1(ONDAS[:n])
+    salto = ONDAS[n - 1] + 0.5  # la vela en formación se dispara: el RSI sube casi a 1
+    parcial = pd.DataFrame({"high": [salto + 0.0005], "low": [salto - 0.0005], "close": [salto]},
+                           index=[cerradas.index[-1] + pd.Timedelta(hours=1)])
+    actual = pd.concat([cerradas, parcial])
+    d = decidir(mercado(ONDAS[:n], h1_actual=actual), config(rsi_hasta(0.9)))
+    assert d.direccion == 1 and d.operacion is None
+    assert any("por encima del rango" in m for m in d.motivos)
+
+
+def rsi_hasta(maximo):
+    return ParametrosFiltros(hora_desde=0, hora_hasta=24, spread_max_pips=100.0, rsi_min_compra=0.0, rsi_max_compra=maximo,
+                             rsi_min_venta=0.0, rsi_max_venta=100.0, agotamiento_max_atr=100.0)
 
 
 def test_busca_una_vela_donde_todo_se_cumple_y_prepara_la_operacion():
