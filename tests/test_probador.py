@@ -49,6 +49,90 @@ def test_a_orden_traduce_la_operacion_con_los_bloqueos_del_ea():
     assert o.bloqueos[0][0] == pytest.approx(12.0 / 1.8)
 
 
+VENTANA = 100
+
+
+def serie_h1(cierres):
+    indice = pd.date_range("2026-01-05 00:00", periods=len(cierres), freq="1h")
+    c = pd.Series(cierres, index=indice, dtype=float)
+    return pd.DataFrame({"open": c.shift(1).fillna(c.iloc[0]), "high": c + 0.0005, "low": c - 0.0005, "close": c})
+
+
+def decisor(h1, cambio=1.10, adx=0.5, conf=None, equity=1000.0):
+    from falsos import ONDAS  # noqa: F401  (tests/ está en el path)
+    from src.application.probador import DecisorHistorico
+    from src.domain.salidas import ParametrosSalida
+    from falsos import configuracion
+
+    return DecisorHistorico(h1, pd.Series(adx, index=h1.index), pd.Series(cambio, index=h1.index),
+                            conf or configuracion(), ParametrosSalida(12.0, 0.75, 3.3, 0.25, 15.0),
+                            velas_h1=VENTANA, spread_pips=0.5, equity_eur=equity)
+
+
+def primera_orden(d, h1):
+    for i in range(VENTANA - 1, len(h1) - 1):
+        o = d(i, float(h1["open"].iloc[i + 1]))
+        if o is not None:
+            return i, o
+    pytest.fail("ninguna vela de la serie produjo una orden")
+
+
+def test_el_decisor_usa_solo_las_ultimas_velas_h1_de_la_operativa():
+    from falsos import ONDAS
+    h1 = serie_h1(ONDAS)
+    i, orden = primera_orden(decisor(h1), h1)
+    recortado = h1.iloc[i - VENTANA + 1:]  # lo que vería la operativa con velas_h1 = VENTANA
+    mismo = decisor(recortado)(VENTANA - 1, float(recortado["open"].iloc[VENTANA]))
+    assert mismo == orden and orden.direccion in (1, -1) and orden.lotes >= 0.01
+
+
+def test_el_decisor_entra_con_el_spread_en_compra_y_a_bid_en_venta():
+    from falsos import ONDAS
+    h1 = serie_h1(ONDAS)
+    i, orden = primera_orden(decisor(h1), h1)
+    # la misma señal con spread mayor mueve el precio de entrada y, con él, el stop/lote: la orden cambia
+    from src.application.probador import DecisorHistorico
+    from src.domain.salidas import ParametrosSalida
+    from falsos import configuracion
+    ancho = DecisorHistorico(h1, pd.Series(0.5, index=h1.index), pd.Series(1.10, index=h1.index), configuracion(),
+                             ParametrosSalida(12.0, 0.75, 3.3, 0.25, 15.0), velas_h1=VENTANA, spread_pips=40.0,
+                             equity_eur=1000.0)
+    assert ancho(i, float(h1["open"].iloc[i + 1])) != orden
+
+
+def test_la_hora_es_la_de_la_vela_donde_se_entra():
+    from dataclasses import replace
+    from falsos import ONDAS, ABIERTO, configuracion
+    h1 = serie_h1(ONDAS)
+    i, _ = primera_orden(decisor(h1), h1)
+    hora = h1.index[i + 1].hour
+    cerrada = replace(configuracion(), filtros=replace(ABIERTO, hora_desde=0, hora_hasta=hora))  # excluye `hora`
+    assert decisor(h1, conf=cerrada)(i, float(h1["open"].iloc[i + 1])) is None
+
+
+def test_sin_tipo_eur_en_la_vela_no_abre_y_se_cuenta():
+    from falsos import ONDAS
+    h1 = serie_h1(ONDAS)
+    i, _ = primera_orden(decisor(h1), h1)
+    sin_cambio = decisor(h1, cambio=float("nan"))
+    assert sin_cambio(i, float(h1["open"].iloc[i + 1])) is None
+    assert sin_cambio.sin_dato["tipo_eur"] == 1
+
+
+def test_sin_adx_h4_no_abre_porque_lateral_no_se_puede_decidir():
+    from falsos import ONDAS
+    h1 = serie_h1(ONDAS)
+    i, _ = primera_orden(decisor(h1), h1)
+    assert decisor(h1, adx=float("nan"))(i, float(h1["open"].iloc[i + 1])) is None
+
+
+def test_el_decisor_no_acepta_velas_anteriores_a_su_ventana():
+    from falsos import ONDAS
+    h1 = serie_h1(ONDAS)
+    with pytest.raises(ValueError, match="ventana"):
+        decisor(h1)(VENTANA - 2, 1.1)
+
+
 def test_adx_h4_no_usa_la_h4_en_formacion():
     from src.application.probador import adx_h4_por_barra
 
