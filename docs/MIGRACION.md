@@ -197,3 +197,17 @@ Probador de V3 (`python -m src.infrastructure.cli.probar PAR --desde 2025-01-01 
 Puntos saltados por falta de M1: ~2 % (467 en EURUSD, 535 en USDJPY de ~24 000); sin datos de conversión a EUR perdidos.
 
 Lectura: ninguna variante es rentable en los dos pares a la vez (A −115 € en 232 ops; B −44 € en 441; C −75 € en 399). B y C operan el doble, pero la diferencia por operación (−0,50 / −0,10 / −0,19 €) está dentro del ruido con ~200–440 operaciones, y los tramos no son estables (EURUSD B: −16 y +44; USDJPY B: −65 y −7). **No hay evidencia de que operar dentro de la vela mejore a A.** Limitaciones: un solo año, spread fijo estimado con un día de datos, y el desfase conocido de `adx_h4_por_barra` (el probador usa la H4 anterior a la que contiene cada H1; la operativa ya cuenta la H4 que acaba de cerrar), que afecta por igual a las tres variantes.
+
+#### Repetición tras corregir el ADX H4 (2026-12-22)
+`adx_h4_por_barra` usaba para la vela que cierra junto con una H4 la H4 anterior; la operativa ya cuenta la que acaba de cerrar. Con datos reales de EURUSD (ene–feb 2025) difería en el 25 % de las velas (horas 3, 7, 11, 15, 19 y 23); corregido, 0 %. Solo interviene en el filtro de lateral. Mismas condiciones que la tabla anterior:
+
+| Par | Variante | Ops | Total € antes → después | Media €/op | Tramos (ops / €) |
+|---|---|---|---|---|---|
+| EURUSD | A | 112 | −95,0 → −95,0 | −0,85 | 56 / −11,5 · 56 / −83,5 |
+| EURUSD | B 15 | 220 | +27,7 → +27,5 | +0,12 | 110 / −16,4 · 110 / +43,9 |
+| EURUSD | C 15 | 198 | −37,5 → −37,7 | −0,19 | 99 / −33,4 · 99 / −4,3 |
+| USDJPY | A | 119 (antes 120) | −19,7 → −22,9 | −0,19 | 59 / +5,2 · 60 / −28,1 |
+| USDJPY | B 15 | 221 | −71,6 → −71,6 | −0,32 | 110 / −64,8 · 111 / −6,8 |
+| USDJPY | C 15 | 201 | −37,4 → −37,4 | −0,19 | 100 / −43,6 · 101 / +6,1 |
+
+Conclusión sin cambios: el desfase no explicaba nada; ninguna variante es rentable en ambos pares y las diferencias entre A, B y C siguen dentro del ruido.
