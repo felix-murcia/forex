@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from src.infrastructure.config import NOMBRES, ConfigError, cargar, leer_env
+from src.infrastructure.config import NOMBRES, NOMBRES_PROBADOR, ConfigError, cargar, cargar_probador, leer_env
 
 EJEMPLO = Path(__file__).resolve().parent.parent / ".env.example"
 
@@ -52,13 +52,39 @@ def test_leer_env_ignora_comentarios_y_quita_comillas(tmp_path):
 
 def test_env_example_documenta_cada_parametro_con_un_comentario_encima():
     lineas = EJEMPLO.read_text().splitlines()
-    for nombre in NOMBRES:
+    for nombre in NOMBRES + NOMBRES_PROBADOR:
         pos = next(i for i, l in enumerate(lineas) if l.startswith(f"{nombre}="))
         assert pos > 0 and lineas[pos - 1].startswith("#"), nombre
 
 
 def test_env_example_no_tiene_parametros_que_nadie_lee():
-    assert set(leer_env(EJEMPLO)) == set(NOMBRES)
+    assert set(leer_env(EJEMPLO)) == set(NOMBRES) | set(NOMBRES_PROBADOR)
+
+
+def test_la_operativa_arranca_sin_los_parametros_del_probador(tmp_path):
+    e = entorno(tmp_path)
+    for nombre in NOMBRES_PROBADOR:
+        del e[nombre]
+    cargar(e)
+
+
+def test_los_parametros_del_probador_se_leen_aparte(tmp_path):
+    p = cargar_probador(entorno(tmp_path))
+    assert p.equity_eur > 0 and p.tramos > 0
+    assert p.spreads_pips["EURUSD"] > 0 and p.spreads_pips["USDJPY"] > 0
+
+
+def test_si_falta_un_parametro_del_probador_no_arranca_y_dice_cual(tmp_path):
+    e = entorno(tmp_path)
+    del e["PROBADOR_EQUITY_EUR"]
+    with pytest.raises(ConfigError, match="PROBADOR_EQUITY_EUR"):
+        cargar_probador(e)
+
+
+@pytest.mark.parametrize("spreads", ["no es json", "[1, 2]", "{}", '{"EURUSD": 0}', '{"EURUSD": "ancho"}'])
+def test_spreads_del_probador_mal_formados_no_arrancan(tmp_path, spreads):
+    with pytest.raises(ConfigError, match="PROBADOR_SPREADS_PIPS"):
+        cargar_probador(entorno(tmp_path, PROBADOR_SPREADS_PIPS=spreads))
 
 
 def test_el_ejemplo_trae_la_tabla_de_pares_y_los_datos_de_la_api(tmp_path):

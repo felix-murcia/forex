@@ -135,7 +135,7 @@ async def ciclo(repo: Repositorio, puente: PuenteMercado, pares: Mapping[str, Pa
     estado = await estado_cuenta(puente, pares, s.simbolo, direccion, equity, inicio, maxima)
     cambio = float((await puente.velas(par.simbolo_eur, "H1", 1))["close"].iloc[-1])
     mercado = Mercado(h1, _adx_h4(h4, c.periodo_wilder), ahora.hour, spread, s.ask if direccion == 1 else s.bid,
-                      cambio, estado)
+                      cambio, estado, h1_actual=h1)
     d = decidir(mercado, c)
     if d.operacion is None or not d.operacion.ok:
         return await _responder(repo, id_ciclo, s, spread, hold(*d.motivos))

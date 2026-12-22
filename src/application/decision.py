@@ -25,13 +25,14 @@ class Configuracion:
 
 @dataclass(frozen=True)
 class Mercado:
-    h1: pd.DataFrame            # velas H1 hasta la actual (high, low, close)
+    h1: pd.DataFrame            # velas H1 cerradas (high, low, close): dan el gatillo, el lateral y los niveles
     adx_h4: Optional[float]
     hora_broker: int
     spread_pips: Optional[float]
     precio: float               # precio de entrada (ask si compra, bid si vende)
     divisa_por_eur: float
     estado: EstadoCuenta
+    h1_actual: pd.DataFrame     # las mismas velas y, si se decide dentro de la hora, la vela en formación: dan ATR, EMA y RSI
 
 
 @dataclass(frozen=True)
@@ -45,8 +46,10 @@ def decidir(m: Mercado, c: Configuracion) -> Decision:
     direccion = direccion_gatillo(m.h1, c.periodo_wilder)
     if direccion == 0:
         return Decision(0, None, ["sin señal"])
-    alto, bajo, cierre = m.h1["high"], m.h1["low"], m.h1["close"]
-    rango = float(atr(alto, bajo, cierre, c.periodo_wilder)[-1])
+    alto, bajo = m.h1["high"], m.h1["low"]
+    actual = m.h1_actual
+    cierre = actual["close"]
+    rango = float(atr(actual["high"], actual["low"], cierre, c.periodo_wilder)[-1])
     media = float(ema(cierre.to_numpy(), c.ema_periodo)[-1])
     ultimo = float(cierre.iloc[-1])
     extension = (ultimo - media) / rango if rango > 0 else None

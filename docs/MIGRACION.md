@@ -181,3 +181,33 @@ Pendiente para la tarea 5: el `.env` real tiene `HISTORICOS_DIR` apuntando a `re
 
 ### Fase 2: ventana de entrada (2026-12-22)
 La operativa decidía con la última vela H1 cerrada, pero el EA consulta cada par cada ~5 min (mediana medida en `audit_log`, 24 h, uniforme a lo largo de la hora), así que una señal podía abrir en cualquier minuto de la hora o reabrir tras un TP dentro de la misma hora. El probador solo entra en la apertura de la vela siguiente. Ahora `ciclo` solo decide dentro de `VENTANA_ENTRADA_MIN` minutos tras el cierre de la vela (`dentro_de_ventana`: incluye el cierre, excluye su final); fuera, responde HOLD con «fuera de ventana de entrada: N min tras el cierre (máx. M)» sin consultar cuenta ni posiciones. `.env.example` lleva 10 (dos consultas por par con el intervalo medido); el valor debe ser ≥ intervalo del EA. Efecto esperado: la operativa deja de abrir en los 50 minutos siguientes a la ventana; las operaciones que sigan abriendo lo hacen en el mismo punto que el probador, con precio de unos minutos después en lugar de la apertura de la vela.
+
+### Fase 3: medición de A, B y C (2026-12-22)
+Probador de V3 (`python -m src.infrastructure.cli.probar PAR --desde 2025-01-01 --hasta 2026-01-01 --variante X [--cada-min 15]`), un año (2025), M1 reales para resolver SL/TP, equity fijo 1000 €, spread fijo por par (EURUSD 0,4; USDJPY 0,9: media de `audit_log`, solo ~24 h), cambio a EUR real desde el H1 de EURUSD/EURJPY. A = decide al cierre de cada H1 (la operativa de hoy); B = cada 15 min con la vela en formación también para el gatillo y el lateral; C = cada 15 min con la vela en formación solo para ATR, EMA y RSI.
+
+| Par | Variante | Ops | Ganadoras | Total € | Media €/op | Peor caída € | Tramos (ops / €) | Compra € | Venta € |
+|---|---|---|---|---|---|---|---|---|---|
+| EURUSD | A | 112 | 51 | −95,0 | −0,85 | −129,9 | 56 / −11,5 · 56 / −83,5 | −84,0 | −11,0 |
+| EURUSD | B 15 | 220 | 123 | +27,7 | +0,13 | −69,3 | 110 / −16,3 · 110 / +43,9 | −33,6 | +61,2 |
+| EURUSD | C 15 | 198 | 104 | −37,5 | −0,19 | −71,1 | 99 / −33,2 · 99 / −4,3 | −46,0 | +8,5 |
+| USDJPY | A | 120 | 62 | −19,7 | −0,16 | −75,0 | 60 / +0,4 · 60 / −20,1 | −19,2 | −0,5 |
+| USDJPY | B 15 | 221 | 112 | −71,6 | −0,32 | −104,7 | 110 / −64,8 · 111 / −6,8 | −20,3 | −51,2 |
+| USDJPY | C 15 | 201 | 104 | −37,4 | −0,19 | −79,0 | 100 / −43,6 · 101 / +6,1 | −14,6 | −22,9 |
+
+Puntos saltados por falta de M1: ~2 % (467 en EURUSD, 535 en USDJPY de ~24 000); sin datos de conversión a EUR perdidos.
+
+Lectura: ninguna variante es rentable en los dos pares a la vez (A −115 € en 232 ops; B −44 € en 441; C −75 € en 399). B y C operan el doble, pero la diferencia por operación (−0,50 / −0,10 / −0,19 €) está dentro del ruido con ~200–440 operaciones, y los tramos no son estables (EURUSD B: −16 y +44; USDJPY B: −65 y −7). **No hay evidencia de que operar dentro de la vela mejore a A.** Limitaciones: un solo año, spread fijo estimado con un día de datos, y el desfase conocido de `adx_h4_por_barra` (el probador usa la H4 anterior a la que contiene cada H1; la operativa ya cuenta la H4 que acaba de cerrar), que afecta por igual a las tres variantes.
+
+#### Repetición tras corregir el ADX H4 (2026-12-22)
+`adx_h4_por_barra` usaba para la vela que cierra junto con una H4 la H4 anterior; la operativa ya cuenta la que acaba de cerrar. Con datos reales de EURUSD (ene–feb 2025) difería en el 25 % de las velas (horas 3, 7, 11, 15, 19 y 23); corregido, 0 %. Solo interviene en el filtro de lateral. Mismas condiciones que la tabla anterior:
+
+| Par | Variante | Ops | Total € antes → después | Media €/op | Tramos (ops / €) |
+|---|---|---|---|---|---|
+| EURUSD | A | 112 | −95,0 → −95,0 | −0,85 | 56 / −11,5 · 56 / −83,5 |
+| EURUSD | B 15 | 220 | +27,7 → +27,5 | +0,12 | 110 / −16,4 · 110 / +43,9 |
+| EURUSD | C 15 | 198 | −37,5 → −37,7 | −0,19 | 99 / −33,4 · 99 / −4,3 |
+| USDJPY | A | 119 (antes 120) | −19,7 → −22,9 | −0,19 | 59 / +5,2 · 60 / −28,1 |
+| USDJPY | B 15 | 221 | −71,6 → −71,6 | −0,32 | 110 / −64,8 · 111 / −6,8 |
+| USDJPY | C 15 | 201 | −37,4 → −37,4 | −0,19 | 100 / −43,6 · 101 / +6,1 |
+
+Conclusión sin cambios: el desfase no explicaba nada; ninguna variante es rentable en ambos pares y las diferencias entre A, B y C siguen dentro del ruido.

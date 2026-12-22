@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from src.domain.simulador import Orden, resumen, simular
+from src.domain.simulador import Orden, Punto, puntos_h1, resumen, simular, simular_puntos
 
 PIP = 0.0001
 
@@ -104,6 +104,80 @@ def test_sin_cierre_se_liquida_al_final():
     h1 = barras([(1.1000,) * 4, (1.1000, 1.1005, 1.0995, 1.1004), (1.1004, 1.1006, 1.1002, 1.1005)])
     ops = simula(h1, Orden(1, sl_pips=20, tp_pips=40, lotes=0.1, ppl_eur=10.0))
     assert ops[0]["razon"] == "fin" and ops[0]["pips"] == pytest.approx(5.0)
+
+
+def fino_con_subida(base, pip, minuto_subida, subida_pips):
+    """M1 de tres horas, planos en `base`; en el minuto absoluto `minuto_subida` el máximo sube `subida_pips` y se queda ahí."""
+    filas = [(base,) * 4] * 180
+    arriba = base + subida_pips * pip
+    filas[minuto_subida] = (base, arriba, base, arriba)
+    filas[minuto_subida + 1:] = [(arriba,) * 4] * (180 - minuto_subida - 1)
+    return barras(filas, t0=0.0, paso=60.0)
+
+
+def h1_de(fino):
+    """H1 coherente con un fino de tres horas."""
+    filas = [(fino["o"][h * 60], fino["h"][h * 60:(h + 1) * 60].max(), fino["l"][h * 60:(h + 1) * 60].min(),
+              fino["c"][(h + 1) * 60 - 1]) for h in range(3)]
+    return barras(filas)
+
+
+def punto_en(fino, minuto, i_h1=0):
+    t = float(fino["t"][minuto])
+    return Punto(t_decision=t, t_entrada=t, precio_apertura=float(fino["o"][minuto]), i_h1=i_h1)
+
+
+def test_simular_puntos_con_puntos_h1_es_lo_mismo_que_simular():
+    h1 = barras([(1.1000,) * 4, (1.1000, 1.1030, 1.0995, 1.1020), (1.1020,) * 4])
+    ordn = Orden(1, sl_pips=20, tp_pips=25, lotes=0.1, ppl_eur=10.0)
+    args = dict(pip=PIP, spread_pips=1.0, comision_lote=0.0, tolerancia_pips=0.0)
+    a = simular(h1, None, una_vez(ordn), calentamiento=0, **args)
+    b = simular_puntos(puntos_h1(h1, 0), h1, None, lambda p: ordn if p.i_h1 == 0 else None, **args)
+    assert a == b and a[0]["t_decision"] == 3600.0
+
+
+def test_un_punto_dentro_de_la_hora_entra_en_su_minuto():
+    fino = fino_con_subida(1.1000, PIP, minuto_subida=76, subida_pips=30)
+    h1 = h1_de(fino)
+    ordn = Orden(1, sl_pips=20, tp_pips=25, lotes=0.1, ppl_eur=10.0)
+    puntos = [punto_en(fino, m) for m in (60, 75, 90)]  # :00, :15 y :30 de la hora 1
+    ops = simular_puntos(puntos, h1, fino, lambda p: ordn if p.t_decision == 4500.0 else None,
+                         pip=PIP, spread_pips=0.0, comision_lote=0.0, tolerancia_pips=0.0)
+    assert len(ops) == 1
+    assert (ops[0]["apertura"], ops[0]["t_decision"], ops[0]["razon"], ops[0]["resolucion"]) == (4500.0, 4500.0, "TP", "M1")
+    assert ops[0]["pips"] == pytest.approx(25.0)
+
+
+def test_una_sola_posicion_y_no_se_reentra_hasta_que_cierra():
+    fino = fino_con_subida(1.1000, PIP, minuto_subida=76, subida_pips=30)
+    h1 = h1_de(fino)
+    ordn = Orden(1, sl_pips=20, tp_pips=25, lotes=0.1, ppl_eur=10.0)
+    puntos = [punto_en(fino, m) for m in (60, 75, 90)]
+    ops = simular_puntos(puntos, h1, fino, lambda p: ordn, pip=PIP, spread_pips=0.0, comision_lote=0.0, tolerancia_pips=0.0)
+    # abre en :00 y cierra en el minuto 16; el punto de :15 cae dentro y se salta, el de :30 vuelve a entrar
+    assert [o["t_decision"] for o in ops] == [3600.0, 5400.0]
+    assert ops[1]["t_decision"] >= ops[0]["cierre"]
+
+
+def test_un_punto_dentro_de_la_hora_no_se_resuelve_con_velas_h1_anteriores_a_su_entrada():
+    # sin M1 que cubra el punto, la H1 de la hora donde se entra ya tiene datos previos a la entrada: se usa la siguiente
+    fino = fino_con_subida(1.1000, PIP, minuto_subida=76, subida_pips=30)
+    h1 = h1_de(fino)
+    ordn = Orden(1, sl_pips=20, tp_pips=25, lotes=0.1, ppl_eur=10.0)
+    ops = simular_puntos([punto_en(fino, 90)], h1, None, lambda p: ordn, pip=PIP, spread_pips=0.0,
+                         comision_lote=0.0, tolerancia_pips=0.0)
+    assert ops[0]["resolucion"] == "H1" and ops[0]["cierre"] == 3 * 3600.0 and ops[0]["razon"] == "fin"
+
+
+def test_par_jpy_con_pip_de_un_centesimo():
+    pip = 0.01
+    fino = fino_con_subida(160.00, pip, minuto_subida=76, subida_pips=30)
+    h1 = h1_de(fino)
+    ordn = Orden(1, sl_pips=20, tp_pips=25, lotes=0.1, ppl_eur=6.0)
+    ops = simular_puntos([punto_en(fino, 75)], h1, fino, lambda p: ordn, pip=pip, spread_pips=0.0,
+                         comision_lote=0.0, tolerancia_pips=0.0)
+    assert (ops[0]["razon"], ops[0]["resolucion"]) == ("TP", "M1")
+    assert ops[0]["pips"] == pytest.approx(25.0) and ops[0]["eur"] == pytest.approx(25 * 0.1 * 6.0)
 
 
 def test_resumen_totales_y_caida():

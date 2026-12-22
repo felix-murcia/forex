@@ -117,6 +117,41 @@ CAMPOS: dict[str, Callable[[str], object]] = {
 NOMBRES = tuple(CAMPOS)
 
 
+def _spreads(texto: str) -> dict[str, float]:
+    try:
+        spreads = {str(par): float(valor) for par, valor in json.loads(texto).items()}
+    except (json.JSONDecodeError, AttributeError, TypeError, ValueError) as error:
+        raise ValueError(f"spreads mal formados, se espera {{\"PAR\": pips}} ({error!r})")
+    if not spreads or any(valor <= 0 for valor in spreads.values()):
+        raise ValueError("debe haber al menos un par y todos los spreads deben ser positivos")
+    return spreads
+
+
+def _positivo(convertir: Callable[[str], float]) -> Callable[[str], float]:
+    def leer(texto: str) -> float:
+        valor = convertir(texto)
+        if valor <= 0:
+            raise ValueError("debe ser positivo")
+        return valor
+    return leer
+
+
+# Solo los lee el probador: la operativa arranca sin ellos.
+CAMPOS_PROBADOR: dict[str, Callable[[str], object]] = {
+    "PROBADOR_EQUITY_EUR": _positivo(float),
+    "PROBADOR_SPREADS_PIPS": _spreads,
+    "PROBADOR_TRAMOS": _positivo(int),
+}
+NOMBRES_PROBADOR = tuple(CAMPOS_PROBADOR)
+
+
+@dataclass(frozen=True)
+class ParametrosProbador:
+    equity_eur: float
+    spreads_pips: dict      # par -> spread fijo de la prueba, en pips
+    tramos: int
+
+
 @dataclass(frozen=True)
 class Config:
     historicos_dir: Path
@@ -171,9 +206,9 @@ def leer_env(ruta: Path) -> dict[str, str]:
     return valores
 
 
-def cargar(entorno: Mapping[str, str]) -> Config:
+def _leer_campos(campos: Mapping[str, Callable[[str], object]], entorno: Mapping[str, str]) -> dict:
     valores, errores = {}, []
-    for nombre, convertir in CAMPOS.items():
+    for nombre, convertir in campos.items():
         texto = entorno.get(nombre, "").strip()
         if not texto:
             errores.append(f"{nombre}: falta")
@@ -184,7 +219,16 @@ def cargar(entorno: Mapping[str, str]) -> Config:
             errores.append(f"{nombre}: {error}")
     if errores:
         raise ConfigError("; ".join(errores))
-    v = valores
+    return valores
+
+
+def cargar_probador(entorno: Mapping[str, str]) -> ParametrosProbador:
+    v = _leer_campos(CAMPOS_PROBADOR, entorno)
+    return ParametrosProbador(v["PROBADOR_EQUITY_EUR"], v["PROBADOR_SPREADS_PIPS"], v["PROBADOR_TRAMOS"])
+
+
+def cargar(entorno: Mapping[str, str]) -> Config:
+    v = _leer_campos(CAMPOS, entorno)
     return Config(
         historicos_dir=v["HISTORICOS_DIR"],
         periodo_wilder=v["PERIODO_WILDER"],
