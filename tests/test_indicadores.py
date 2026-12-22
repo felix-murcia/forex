@@ -49,6 +49,10 @@ def test_rsi_en_los_extremos_y_en_equilibrio():
     assert rsi(serie([1.0, 2.0] * 20), 14)[-1] == pytest.approx(0.5, abs=0.05)
 
 
+def test_rsi_sin_movimiento_es_nan():
+    assert np.isnan(rsi(serie([1.1] * 30), 14)[-1])
+
+
 def test_ema_coincide_con_pandas():
     c = serie(np.random.default_rng(1).normal(size=60).cumsum())
     assert ema(c.to_numpy(), 20) == pytest.approx(c.ewm(span=20, adjust=False).mean().to_numpy())
