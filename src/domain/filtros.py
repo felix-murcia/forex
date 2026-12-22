@@ -26,7 +26,7 @@ def extension_en_precio(extension_atr: float, direccion: int, ultimo_cierre: flo
 
 
 def motivos_bloqueo(
-    direccion: int, tendencia: int, hora_broker: int, spread_pips: Optional[float], extension_atr: Optional[float],
+    direccion: int, hora_broker: int, spread_pips: Optional[float], extension_atr: Optional[float],
     rsi: Optional[float], rsi_previo: Optional[float], lateral: Optional[bool], p: ParametrosFiltros,
 ) -> list[str]:
     """Todos los motivos para no abrir en `direccion` (1 compra, -1 venta), de más a menos restrictivo.
@@ -43,8 +43,6 @@ def motivos_bloqueo(
         motivos.append("sin dato: spread")
     elif spread_pips > p.spread_max_pips:
         motivos.append(f"spread {spread_pips:.1f} pips > {p.spread_max_pips}")
-    if tendencia and direccion != tendencia:
-        motivos.append("contra tendencia (DI+/DI-)")
     if _falta(extension_atr):
         motivos.append("sin dato: extension")
     elif extension_atr * direccion > p.agotamiento_max_atr:
