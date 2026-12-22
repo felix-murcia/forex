@@ -5,7 +5,7 @@ import pandas as pd
 import pytest
 
 from falsos import ONDAS, ahora_tras, VELAS, PuenteFalso, RepoFalso, pares
-from src.application.ciclo import SolicitudCiclo, ciclo
+from src.application.ciclo import SolicitudCiclo, ciclo, dentro_de_ventana
 from src.application.puertos import Posicion
 from src.domain.cuenta import ParametrosCuenta
 
@@ -49,6 +49,28 @@ def test_la_vela_en_curso_no_cuenta():
     # El bróker entrega también la vela n+1 (en formación): el resultado es el mismo.
     con_formacion = correr(RepoFalso(), PuenteFalso(ONDAS[:n + 1]), pedir(n))
     assert (con_formacion.decision, con_formacion.sl_pips, con_formacion.volumen) == (r.decision, r.sl_pips, r.volumen)
+
+
+def test_ventana_incluye_el_cierre_y_excluye_su_final():
+    inicio = pd.Timestamp("2026-12-22 15:00")  # la vela 15:00 cierra a las 16:00
+    assert dentro_de_ventana(inicio, inicio + pd.Timedelta("60min"), 5)
+    assert dentro_de_ventana(inicio, inicio + pd.Timedelta("64min59s"), 5)
+    assert not dentro_de_ventana(inicio, inicio + pd.Timedelta("65min"), 5)
+    assert not dentro_de_ventana(inicio, inicio + pd.Timedelta("59min59s"), 5)
+
+
+def test_fuera_de_ventana_no_abre_y_lo_dice():
+    n, _ = primera_compra()
+    tarde = pedir(n, hora_ts=ahora_tras(n) + 30 * 60)  # 35 min tras el cierre
+    r = correr(RepoFalso(), PuenteFalso(ONDAS[:n]), tarde)
+    assert r.decision == "HOLD" and r.motivos == ["fuera de ventana de entrada: 35 min tras el cierre (máx. 10)"]
+
+
+def test_fuera_de_ventana_no_consulta_cuenta_ni_posiciones():
+    n, _ = primera_compra()
+    puente = PuenteFalso(ONDAS[:n])
+    correr(RepoFalso(), puente, pedir(n, hora_ts=ahora_tras(n) + 30 * 60))
+    assert ("cuenta",) not in puente.llamadas and ("posiciones",) not in puente.llamadas
 
 
 def test_con_posicion_del_ea_no_se_decide_ni_se_consulta_el_mercado():

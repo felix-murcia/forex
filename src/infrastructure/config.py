@@ -104,6 +104,7 @@ CAMPOS: dict[str, Callable[[str], object]] = {
     "RIESGO_TOTAL_MAX_FRAC": float,
     "VELAS_H1": int,
     "VELAS_H4": int,
+    "VENTANA_ENTRADA_MIN": int,
     "PAIRS": _pares,
     "MT5_PUENTE": str,
     "MT5_HTTP_URL": str,
@@ -133,6 +134,7 @@ class Config:
     tolerancia_pips: float
     velas_h1: int
     velas_h4: int
+    ventana_entrada_min: int
     pares: dict
     mt5_puente: str
     mt5_http_url: str
@@ -149,7 +151,7 @@ class Config:
                    self.riesgo_pct, self.bloqueo_min_eur)
 
     def parametros_ciclo(self) -> ParametrosCiclo:
-        return ParametrosCiclo(self.velas_h1, self.velas_h4)
+        return ParametrosCiclo(self.velas_h1, self.velas_h4, self.ventana_entrada_min)
 
     def pares_ciclo(self) -> dict[str, ParCiclo]:
         """Cada par del ciclo de decisión: sus parámetros de decisión, su símbolo de conversión y si está habilitado."""
@@ -216,7 +218,7 @@ def cargar(entorno: Mapping[str, str]) -> Config:
             disparo_eur=v["BLOQUEO_DISPARO_EUR"], temprano_frac=v["BLOQUEO_TEMPRANO_FRAC"],
             temprano_eur=v["BLOQUEO_TEMPRANO_EUR"], trail_frac=v["TRAIL_FRAC"], trail_min_pips=v["TRAIL_MIN_PIPS"]),
         tolerancia_pips=v["TOLERANCIA_PIPS"],
-        velas_h1=v["VELAS_H1"], velas_h4=v["VELAS_H4"], pares=v["PAIRS"], mt5_puente=v["MT5_PUENTE"], mt5_http_url=v["MT5_HTTP_URL"], mt5_http_timeout_s=v["MT5_HTTP_TIMEOUT_S"],
+        velas_h1=v["VELAS_H1"], velas_h4=v["VELAS_H4"], ventana_entrada_min=v["VENTANA_ENTRADA_MIN"], pares=v["PAIRS"], mt5_puente=v["MT5_PUENTE"], mt5_http_url=v["MT5_HTTP_URL"], mt5_http_timeout_s=v["MT5_HTTP_TIMEOUT_S"],
         api_host=v["API_HOST"], api_puerto=v["API_PORT"],
         internal_token=v["INTERNAL_TOKEN"], database_url=v["DATABASE_URL"],
     )

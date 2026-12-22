@@ -17,7 +17,7 @@ ABIERTO = ParametrosFiltros(hora_desde=0, hora_hasta=24, spread_max_pips=100.0, 
 CUENTA = ParametrosCuenta(0.05, 1.0, 1, 5, 5, 1.0)
 LATERAL = ParametrosLateral(14, 24, 1.5, 0.25, 20, 2.0, 0.8, 0.015, 12, 26, 9, 0.0002)
 ONDAS = 1.1 + 0.0004 * np.arange(160) + 0.004 * np.sin(np.arange(160) / 3)
-VELAS = ParametrosCiclo(velas_h1=500, velas_h4=200)
+VELAS = ParametrosCiclo(velas_h1=500, velas_h4=200, ventana_entrada_min=10)
 
 
 def configuracion(par=PAR, cuenta=CUENTA):

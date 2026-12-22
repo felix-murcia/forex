@@ -31,6 +31,7 @@ class ParCiclo:
 class ParametrosCiclo:
     velas_h1: int
     velas_h4: int
+    ventana_entrada_min: int    # minutos tras el cierre de la vela H1 en que se puede abrir
 
 
 @dataclass(frozen=True)
@@ -55,6 +56,12 @@ class RespuestaCiclo:
 
 def _cerradas(velas: pd.DataFrame, duracion: pd.Timedelta, ahora: pd.Timestamp) -> pd.DataFrame:
     return velas[velas.index + duracion <= ahora]
+
+
+def dentro_de_ventana(ultima_cerrada: pd.Timestamp, ahora: pd.Timestamp, ventana_min: int) -> bool:
+    """`ultima_cerrada` es el inicio de la última vela H1 cerrada. Se puede abrir desde su cierre (incluido) durante `ventana_min`."""
+    cierre = ultima_cerrada + DURACION_H1
+    return cierre <= ahora < cierre + pd.Timedelta(minutes=ventana_min)
 
 
 def _adx_h4(h4: pd.DataFrame, periodo: int) -> Optional[float]:
@@ -115,6 +122,10 @@ async def ciclo(repo: Repositorio, puente: PuenteMercado, pares: Mapping[str, Pa
         return await _responder(repo, id_ciclo, s, spread, hold("posición abierta"))
     ahora = pd.Timestamp(s.hora_ts, unit="s")
     h1 = _cerradas(await puente.velas(s.simbolo, "H1", p.velas_h1), DURACION_H1, ahora)
+    if not dentro_de_ventana(h1.index[-1], ahora, p.ventana_entrada_min):
+        minutos = (ahora - h1.index[-1] - DURACION_H1) // pd.Timedelta(minutes=1)
+        return await _responder(repo, id_ciclo, s, spread, hold(
+            f"fuera de ventana de entrada: {minutos} min tras el cierre (máx. {p.ventana_entrada_min})"))
     direccion = direccion_gatillo(h1, c.periodo_wilder)
     if direccion == 0:
         return await _responder(repo, id_ciclo, s, spread, hold("sin señal"))
