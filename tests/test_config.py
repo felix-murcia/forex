@@ -107,6 +107,15 @@ def test_la_configuracion_monta_los_pares_del_ciclo(tmp_path):
     assert cfg.parametros_ciclo().velas_h1 == cfg.velas_h1 and cfg.velas_h1 > 0 and cfg.velas_h4 > 0
 
 
+def test_la_ventana_de_entrada_es_obligatoria_y_llega_al_ciclo(tmp_path):
+    cfg = cargar(entorno(tmp_path))
+    assert cfg.parametros_ciclo().ventana_entrada_min == cfg.ventana_entrada_min > 0
+    e = entorno(tmp_path)
+    del e["VENTANA_ENTRADA_MIN"]
+    with pytest.raises(ConfigError, match="VENTANA_ENTRADA_MIN"):
+        cargar(e)
+
+
 def test_el_ejemplo_trae_donde_escucha_la_api(tmp_path):
     cfg = cargar(entorno(tmp_path))
     assert cfg.api_host and cfg.api_puerto > 0
