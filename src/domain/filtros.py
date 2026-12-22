@@ -26,7 +26,7 @@ def extension_en_precio(extension_atr: float, direccion: int, ultimo_cierre: flo
 
 
 def motivos_bloqueo(
-    direccion: int, tendencia: int, hora_broker: int, spread_pips: Optional[float], extension_atr: Optional[float],
+    direccion: int, hora_broker: int, spread_pips: Optional[float], extension_atr: Optional[float],
     rsi: Optional[float], rsi_previo: Optional[float], lateral: Optional[bool], p: ParametrosFiltros,
 ) -> list[str]:
     """Todos los motivos para no abrir en `direccion` (1 compra, -1 venta), de más a menos restrictivo.
@@ -43,8 +43,6 @@ def motivos_bloqueo(
         motivos.append("sin dato: spread")
     elif spread_pips > p.spread_max_pips:
         motivos.append(f"spread {spread_pips:.1f} pips > {p.spread_max_pips}")
-    if tendencia and direccion != tendencia:
-        motivos.append("contra tendencia (DI+/DI-)")
     if _falta(extension_atr):
         motivos.append("sin dato: extension")
     elif extension_atr * direccion > p.agotamiento_max_atr:
@@ -55,10 +53,11 @@ def motivos_bloqueo(
         motivos.append("sin dato: rsi previo")
     else:
         minimo, maximo = (p.rsi_min_compra, p.rsi_max_compra) if direccion == 1 else (p.rsi_min_venta, p.rsi_max_venta)
+        lado = "compra" if direccion == 1 else "venta"
         if rsi > maximo:
-            motivos.append(f"RSI {rsi:.2f}: sobrecompra (máx. {maximo} para esta dirección)")
+            motivos.append(f"RSI {rsi:.2f} por encima del rango {minimo}–{maximo} para {lado}")
         elif rsi < minimo:
-            motivos.append(f"RSI {rsi:.2f}: sobreventa (mín. {minimo} para esta dirección)")
+            motivos.append(f"RSI {rsi:.2f} por debajo del rango {minimo}–{maximo} para {lado}")
         if direccion * (rsi - rsi_previo) <= 0:
             verbo = "sube" if direccion == 1 else "baja"
             motivos.append(f"RSI {rsi:.2f}: no {verbo} (anterior {rsi_previo:.2f})")

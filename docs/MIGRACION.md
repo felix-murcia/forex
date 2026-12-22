@@ -173,3 +173,8 @@ Conexión (2026-12-22): variable nueva `MT5_PUENTE=http|directo` (obligatoria, s
 El `.env` real lleva `PERIODO_WILDER=14`, `EMA_PERIODO=20`, `VELAS_H1=500` y `VELAS_H4=200`. Con 500 velas H1, la semilla de la EMA(20) pesa (19/21)^480 < 1e-20 y la de Wilder(14) (13/14)^486 < 1e-15; con 200 velas H4, el ADX (doble suavizado de Wilder) queda por debajo de 1e-5. La operativa y el probador dan por tanto los mismos indicadores aunque la operativa solo pida 500 velas: **punto cerrado sin cambios de código**. Además, la tarea 5 del plan dará al probador la misma ventana de `VELAS_H1` que a la operativa.
 
 Pendiente para la tarea 5: el `.env` real tiene `HISTORICOS_DIR` apuntando a `resultadosBT` y no a `resultadosBT\bars`, que es donde están los CSV (`.env.example` la define como la carpeta que contiene los `{PAR}_{MARCO}_*.csv`). Hoy ningún código de `src/` la usa; el script del probador sí la usará.
+
+### Fase 1: limpieza del filtro (2026-12-22)
+- Quitada la comprobación «contra tendencia» de `motivos_bloqueo`: `decidir` pasaba la dirección como tendencia, así que nunca bloqueaba (el gatillo ya es DI+/DI-). Sin cambio de comportamiento.
+- Motivos de RSI fuera de rango: «RSI 0.56 por encima del rango 0.4–0.55 para compra» en lugar de «sobrecompra/sobreventa», que no lo eran. Solo cambia el texto de `audit_log`.
+- `rsi()` devuelve NaN, no 0,5, cuando el periodo no tiene ni ganancias ni pérdidas (14 H1 idénticas): es un dato que falta y el filtro ya lo bloquea con «sin dato: rsi». Cambio de regla sin efecto medible con datos reales.

@@ -52,8 +52,7 @@ def rsi(cierre: pd.Series, periodo: int) -> np.ndarray:
     delta = cierre.diff().to_numpy(float)
     ganancia, perdida = wilder(np.clip(delta, 0, None), periodo), wilder(np.clip(-delta, 0, None), periodo)
     total = ganancia + perdida
-    sin_movimiento = 1 / 2  # sin ganancias ni pérdidas, equilibrio
-    salida = np.divide(ganancia, total, out=np.full(len(total), sin_movimiento), where=total > 0)
+    salida = np.divide(ganancia, total, out=np.full(len(total), np.nan), where=total > 0)  # sin movimiento: sin dato
     salida[np.isnan(total)] = np.nan
     return salida
 

@@ -53,7 +53,7 @@ def decidir(m: Mercado, c: Configuracion) -> Decision:
     if extension is not None:
         extension = extension_en_precio(extension, direccion, ultimo, m.precio, rango)
     serie_rsi = rsi(cierre, c.periodo_wilder)
-    motivos = motivos_bloqueo(direccion, direccion, m.hora_broker, m.spread_pips, extension,
+    motivos = motivos_bloqueo(direccion, m.hora_broker, m.spread_pips, extension,
                               float(serie_rsi[-1]), float(serie_rsi[-2]), es_lateral(m.h1, m.adx_h4, c.lateral),
                               c.filtros)
     motivos += motivos_cuenta(m.estado, c.cuenta)
