@@ -1,0 +1,7 @@
+.env
+.venv/
+__pycache__/
+.pytest_cache/
+resultadosBT/
+# scripts de legacy, solo como referencia local: no funcionan con V3
+ops/

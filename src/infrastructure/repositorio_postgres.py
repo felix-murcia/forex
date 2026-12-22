@@ -1,0 +1,78 @@
+"""Adaptador Postgres del puerto `Repositorio`, sobre las tablas de legacy (`db/schema.sql`).
+
+`orders.status`: `pending` = abierta en MT5, `filled` = cerrada (el resultado vive en `trade_outcomes`)."""
+import json
+from datetime import date
+from typing import Optional
+
+import asyncpg
+
+CAMPOS_CIERRE = ("symbol", "direction", "entry_time", "exit_time", "pnl", "pnl_pct", "exit_reason", "deal_ticket",
+                 "position_id", "order_db_id", "commission", "fee", "sl_hit", "tp_hit", "entry_price")
+
+
+class RepositorioPostgres:
+    def __init__(self, pool: asyncpg.Pool):
+        self._pool = pool
+
+    async def registrar_orden(self, ciclo, simbolo, tipo, entrada, sl, tp, volumen) -> int:
+        return await self._pool.fetchval(
+            "INSERT INTO orders (cycle_id, symbol, type, entry, sl, tp, volume, status) "
+            "VALUES ($1,$2,$3,$4,$5,$6,$7,'pending') RETURNING id", ciclo, simbolo, tipo, entrada, sl, tp, volumen)
+
+    async def existe_orden_ciclo(self, ciclo) -> bool:
+        return await self._pool.fetchval(
+            "SELECT EXISTS (SELECT 1 FROM orders WHERE cycle_id=$1 AND status IN ('pending','placed','filled'))", ciclo)
+
+    async def volumen_orden(self, id_orden) -> Optional[float]:
+        volumen = await self._pool.fetchval("SELECT volume FROM orders WHERE id=$1", id_orden)
+        return None if volumen is None else float(volumen)
+
+    async def confirmar_orden(self, id_orden, id_mt5, id_posicion) -> None:
+        await self._pool.execute("UPDATE orders SET mt5_order_id=$2, mt5_position_id=$3 WHERE id=$1",
+                                 id_orden, id_mt5, id_posicion)
+
+    async def cerrar_orden(self, id_orden) -> None:
+        await self._pool.execute("UPDATE orders SET status='filled' WHERE id=$1", id_orden)
+
+    async def ordenes_abiertas(self) -> list[dict]:
+        filas = await self._pool.fetch("SELECT * FROM orders WHERE status='pending' ORDER BY id")
+        return [dict(f) for f in filas]
+
+    async def registrar_cierre(self, **cierre) -> bool:
+        """True si se guardó; False si ese `deal_ticket` ya estaba (el EA reintenta)."""
+        columnas = [c for c in CAMPOS_CIERRE if c in cierre]
+        sobran = set(cierre) - set(CAMPOS_CIERRE)
+        if sobran:
+            raise ValueError(f"campos de cierre desconocidos: {sorted(sobran)}")
+        marcas = ",".join(f"${i + 1}" for i in range(len(columnas)))
+        resultado = await self._pool.execute(
+            f"INSERT INTO trade_outcomes ({','.join(columnas)}) VALUES ({marcas}) "
+            "ON CONFLICT (deal_ticket) WHERE deal_ticket IS NOT NULL DO NOTHING", *(cierre[c] for c in columnas))
+        return resultado.endswith(" 1")
+
+    async def leer_estado_cuenta(self) -> Optional[tuple[date, float, float]]:
+        fila = await self._pool.fetchrow("SELECT day, daily_start_equity, peak_equity FROM risk_account_state")
+        return None if fila is None else (fila["day"], fila["daily_start_equity"], fila["peak_equity"])
+
+    async def guardar_estado_cuenta(self, dia, equity_inicio_dia, equity_maxima) -> None:
+        await self._pool.execute(
+            "INSERT INTO risk_account_state (id, day, daily_start_equity, peak_equity) VALUES (1,$1,$2,$3) "
+            "ON CONFLICT (id) DO UPDATE SET day=$1, daily_start_equity=$2, peak_equity=$3, updated_at=NOW()",
+            dia, equity_inicio_dia, equity_maxima)
+
+    async def leer_offset_reloj(self) -> Optional[int]:
+        return await self._pool.fetchval("SELECT offset_h FROM broker_clock_state")
+
+    async def guardar_offset_reloj(self, horas, fuente) -> None:
+        await self._pool.execute(
+            "INSERT INTO broker_clock_state (id, offset_h, source) VALUES (1,$1,$2) "
+            "ON CONFLICT (id) DO UPDATE SET offset_h=$1, source=$2, validated_at=NOW()", horas, fuente)
+
+    async def auditar(self, ciclo, evento, datos) -> None:
+        await self._pool.execute("INSERT INTO audit_log (cycle_id, event, data) VALUES ($1,$2,$3::jsonb)",
+                                 ciclo, evento, json.dumps(datos))
+
+    async def foto_equity(self, equity, balance, flotante) -> None:
+        await self._pool.execute("INSERT INTO equity_snapshots (equity, balance, floating) VALUES ($1,$2,$3)",
+                                 equity, balance, flotante)

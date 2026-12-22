@@ -1,0 +1,168 @@
+# Registro de migración
+
+Una línea por pieza de legacy, con la respuesta a «¿se puede simplificar sin perder la funcionalidad?».
+
+| Pieza de legacy | Se trae | Se quita | Por qué |
+|---|---|---|---|
+| `config.Settings` de legacy (pydantic, decenas de campos con defaults) | `infrastructure/config.py`: una función, sin defaults, error que nombra lo que falta | pydantic-settings, defaults, parámetros sin consumidor | Se añade cada parámetro con su fase; `.env.example` y un test lo vigilan |
+| `_leer` de `ops/probar_estrategia.py` y lectores sueltos | `infrastructure/velas_csv.py`: `leer_velas` y `a_marco` | Un archivo por temporalidad como fuente; elegir «el primero que case» | H1 y H4 desde M1 coinciden con las exportadas (0 diferencias en GBPCAD H1, USDCHF H1 y H4); con varios archivos por par falla en vez de elegir |
+| `wilder.py` (330 líneas), `_atr_di`, `trend_series`, `rsi_series`, `extension_series` | `domain/indicadores.py`: `wilder`, `atr`, `direccion_di`, `adx`, `rsi`, `ema` (una función por dato, un solo ATR) | Normalizaciones y clips para la red neuronal, `fillna(0.5)`, el segundo ATR (media simple de TR/cierre), `+1e-10` | Frente a legacy sobre 6000 H1 de USDCHF y GBPCAD: 0 velas con tendencia distinta, RSI ≤ 4e-7 de diferencia (el épsilon de legacy), extensión ≤ 1e-12: ningún bloqueo por agotamiento cambia |
+| `entry_filters.entry_block_reasons`, `entry_gate.py`, `within_open_hours` | `domain/filtros.py`: `motivos_bloqueo` (lista única, de más a menos restrictivo) y `extension_en_precio` | `STRETCHED_ATR`, `LOOKBACK`, `exhaustion_line`, `exhaustion_signal_line`, `exhausted_toward` (solo LLM); la hora UTC→bróker pasa a quien llama | Un dato que falta bloquea y se nombra (`sin dato: …`); antes se dejaba pasar o se rellenaba |
+| `detect_lateral`, `market_is_lateral`, `_displacement_24h_atr`, `_lateral_now` | `domain/lateral.py`: `es_lateral` (devuelve `None` si falta dato) | El ADX H1 (nunca se usaba), `slope_h1_ratio`/pendiente SMA200 como señal alternativa, el ATR relativo de la media simple; los umbrales a `.env` | **Diferencia declarada:** legacy daba lateral si el desplazamiento ≤ 1,5 ATR **o** la SMA200 era plana; V3 exige el desplazamiento (una sola señal). Y `atr_pct` usa el ATR de Wilder. Se medirá con el probador en la fase 4 |
+| `target_level_candidates`, `nearest_significant_levels`, columnas `swing_high/swing_low` | `domain/niveles.py`: `swings` y `swings_cercanos` (un solo fractal confirmado, sin DataFrame) | Las columnas precalculadas del `df`, el suelo/techo como pareja, `fillna`/`bfill`, el segundo cálculo de swings de `market_features.py` | Los niveles del stop y los del objetivo salen de la misma función; la ventana cuenta posiciones que ya pueden ser swing (igual que legacy) |
+| `prepare_trade`, `production_sl`, `effective_sl_pips`, `sl_cap_geom_pips`, `evaluate_trade`, `_select_position_contract`, `size_ppo_position`, `pip_value_eur_per_lot`, `expected_close_eur` | `domain/riesgo.py`: `preparar` (stop, objetivo, lote por riesgo y contrato I1/I2/I3 en una función) y `valor_pip_eur` | El camino duplicado `ComputePositionSize` y su interruptor, `volume_norm` del PPO, `production_tp`/`production_stops*`, la tabla de conversión por símbolo (`_USD_BASE`, `_PIP_10_QUOTE`…), el `lot_lo/lot_hi` con épsilon, los 10/50/200/1,5/2,0 a fuego | El lote es el máximo por riesgo (con `volume_norm`=1 era lo que hacía legacy): I2 e I3 crecen con el lote, así que si no pasan con el máximo no pasan con ninguno. La conversión a EUR es una división: el llamador da las unidades de la divisa de cotización por euro (EURUSD: su precio; USDJPY y USDCHF: precio × EURUSD; GBPCAD: EURCAD). Todos los números, a `.env` |
+| `risk_guardian.py` y `AccountRiskState`/`RiskState` | `domain/cuenta.py`: `motivos_cuenta` (función pura sobre un estado) | El estado en memoria y su persistencia, el rollover, las alertas con cooldown, las rachas, `None`/`0` = apagado | Sin interruptores: un límite que no se quiere se deja en un valor que no muerde (`.env.example`). El estado vendrá de la BBDD en la fase 6 |
+
+## Fase 3: verificación contra legacy
+
+Mismo ATR de entrada (el de legacy, media simple de TR/cierre, pasado como dato a las dos), 4 pares (EURUSD, USDJPY, USDCHF, GBPCAD), 4000 H1 cada uno, una vela de cada 25 y las dos direcciones: **1184 casos**, equity 1000 €, riesgo 1 %, bloqueo 4 €, comisión 5 €/lote.
+
+| Medida | Resultado |
+|---|---|
+| Abre o rechaza igual | 1184 de 1184 |
+| SL, TP y lote iguales (donde abren los dos) | todos salvo 1 caso |
+
+El caso distinto (EURUSD, SL 15,9 en legacy y 16,7 en V3): legacy usa un extremo de ventana distinto para el suelo del stop (`nearest_significant_levels`) que para los objetivos (`target_level_candidates`); V3 aplica el de los objetivos a ambos.
+
+Diferencias declaradas:
+
+- **Stop con un solo nivel:** legacy exigía suelo y techo a la vez para poner el stop en un nivel; V3 solo necesita el nivel de su lado.
+- **Banda del nivel del stop:** legacy usaba 0,75 ATR; V3 usa `max(0,75 ATR, NIVEL_MIN_PIPS)`, la misma que los objetivos.
+- **Con un solo ATR** (el de Wilder) cambiarán los stops, lotes y bloqueos respecto a legacy; se medirá con el probador en la fase 4.
+- **Valores por par** (`pip_size`, tamaño de contrato, `riesgo_pct` y bloqueo propios): hoy son globales en `.env`; los de cada símbolo llegan en la fase 7 con `PAIRS`.
+
+## Fase 4: probador
+
+| Pieza de legacy | Se trae | Se quita | Por qué |
+|---|---|---|---|
+| `ops/simulador_operaciones.py` (`simular`, `Orden`, `resumen`) | `domain/simulador.py`: igual, puro (numpy); `application/probador.py`: `probar` (arrays desde `leer_velas`, M1 opcional, reparto por tramos) | El `EPS` a fuego (ahora `TOLERANCIA_PIPS` en `.env`), el cálculo del paso con 3600 s por defecto, el `resumen` duplicado por lado | Una sola función de bloque; con una tolerancia exacta los empates de nivel en JPY (3 decimales) se perdían: 373 operaciones de USDJPY pasaron de 8 idénticas a 373 al añadirla |
+| Dos aseguramientos sueltos en `probar()` (`lock_trigger_eur`, `early_trigger_ratio`) | `domain/salidas.py`: `bloqueos_ea` = bloqueo (`LockReached` del EA) + **trailing al 1R** (`ManageTrailingStop`), con 6 parámetros en `.env` | `ops/probar_estrategia.py` (CLI y `_entorno`), el spread por par en una tabla del script | El simulador de legacy no modelaba el trailing del EA; V3 sí |
+
+**Verificación contra legacy** (órdenes grabadas de legacy y repetidas en V3, con el simulador de V3): EURUSD con M1, **349 de 349 operaciones idénticas** (razón, euros e índice; total −47,42 €); USDJPY solo H1, **373 de 373** (total −159,60 €). Los 339 y +24,3 € de EURUSD y los 326 y −100,8 € de USDCHF del plan no se pudieron reproducir porque no estaba grabada la estrategia que los produjo; se sustituyó por la regla de tendencia DI de legacy con su geometría real.
+
+Diferencias declaradas:
+
+- **Trailing sin el ATR de M5**: el EA toma el mayor de `TRAIL_MIN_PIPS` y 2 ATR de M5; el probador solo tiene `TRAIL_MIN_PIPS`. Tampoco modela el swap en contra ni el nivel mínimo de stops del bróker.
+- La **decisión de apertura** (gatillo + filtros + riesgo → `Orden`) no está en esta fase: `probar` la recibe inyectada. Se construye en la fase 5 y es la misma función que usará la operativa.
+- El **spread** del probador es un argumento; el de cada par llega con `PAIRS` en la fase 7.
+
+## Fase 5: gatillo y decisión común
+
+**Gatillo elegido por el propietario (2026-12-21): DI+/DI−.** Compra si +DI > −DI, vende si −DI > +DI, sin señal si empatan o no hay historia (`domain/gatillo.py`, 1 función). Es la dirección que ya usaba el filtro de tendencia de legacy, así que no añade parámetros ni indicadores.
+
+| Pieza | Dónde | Nota |
+|---|---|---|
+| Gatillo | `domain/gatillo.py` | Reutiliza `direccion_di` de la fase 2 |
+| Decisión común | `application/decision.py` (`decidir(Mercado, Configuracion) → Decision`) | Gatillo → filtros (con extensión llevada al precio de entrada) → límites de cuenta → `preparar`. Devuelve todos los motivos, no solo el primero |
+| Puente al probador | `application/probador.py` (`a_orden`, `adx_h4_por_barra`) | `Operacion` + aseguramientos del EA = `Orden` del simulador; el ADX H4 usa solo la H4 ya cerrada |
+
+Diferencias declaradas:
+
+- Con este gatillo el filtro «contra tendencia (DI+/DI−)» nunca se activa (la dirección sale de la misma señal). Se mantiene en `motivos_bloqueo` porque un gatillo futuro distinto lo necesita.
+- `adx_h4_por_barra` usa la última H4 **cerrada** (legacy usaba la H4 en curso en vivo). Es más conservador en el probador y evita mirar el futuro.
+- Verificación: cada pieza ya está comprobada contra legacy (filtros y lateral en la fase 2, riesgo en la fase 3, simulador en la fase 4). La **medición de extremo a extremo** (resultado en euros de gatillo + filtros + riesgo sobre los CSV) necesita la tabla de pares (pip, contrato, spread), que llega con `PAIRS` en la fase 7; hasta entonces `decidir` se prueba con series sintéticas.
+
+## Fase 6: base de datos
+
+V3 comparte la BBDD de legacy: mismas tablas y columnas, sin cambios de esquema.
+
+| Tabla de legacy | V3 | Por qué |
+|---|---|---|
+| `orders`, `trade_outcomes`, `audit_log` | Se usan | Cada operación y cada cierre se persisten (regla crítica) |
+| `risk_account_state`, `equity_snapshots`, `broker_clock_state` | Se usan | Día de la cuenta y caída desde el máximo; foto de equity; offset del reloj del bróker |
+| `risk_pair_state` | No | La racha de pérdidas no es un límite de V3 |
+| `model_registry`, `training_experiments`, `retrain_state` | No | Son del PPO |
+| `trade_insights` | No | Es del LLM |
+
+- `db/schema.sql`: subconjunto copiado de legacy (con las columnas de costes ya dentro de `CREATE TABLE`). Sirve para una BBDD nueva; en producción no se aplica porque las tablas ya existen.
+- `application/puertos.py`: puerto `Repositorio` (11 operaciones). `infrastructure/repositorio_postgres.py`: adaptador con `asyncpg`. Un cierre repetido (mismo `deal_ticket`) devuelve `False` y no duplica; un campo de cierre desconocido lanza `ValueError`.
+- `orders.status` mantiene la convención de legacy: `pending` = abierta, `filled` = cerrada.
+- **Verificación:** 5 pruebas contra un Postgres 16 desechable (contenedor sin volumen, ya parado), pasadas con el esquema de V3 **y** con el `schema.sql` completo de legacy. Se activan con `TEST_DATABASE_URL`; sin ella se saltan. No se ha tocado la BBDD real ni su volumen.
+- Pendiente de la fase 7: calcular `EstadoCuenta` (abiertas por par, total y dirección, riesgo abierto) desde `ordenes_abiertas()`.
+
+## Fase 7: API
+
+V3 habla con el EA por las mismas cuatro rutas y cabecera `X-Internal-Token` que legacy; MT5 no nota el cambio. El adaptador (`infrastructure/api/app.py`) solo traduce JSON a casos de uso.
+
+| Ruta | Caso de uso | Respuesta que lee el EA |
+|---|---|---|
+| `POST /api/v1/ai/predict` | `application/ciclo.py` (`ciclo`) | `decision`, `cycle_id`, `volume`, `sl_pips`, `tp_pips`, `sl_price` (+ `reasons`) |
+| `POST /v1/orders/prepare` | `application/ordenes.py` (`aprobar_orden`) | `approved`, `order_db_id`, `approved_volume`, `rejection_reason` |
+| `POST /api/v1/ai/trade/filled` | `application/ordenes.py` (`registrar_cierre`) | `{"status": recorded \| duplicate \| ignored_open_deal}`; incoherente → 422 |
+| `POST /api/v1/ai/ea/decision` | auditoría | `{"status": "ok"}` |
+
+- `infrastructure/mt5_http.py`: `PuenteMt5Http`, el mismo puente HTTP de legacy (velas, cuenta, posiciones). Las horas de vela son las del bróker, en bruto.
+- Posiciones y estado de cuenta salen de MT5 en cada llamada (todas, también las de otro magic), no de `orders`.
+- `VELAS_H1` (500) y `VELAS_H4` (200) están en `.env.example`; son valores de partida **sin medir**.
+
+Diferencias declaradas con legacy:
+
+- Decide con velas **cerradas**, coherente con el probador (entra en la apertura siguiente). Legacy usaba la vela en curso.
+- Sin firma HMAC ni `order_payload`: el EA no los necesita en V3.
+- Nunca envía CLOSE: solo SL/TP cierran.
+- Se omiten el rechazo por reloj del bróker y los audits auxiliares de legacy.
+- `spread_pips` se audita en cada ciclo (sirve para el p75 del spread de cada par).
+- Un cierre repetido (reintento del EA) devuelve `duplicate`, no duplica fila.
+
+Hallazgo de la verificación: Postgres devuelve `Decimal` en `orders.volume`; `volumen_orden` ahora entrega `float` (lo destapó el flujo completo, no las pruebas unitarias).
+
+- **Verificación:** 170 pruebas pasadas con Postgres desechable (162 con 11 saltadas sin él), incluido el flujo `predict → prepare → filled` y el reintento del cierre contra la BBDD. No se ha arrancado V3 ni tocado MT5 ni la BBDD real.
+- **Pendiente (fase 8):** el arranque (`uvicorn`, host y puerto en `.env`) y el ensayo del relevo, porque aún no tienen consumidor.
+- **Riesgos abiertos:** confirmar que el formato real de `/api/v1/positions` coincide con los alias aceptados; confirmar que `preparar` (fase 3) calcula `sl_price` igual que legacy; `HISTORICOS_DIR` sigue siendo obligatorio en `Config` aunque la API no lo use.
+
+## Fase 8: ensayo del relevo
+
+- `infrastructure/api/arranque.py`: raíz de composición (`python -m src.infrastructure.api.arranque [ruta .env]`). Escucha en `API_HOST`/`API_PORT` (8090 en el ejemplo: el mismo puerto que legacy). `uvicorn` entra en `requirements.txt`.
+- **Ensayo con proceso real:** V3 arrancada con un `.env` de prueba, un MT5 falso por HTTP (puerto 18091, velas H1/H4 sintéticas) y un Postgres desechable. Un cliente HTTP hizo lo que el EA: `predict` (sin 401 con token; 401 sin él) → señal BUY → `prepare` aprobada → `trade/filled` → fila en `trade_outcomes` con comisión simulada, orden `filled` y 147 ciclos auditados. El MT5 falso y el cliente viven fuera del repositorio (carpeta temporal): no son código de V3.
+- **Cierre de una operación abierta por legacy:** `tests/test_api_postgres.py` inserta una orden como la deja legacy (`placed`, con `mt5_order_id` y `mt5_position_id`) y V3 la cierra: orden `filled`, cierre enlazado por `order_db_id`, comisión descontada.
+- **Hallazgo:** el arranque exige todo el `.env`, incluido `HISTORICOS_DIR` (carpeta existente), aunque la API no lo use. En el relevo el `.env` de V3 debe llevarlo, o se separa en una tarea aparte.
+- **No cubierto por el ensayo (solo se ve en el relevo):** el formato real de `/api/v1/positions`, el EA real, y la copia de la BBDD de legacy (no se ha leído; las pruebas usan el esquema de V3 y el de legacy cargados vacíos).
+- **Verificación:** 173 pruebas pasadas con Postgres desechable. Procesos y contenedor de ensayo parados.
+
+## Fase 9: relevo (2026-12-21)
+
+- **Fecha del relevo:** 2026-12-21, ~18:20 UTC (mercado abierto, a petición del propietario porque legacy fallaba: `strategy_v5.j2` pedía `liquidity_line` indefinida, el EA recibía 500 en `/predict`). Las operaciones de `orders`/`trade_outcomes` posteriores a esa hora son de V3 (los ids de orden ≥ 84 son V3; hasta el 83, legacy).
+- **Copia de seguridad previa:** `~/backups-forex/trading_20261221_191430.dump` (`pg_dump -Fc`, solo lectura). Referencia: 76 `trade_outcomes`, 83 `orders`, 29.407 `audit_log`.
+- **Pasos:** `docker stop trading-fastapi` (parado, no borrado) → V3 con `python -m src.infrastructure.api.arranque .env` en el host, `0.0.0.0:8090` (mismo puerto que legacy). El `.env` de V3 se generó desde el de legacy sin mostrar secretos (token, URL de MT5, comisión, habilitación de pares, clave de la BBDD en `127.0.0.1:5435`); `LOTE_MAX=0.1` (legacy tenía tope por par, V3 uno global).
+- **Verificación:** el puente MT5 real responde (cuenta, posiciones, velas H1/H4); el EA llama a V3 y recibe 200 (los 500 de legacy desaparecen); V3 aprobó y abrió 2 órdenes (ids 84 USDJPY SELL 0,06 y 85 AUDNZD BUY 0,07, `pending`) y audita `ai_predict_cycle`, `order_approved` y `ea_decision`.
+- **Pendiente de verificar:** que el primer cierre real llegue a `trade_outcomes` (la verificación final de la fase).
+- **Diferencia a tener en cuenta:** el payload de `ai_predict_cycle` de V3 es plano (`data->>'symbol'`), el de legacy iba anidado (`data->'data'->>'symbol'`); las consultas históricas de spread deben contemplar ambos.
+- **Riesgo operativo:** V3 corre con `nohup` en el host, sin servicio: un reinicio del servidor la para y el EA volvería a recibir errores. Falta un servicio (systemd de usuario o contenedor).
+- **Vuelta atrás:** parar V3 (`systemctl --user stop forex-v3`) y `docker start trading-fastapi`.
+
+### Servicio y causa del error de legacy
+
+- V3 corre como servicio de usuario `forex-v3.service` (`~/.config/systemd/user/forex-v3.service`, `Restart=always`, `Linger=yes`): sobrevive a un reinicio. Registros: `journalctl --user -u forex-v3`. Vuelta atrás: `systemctl --user stop forex-v3` y `docker start trading-fastapi`.
+- **Causa del error de legacy (`liquidity_line` indefinida):** `src/` se monta desde la carpeta de trabajo. El contenedor arrancó a las 17:01 (hora local) con el código antiguo en memoria; a las 17:15 se cambió a la rama `refactor/indicadores-hasta-plantilla`, cuyas plantillas ya llamaban a `liquidity_line` mientras el proceso en marcha tenía el cargador antiguo. No hay defecto en el código: las 12 pruebas de igualdad del prompt (`test_prompt_indicadores_golden.py`) pasan en esa rama. Basta con **arrancar el contenedor de nuevo** (`docker start trading-fastapi` carga el código del disco); no hace falta cambiar ninguna plantilla. Regla: tras cambiar de rama en legacy, reiniciar el contenedor.
+
+## Filtro de RSI con recorrido (rama `cambio-rsi-recorrido`, 2026-12-21, NO activado)
+
+Decisión del propietario: sustituye el filtro anterior (no comprar > 0,60 ni vender < 0,40). Ahora se **compra** con RSI entre `RSI_MIN_COMPRA` (0,40) y `RSI_MAX_COMPRA` (0,50), incluidos, y **subiendo** respecto a la vela cerrada anterior; se **vende** entre `RSI_MIN_VENTA` (0,50) y `RSI_MAX_VENTA` (0,60) y **bajando**. Fuera de 0,40–0,60 no se opera en ninguna dirección. Un RSI previo que falta bloquea (`sin dato: rsi previo`).
+
+Medición con el probador (6000 H1, ~1 año; spread 1 pip; cambio a EUR aproximado y fijo; equity fijo 1000 €; USDJPY sin M1, peor caso en la H1; antes = RSI ≤ 0,60 compra / ≥ 0,40 venta, sin pendiente):
+
+| Par | Antes: ops / total € | Después: ops / total € |
+|---|---|---|
+| USDJPY | 295 / −28,9 | 49 / −12,2 |
+| USDCHF | 280 / −145,3 | 34 / −20,4 |
+| GBPCAD | 373 / −143,8 | 44 / −1,2 |
+
+Lectura: quita ~87 % de las operaciones y pierde menos en euros en los tres pares, pero ninguno es rentable y la media por operación empeora en USDCHF y USDJPY (−0,60 y −0,25 € frente a −0,52 y −0,10): menos pérdida total por operar menos, no por operar mejor. Con 34–49 operaciones la muestra es corta. EURUSD no se midió (hay tres CSV M1 y el lector falla). Falta activarlo: el `.env` de V3 necesita `RSI_MIN_COMPRA` y `RSI_MAX_VENTA`.
+
+### Ajuste del 2026-12-22: umbrales relajados 5 puntos
+
+Decisión del propietario: `RSI_MAX_COMPRA` 0,50 → 0,55 y `RSI_MIN_VENTA` 0,50 → 0,45. Ahora se compra con RSI entre 0,40 y 0,55 y subiendo; se vende entre 0,45 y 0,60 y bajando. La medición de la tabla anterior es con 0,50/0,50; medición del ajuste en la tabla siguiente (mismas condiciones: 6000 H1, spread 1 pip, cambio fijo aproximado).
+
+| Par | 0,60/0,40 sin pendiente | 0,50/0,50 | 0,55/0,45 |
+|---|---|---|---|
+| USDJPY | 295 / −28,9 | 49 / −12,2 | 109 / −48,4 |
+| USDCHF | 280 / −145,3 | 34 / −20,4 | 91 / −21,0 |
+| GBPCAD | 373 / −143,8 | 44 / −1,2 | 114 / +7,7 |
+
+(operaciones / total en €). Media por operación con 0,55/0,45: USDJPY −0,44, USDCHF −0,23, GBPCAD +0,07.
+
+## Adaptador directo de MT5 (rama `mt5-directo`, 2026-12-22, sin conectar)
+
+`src/infrastructure/mt5_directo.py`: `PuenteMt5Directo(mt5)` implementa `PuenteMercado` (`velas`, `cuenta`, `posiciones`) sobre la librería `MetaTrader5` (solo Windows). Recibe el módulo ya iniciado, así que no se importa aquí y Linux sigue funcionando. Un resultado `None` o sin velas lanza `RuntimeError` con `last_error()`; un timeframe o tipo de posición desconocido lanza `ValueError`. Pruebas: `tests/test_mt5_directo.py` (10, con un MT5 simulado); suite 178 pasadas, 12 saltadas. **Sin verificar contra un MT5 real.** Falta: elegir el adaptador en `arranque.py`, `mt5.initialize()`, y comprobar en Windows que `positions_get()` sin posiciones devuelve una tupla vacía y no `None`.
+
+Conexión (2026-12-22): variable nueva `MT5_PUENTE=http|directo` (obligatoria, sin valor por defecto) y `crear_puente(cfg)` en `src/infrastructure/api/arranque.py`. Con `directo` importa `MetaTrader5`, llama a `initialize()` y, si falla, no arranca y muestra `last_error()`; cualquier otro valor no arranca. El `.env` real de V3 ya lleva `MT5_PUENTE=http`, así que el servicio actual no cambia (copia anterior en `~/forex-v3-datos/env.antes_mt5puente`). Pruebas: 4 nuevas en `tests/test_arranque.py`; suite 182 pasadas, 12 saltadas.

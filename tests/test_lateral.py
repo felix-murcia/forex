@@ -1,0 +1,35 @@
+import numpy as np
+import pandas as pd
+
+from src.domain.lateral import ParametrosLateral, es_lateral
+
+P = ParametrosLateral(periodo_wilder=14, ventana_horas=24, desplazamiento_max_atr=1.5, adx_h4_tendencia_min=0.25,
+                      bollinger_periodo=20, bollinger_desviaciones=2.0, bb_pos_max=0.8, atr_pct_max=0.015,
+                      macd_rapida=12, macd_lenta=26, macd_senal=9, macd_hist_max=0.0002)
+
+
+def h1(cierres):
+    indice = pd.date_range("2026-01-05 00:00", periods=len(cierres), freq="1h")
+    c = pd.Series(cierres, index=indice, dtype=float)
+    return pd.DataFrame({"high": c + 0.0005, "low": c - 0.0005, "close": c})
+
+
+def rango():
+    return 1.1 + 0.0001 * np.sin(np.arange(120))
+
+
+def test_un_rango_estrecho_con_h4_sin_tendencia_es_lateral():
+    assert es_lateral(h1(rango()), 0.15, P) is True
+
+
+def test_si_el_h4_tiene_tendencia_no_es_lateral():
+    assert es_lateral(h1(rango()), 0.30, P) is False
+
+
+def test_si_el_precio_se_ha_desplazado_no_es_lateral():
+    assert es_lateral(h1(1.1 + np.arange(120) * 0.001), 0.15, P) is False
+
+
+def test_sin_adx_h4_o_sin_historia_no_se_decide():
+    assert es_lateral(h1(rango()), None, P) is None
+    assert es_lateral(h1(rango()[:10]), 0.15, P) is None

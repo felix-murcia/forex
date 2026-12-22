@@ -1,0 +1,112 @@
+from pathlib import Path
+
+import pytest
+
+from src.infrastructure.config import NOMBRES, ConfigError, cargar, leer_env
+
+EJEMPLO = Path(__file__).resolve().parent.parent / ".env.example"
+
+
+def entorno(tmp_path, **cambios):
+    return {**leer_env(EJEMPLO), "HISTORICOS_DIR": str(tmp_path), **cambios}
+
+
+def test_el_ejemplo_es_una_configuracion_valida(tmp_path):
+    cfg = cargar(entorno(tmp_path))
+    assert cfg.historicos_dir == tmp_path
+    assert cfg.periodo_wilder == 14 and cfg.ema_periodo == 20
+    assert cfg.filtros.hora_desde == 9 and cfg.filtros.spread_max_pips == 2.0
+    assert cfg.lateral.desplazamiento_max_atr == 1.5 and cfg.lateral.periodo_wilder == cfg.periodo_wilder
+
+
+def test_si_falta_un_parametro_no_arranca_y_dice_cual(tmp_path):
+    e = entorno(tmp_path)
+    del e["SPREAD_MAX_PIPS"]
+    with pytest.raises(ConfigError, match="SPREAD_MAX_PIPS"):
+        cargar(e)
+
+
+def test_un_parametro_vacio_cuenta_como_ausente(tmp_path):
+    with pytest.raises(ConfigError, match="HISTORICOS_DIR"):
+        cargar(entorno(tmp_path, HISTORICOS_DIR="  "))
+
+
+def test_informa_de_todos_los_fallos_a_la_vez(tmp_path):
+    e = entorno(tmp_path, PERIODO_WILDER="catorce")
+    del e["EMA_PERIODO"]
+    with pytest.raises(ConfigError) as error:
+        cargar(e)
+    assert "PERIODO_WILDER" in str(error.value) and "EMA_PERIODO" in str(error.value)
+
+
+def test_una_ruta_inexistente_no_es_valida(tmp_path):
+    with pytest.raises(ConfigError, match="HISTORICOS_DIR.*no es una carpeta"):
+        cargar(entorno(tmp_path, HISTORICOS_DIR=str(tmp_path / "nada")))
+
+
+def test_leer_env_ignora_comentarios_y_quita_comillas(tmp_path):
+    archivo = tmp_path / ".env"
+    archivo.write_text('# comentario\n\nA=1\nB = "dos"\nC=a=b\n')
+    assert leer_env(archivo) == {"A": "1", "B": "dos", "C": "a=b"}
+
+
+def test_env_example_documenta_cada_parametro_con_un_comentario_encima():
+    lineas = EJEMPLO.read_text().splitlines()
+    for nombre in NOMBRES:
+        pos = next(i for i, l in enumerate(lineas) if l.startswith(f"{nombre}="))
+        assert pos > 0 and lineas[pos - 1].startswith("#"), nombre
+
+
+def test_env_example_no_tiene_parametros_que_nadie_lee():
+    assert set(leer_env(EJEMPLO)) == set(NOMBRES)
+
+
+def test_el_ejemplo_trae_la_tabla_de_pares_y_los_datos_de_la_api(tmp_path):
+    cfg = cargar(entorno(tmp_path))
+    eurusd = cfg.pares["EURUSD"]
+    assert eurusd.habilitado and eurusd.pip_size == 0.0001 and eurusd.tamano_contrato == 100000
+    assert eurusd.simbolo_eur == "EURUSD"
+    assert cfg.pares["USDJPY"].pip_size == 0.01 and cfg.pares["USDJPY"].simbolo_eur == "EURJPY"
+    assert cfg.mt5_http_url.startswith("http") and cfg.mt5_http_timeout_s > 0
+    assert cfg.internal_token and cfg.database_url.startswith("postgresql://")
+
+
+def test_par_domain_combina_la_tabla_con_los_parametros_globales(tmp_path):
+    cfg = cargar(entorno(tmp_path))
+    par = cfg.par("USDCHF")
+    assert par.simbolo == "USDCHF" and par.pip_size == 0.0001
+    assert par.lote_paso == cfg.lote_paso and par.lote_max == cfg.lote_max
+    assert par.riesgo_pct == cfg.riesgo_pct and par.bloqueo_min_eur == cfg.bloqueo_min_eur
+
+
+def test_un_par_no_configurado_o_deshabilitado_no_tiene_par_operable(tmp_path):
+    cfg = cargar(entorno(tmp_path))
+    with pytest.raises(KeyError):
+        cfg.par("XAUUSD")
+
+
+@pytest.mark.parametrize("pares", [
+    "no es json",
+    '[{"simbolo":"EURUSD"}]',
+    '[{"simbolo":"EURUSD","habilitado":true,"pip_size":0,"tamano_contrato":100000,"simbolo_eur":"EURUSD"}]',
+    '[{"simbolo":"EURUSD","habilitado":"si","pip_size":0.0001,"tamano_contrato":100000,"simbolo_eur":"EURUSD"}]',
+])
+def test_pares_mal_formados_no_arrancan(tmp_path, pares):
+    with pytest.raises(ConfigError, match="PAIRS"):
+        cargar(entorno(tmp_path, PAIRS=pares))
+
+
+def test_la_configuracion_monta_los_pares_del_ciclo(tmp_path):
+    cfg = cargar(entorno(tmp_path))
+    pares = cfg.pares_ciclo()
+    assert set(pares) == set(cfg.pares)
+    chf = pares["USDCHF"]
+    assert chf.simbolo_eur == "EURCHF" and chf.habilitado and chf.configuracion.par == cfg.par("USDCHF")
+    assert chf.configuracion.periodo_wilder == cfg.periodo_wilder and chf.configuracion.cuenta == cfg.cuenta
+    assert not pares["AUDNZD"].habilitado
+    assert cfg.parametros_ciclo().velas_h1 == cfg.velas_h1 and cfg.velas_h1 > 0 and cfg.velas_h4 > 0
+
+
+def test_el_ejemplo_trae_donde_escucha_la_api(tmp_path):
+    cfg = cargar(entorno(tmp_path))
+    assert cfg.api_host and cfg.api_puerto > 0

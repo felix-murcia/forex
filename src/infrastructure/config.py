@@ -1,0 +1,222 @@
+"""Único lugar que lee parámetros. Sin valores por defecto: si falta o no es válido uno, no se arranca."""
+import json
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Callable, Mapping
+
+from src.application.ciclo import ParCiclo, ParametrosCiclo
+from src.application.decision import Configuracion
+from src.domain.cuenta import ParametrosCuenta
+from src.domain.filtros import ParametrosFiltros
+from src.domain.lateral import ParametrosLateral
+from src.domain.riesgo import Par, ParametrosRiesgo
+from src.domain.salidas import ParametrosSalida
+
+
+class ConfigError(Exception):
+    pass
+
+
+def _carpeta(texto: str) -> Path:
+    ruta = Path(texto).expanduser()
+    if not ruta.is_dir():
+        raise ValueError(f"no es una carpeta: {ruta}")
+    return ruta
+
+
+@dataclass(frozen=True)
+class EntradaPar:
+    simbolo: str
+    habilitado: bool
+    pip_size: float
+    tamano_contrato: float
+    simbolo_eur: str
+
+
+def _pares(texto: str) -> dict[str, EntradaPar]:
+    try:
+        filas = json.loads(texto)
+        pares = {}
+        for f in filas:
+            if not isinstance(f["habilitado"], bool):
+                raise ValueError("habilitado debe ser true o false")
+            e = EntradaPar(str(f["simbolo"]), f["habilitado"], float(f["pip_size"]),
+                           float(f["tamano_contrato"]), str(f["simbolo_eur"]))
+            if e.pip_size <= 0 or e.tamano_contrato <= 0:
+                raise ValueError(f"{e.simbolo}: pip_size y tamano_contrato deben ser positivos")
+            pares[e.simbolo] = e
+    except (json.JSONDecodeError, KeyError, TypeError) as error:
+        raise ValueError(f"lista de pares mal formada ({error!r})")
+    return pares
+
+
+# nombre en el .env → conversor
+CAMPOS: dict[str, Callable[[str], object]] = {
+    "HISTORICOS_DIR": _carpeta,
+    "PERIODO_WILDER": int,
+    "EMA_PERIODO": int,
+    "HORA_APERTURA_DESDE": int,
+    "HORA_APERTURA_HASTA": int,
+    "SPREAD_MAX_PIPS": float,
+    "RSI_MIN_COMPRA": float,
+    "RSI_MAX_COMPRA": float,
+    "RSI_MIN_VENTA": float,
+    "RSI_MAX_VENTA": float,
+    "AGOTAMIENTO_MAX_ATR": float,
+    "LATERAL_VENTANA_HORAS": int,
+    "LATERAL_DESPLAZAMIENTO_MAX_ATR": float,
+    "LATERAL_ADX_H4_TENDENCIA_MIN": float,
+    "BOLLINGER_PERIODO": int,
+    "BOLLINGER_DESVIACIONES": float,
+    "LATERAL_BB_POS_MAX": float,
+    "LATERAL_ATR_PCT_MAX": float,
+    "MACD_RAPIDA": int,
+    "MACD_LENTA": int,
+    "MACD_SENAL": int,
+    "LATERAL_MACD_HIST_MAX": float,
+    "BUFFER_SPREAD_PIPS": float,
+    "COMISION_POR_LOTE_EUR": float,
+    "GANANCIA_MIN_EUR": float,
+    "SL_MIN_PIPS": float,
+    "SL_MAX_PIPS": float,
+    "SL_ATR_FALLBACK": float,
+    "SL_ATR_TOPE": float,
+    "NIVEL_MIN_PIPS": float,
+    "NIVEL_ATR": float,
+    "VENTANA_NIVELES": int,
+    "SWING_LADO": int,
+    "MAX_CANDIDATOS": int,
+    "LOTE_PASO": float,
+    "LOTE_MAX": float,
+    "RIESGO_PCT": float,
+    "BLOQUEO_MIN_EUR": float,
+    "BLOQUEO_DISPARO_EUR": float,
+    "BLOQUEO_TEMPRANO_FRAC": float,
+    "BLOQUEO_TEMPRANO_EUR": float,
+    "TRAIL_FRAC": float,
+    "TRAIL_MIN_PIPS": float,
+    "TOLERANCIA_PIPS": float,
+    "PERDIDA_DIARIA_MAX_FRAC": float,
+    "CAIDA_MAX_FRAC": float,
+    "MAX_POSICIONES_PAR": int,
+    "MAX_POSICIONES_TOTAL": int,
+    "MAX_MISMA_DIRECCION": int,
+    "RIESGO_TOTAL_MAX_FRAC": float,
+    "VELAS_H1": int,
+    "VELAS_H4": int,
+    "PAIRS": _pares,
+    "MT5_PUENTE": str,
+    "MT5_HTTP_URL": str,
+    "MT5_HTTP_TIMEOUT_S": float,
+    "API_HOST": str,
+    "API_PORT": int,
+    "INTERNAL_TOKEN": str,
+    "DATABASE_URL": str,
+}
+NOMBRES = tuple(CAMPOS)
+
+
+@dataclass(frozen=True)
+class Config:
+    historicos_dir: Path
+    periodo_wilder: int
+    ema_periodo: int
+    filtros: ParametrosFiltros
+    lateral: ParametrosLateral
+    riesgo: ParametrosRiesgo
+    cuenta: ParametrosCuenta
+    lote_paso: float
+    lote_max: float
+    riesgo_pct: float
+    bloqueo_min_eur: float
+    salida: ParametrosSalida
+    tolerancia_pips: float
+    velas_h1: int
+    velas_h4: int
+    pares: dict
+    mt5_puente: str
+    mt5_http_url: str
+    mt5_http_timeout_s: float
+    api_host: str
+    api_puerto: int
+    internal_token: str
+    database_url: str
+
+    def par(self, simbolo: str) -> Par:
+        """Par operable: sale de la tabla de pares y de los parámetros globales. KeyError si no existe."""
+        e = self.pares[simbolo]
+        return Par(e.simbolo, e.pip_size, e.tamano_contrato, self.lote_paso, self.lote_max,
+                   self.riesgo_pct, self.bloqueo_min_eur)
+
+    def parametros_ciclo(self) -> ParametrosCiclo:
+        return ParametrosCiclo(self.velas_h1, self.velas_h4)
+
+    def pares_ciclo(self) -> dict[str, ParCiclo]:
+        """Cada par del ciclo de decisión: sus parámetros de decisión, su símbolo de conversión y si está habilitado."""
+        return {s: ParCiclo(Configuracion(self.par(s), self.riesgo, self.filtros, self.cuenta, self.lateral,
+                                          self.periodo_wilder, self.ema_periodo), e.simbolo_eur, e.habilitado)
+                for s, e in self.pares.items()}
+
+
+def leer_env(ruta: Path) -> dict[str, str]:
+    valores = {}
+    for linea in ruta.read_text().splitlines():
+        linea = linea.strip()
+        if not linea or linea.startswith("#"):
+            continue
+        nombre, valor = linea.split("=", 1)
+        valores[nombre.strip()] = valor.strip().strip("\"'")
+    return valores
+
+
+def cargar(entorno: Mapping[str, str]) -> Config:
+    valores, errores = {}, []
+    for nombre, convertir in CAMPOS.items():
+        texto = entorno.get(nombre, "").strip()
+        if not texto:
+            errores.append(f"{nombre}: falta")
+            continue
+        try:
+            valores[nombre] = convertir(texto)
+        except ValueError as error:
+            errores.append(f"{nombre}: {error}")
+    if errores:
+        raise ConfigError("; ".join(errores))
+    v = valores
+    return Config(
+        historicos_dir=v["HISTORICOS_DIR"],
+        periodo_wilder=v["PERIODO_WILDER"],
+        ema_periodo=v["EMA_PERIODO"],
+        filtros=ParametrosFiltros(
+            hora_desde=v["HORA_APERTURA_DESDE"], hora_hasta=v["HORA_APERTURA_HASTA"],
+            spread_max_pips=v["SPREAD_MAX_PIPS"], rsi_min_compra=v["RSI_MIN_COMPRA"],
+            rsi_max_compra=v["RSI_MAX_COMPRA"], rsi_min_venta=v["RSI_MIN_VENTA"], rsi_max_venta=v["RSI_MAX_VENTA"], agotamiento_max_atr=v["AGOTAMIENTO_MAX_ATR"]),
+        lateral=ParametrosLateral(
+            periodo_wilder=v["PERIODO_WILDER"], ventana_horas=v["LATERAL_VENTANA_HORAS"],
+            desplazamiento_max_atr=v["LATERAL_DESPLAZAMIENTO_MAX_ATR"],
+            adx_h4_tendencia_min=v["LATERAL_ADX_H4_TENDENCIA_MIN"],
+            bollinger_periodo=v["BOLLINGER_PERIODO"], bollinger_desviaciones=v["BOLLINGER_DESVIACIONES"],
+            bb_pos_max=v["LATERAL_BB_POS_MAX"], atr_pct_max=v["LATERAL_ATR_PCT_MAX"],
+            macd_rapida=v["MACD_RAPIDA"], macd_lenta=v["MACD_LENTA"], macd_senal=v["MACD_SENAL"],
+            macd_hist_max=v["LATERAL_MACD_HIST_MAX"]),
+        riesgo=ParametrosRiesgo(
+            buffer_spread_pips=v["BUFFER_SPREAD_PIPS"], comision_por_lote_eur=v["COMISION_POR_LOTE_EUR"],
+            ganancia_min_eur=v["GANANCIA_MIN_EUR"], sl_min_pips=v["SL_MIN_PIPS"], sl_max_pips=v["SL_MAX_PIPS"],
+            sl_atr_fallback=v["SL_ATR_FALLBACK"], sl_atr_tope=v["SL_ATR_TOPE"],
+            nivel_min_pips=v["NIVEL_MIN_PIPS"], nivel_atr=v["NIVEL_ATR"],
+            ventana_niveles=v["VENTANA_NIVELES"], swing_lado=v["SWING_LADO"],
+            max_candidatos=v["MAX_CANDIDATOS"]),
+        cuenta=ParametrosCuenta(
+            perdida_diaria_max_frac=v["PERDIDA_DIARIA_MAX_FRAC"], caida_max_frac=v["CAIDA_MAX_FRAC"],
+            max_posiciones_par=v["MAX_POSICIONES_PAR"], max_posiciones_total=v["MAX_POSICIONES_TOTAL"],
+            max_misma_direccion=v["MAX_MISMA_DIRECCION"], riesgo_total_max_frac=v["RIESGO_TOTAL_MAX_FRAC"]),
+        lote_paso=v["LOTE_PASO"], lote_max=v["LOTE_MAX"], riesgo_pct=v["RIESGO_PCT"],
+        bloqueo_min_eur=v["BLOQUEO_MIN_EUR"],
+        salida=ParametrosSalida(
+            disparo_eur=v["BLOQUEO_DISPARO_EUR"], temprano_frac=v["BLOQUEO_TEMPRANO_FRAC"],
+            temprano_eur=v["BLOQUEO_TEMPRANO_EUR"], trail_frac=v["TRAIL_FRAC"], trail_min_pips=v["TRAIL_MIN_PIPS"]),
+        tolerancia_pips=v["TOLERANCIA_PIPS"],
+        velas_h1=v["VELAS_H1"], velas_h4=v["VELAS_H4"], pares=v["PAIRS"], mt5_puente=v["MT5_PUENTE"], mt5_http_url=v["MT5_HTTP_URL"], mt5_http_timeout_s=v["MT5_HTTP_TIMEOUT_S"],
+        api_host=v["API_HOST"], api_puerto=v["API_PORT"],
+        internal_token=v["INTERNAL_TOKEN"], database_url=v["DATABASE_URL"],
+    )

@@ -1,0 +1,45 @@
+"""Límites de cuenta: cada uno que se incumple da un motivo; sin motivos, se puede abrir."""
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class ParametrosCuenta:
+    perdida_diaria_max_frac: float
+    caida_max_frac: float
+    max_posiciones_par: int
+    max_posiciones_total: int
+    max_misma_direccion: int
+    riesgo_total_max_frac: float
+
+
+@dataclass(frozen=True)
+class EstadoCuenta:
+    equity: float
+    equity_inicio_dia: float
+    equity_maxima: float
+    abiertas_par: int
+    abiertas_total: int
+    abiertas_misma_direccion: int
+    riesgo_abierto_eur: float
+
+
+def motivos_cuenta(e: EstadoCuenta, p: ParametrosCuenta) -> list[str]:
+    if min(e.equity, e.equity_inicio_dia, e.equity_maxima) <= 0:
+        return ["sin equity válido: no se puede medir el riesgo de la cuenta"]
+    motivos = []
+    perdida = (e.equity_inicio_dia - e.equity) / e.equity_inicio_dia
+    if perdida >= p.perdida_diaria_max_frac:
+        motivos.append(f"pérdida diaria {perdida:.1%} >= {p.perdida_diaria_max_frac:.1%}")
+    caida = (e.equity_maxima - e.equity) / e.equity_maxima
+    if caida >= p.caida_max_frac:
+        motivos.append(f"caída máxima {caida:.1%} >= {p.caida_max_frac:.1%}")
+    if e.abiertas_par >= p.max_posiciones_par:
+        motivos.append(f"cupo por par {p.max_posiciones_par} completo")
+    if e.abiertas_total >= p.max_posiciones_total:
+        motivos.append(f"cupo total {p.max_posiciones_total} completo")
+    if e.abiertas_misma_direccion >= p.max_misma_direccion:
+        motivos.append(f"cupo de misma dirección {p.max_misma_direccion} completo")
+    presupuesto = e.equity * p.riesgo_total_max_frac
+    if e.riesgo_abierto_eur >= presupuesto:
+        motivos.append(f"riesgo agregado {e.riesgo_abierto_eur:.2f} >= {presupuesto:.2f} EUR")
+    return motivos

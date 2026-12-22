@@ -1,0 +1,110 @@
+"""Contra un Postgres desechable: TEST_DATABASE_URL (sin él se saltan). Nunca contra la BBDD real."""
+import asyncio
+import os
+from datetime import date, datetime, timezone
+from pathlib import Path
+
+import asyncpg
+import pytest
+
+from src.infrastructure.repositorio_postgres import RepositorioPostgres
+
+URL = os.environ.get("TEST_DATABASE_URL")
+pytestmark = pytest.mark.skipif(not URL, reason="sin TEST_DATABASE_URL")
+ESQUEMA = Path(__file__).resolve().parent.parent / "db" / "schema.sql"
+
+
+def correr(prueba):
+    async def envoltorio():
+        pool = await asyncpg.create_pool(URL, min_size=1, max_size=2)
+        try:
+            async with pool.acquire() as c:
+                await c.execute("TRUNCATE trade_outcomes, orders, audit_log, risk_account_state, "
+                                "broker_clock_state, equity_snapshots RESTART IDENTITY CASCADE")
+            await prueba(RepositorioPostgres(pool), pool)
+        finally:
+            await pool.close()
+    asyncio.run(envoltorio())
+
+
+def hora(h):
+    return datetime(2026, 1, 5, h, 0, tzinfo=timezone.utc)
+
+
+def test_orden_nace_pending_y_se_confirma():
+    async def prueba(repo, pool):
+        id_ = await repo.registrar_orden("c1", "EURUSD", "BUY", 1.1, 1.09, 1.12, 0.1)
+        assert [o["id"] for o in await repo.ordenes_abiertas()] == [id_]
+        await repo.confirmar_orden(id_, "777", 888)
+        fila = (await repo.ordenes_abiertas())[0]
+        assert fila["mt5_order_id"] == "777" and fila["mt5_position_id"] == 888
+        await repo.cerrar_orden(id_)
+        assert await repo.ordenes_abiertas() == []
+    correr(prueba)
+
+
+def test_cierre_se_guarda_una_sola_vez_por_deal():
+    async def prueba(repo, pool):
+        id_ = await repo.registrar_orden("c1", "EURUSD", "BUY", 1.1, 1.09, 1.12, 0.1)
+        datos = dict(symbol="EURUSD", direction="LONG", entry_time=hora(9), exit_time=hora(11), pnl=12.5,
+                     pnl_pct=1.25, exit_reason="tp", deal_ticket=555, position_id=888, order_db_id=id_,
+                     commission=0.5)
+        assert await repo.registrar_cierre(**datos) is True
+        assert await repo.registrar_cierre(**datos) is False   # el EA reintenta
+        async with pool.acquire() as c:
+            assert await c.fetchval("SELECT COUNT(*) FROM trade_outcomes") == 1
+    correr(prueba)
+
+
+def test_estado_de_cuenta_por_dia():
+    async def prueba(repo, pool):
+        assert await repo.leer_estado_cuenta() is None
+        await repo.guardar_estado_cuenta(date(2026, 1, 5), 1000.0, 1010.0)
+        assert await repo.leer_estado_cuenta() == (date(2026, 1, 5), 1000.0, 1010.0)
+        await repo.guardar_estado_cuenta(date(2026, 1, 6), 990.0, 1010.0)
+        assert (await repo.leer_estado_cuenta())[0] == date(2026, 1, 6)
+    correr(prueba)
+
+
+def test_auditoria_y_foto_de_equity():
+    async def prueba(repo, pool):
+        await repo.auditar("c1", "ai_predict_cycle", {"symbol": "EURUSD", "spread_pips": 0.3})
+        await repo.foto_equity(1000.0, 990.0, 10.0)
+        async with pool.acquire() as c:
+            assert await c.fetchval("SELECT data->>'symbol' FROM audit_log WHERE cycle_id='c1'") == "EURUSD"
+            assert float(await c.fetchval("SELECT equity FROM equity_snapshots")) == 1000.0
+    correr(prueba)
+
+
+def test_offset_del_reloj_solo_acepta_valores_validos():
+    async def prueba(repo, pool):
+        assert await repo.leer_offset_reloj() is None
+        await repo.guardar_offset_reloj(2, "medido")
+        assert await repo.leer_offset_reloj() == 2
+        with pytest.raises(asyncpg.CheckViolationError):
+            await repo.guardar_offset_reloj(99, "roto")
+    correr(prueba)
+
+
+def test_orden_de_un_ciclo_y_su_volumen():
+    async def prueba(repo, pool):
+        assert await repo.existe_orden_ciclo("c1") is False
+        id_ = await repo.registrar_orden("c1", "EURUSD", "BUY", 1.1, 1.09, 1.12, 0.25)
+        assert await repo.existe_orden_ciclo("c1") is True
+        assert await repo.existe_orden_ciclo("c2") is False
+        assert await repo.volumen_orden(id_) == 0.25
+        assert await repo.volumen_orden(9999) is None
+    correr(prueba)
+
+
+def test_el_cierre_guarda_sl_tp_comision_y_precio_de_entrada():
+    async def prueba(repo, pool):
+        await repo.registrar_cierre(symbol="EURUSD", direction="SHORT", entry_time=hora(9), exit_time=hora(11),
+                                    pnl=-4.0, pnl_pct=-0.4, exit_reason="sl", deal_ticket=1, position_id=2,
+                                    order_db_id=None, commission=-0.7, fee=-0.1, sl_hit=True, tp_hit=False,
+                                    entry_price=1.1)
+        async with pool.acquire() as c:
+            f = await c.fetchrow("SELECT sl_hit, tp_hit, fee, entry_price, commission FROM trade_outcomes")
+        assert f["sl_hit"] is True and f["tp_hit"] is False
+        assert float(f["fee"]) == -0.1 and float(f["entry_price"]) == 1.1 and float(f["commission"]) == -0.7
+    correr(prueba)

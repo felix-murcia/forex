@@ -1,0 +1,7 @@
+pandas
+pytest
+asyncpg
+fastapi
+httpx
+uvicorn
+MetaTrader5
