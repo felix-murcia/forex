@@ -58,7 +58,7 @@ Diferencias declaradas:
 
 Diferencias declaradas:
 
-- Con este gatillo el filtro «contra tendencia (DI+/DI−)» nunca se activa (la dirección sale de la misma señal). Se mantiene en `motivos_bloqueo` porque un gatillo futuro distinto lo necesita.
+- Con este gatillo el filtro «contra tendencia (DI+/DI−)» nunca se activa (la dirección sale de la misma señal). Se quitó de `motivos_bloqueo` (parámetro `tendencia` y su rama): era código muerto.
 - `adx_h4_por_barra` usa la última H4 **cerrada** (legacy usaba la H4 en curso en vivo). Es más conservador en el probador y evita mirar el futuro.
 - Verificación: cada pieza ya está comprobada contra legacy (filtros y lateral en la fase 2, riesgo en la fase 3, simulador en la fase 4). La **medición de extremo a extremo** (resultado en euros de gatillo + filtros + riesgo sobre los CSV) necesita la tabla de pares (pip, contrato, spread), que llega con `PAIRS` en la fase 7; hasta entonces `decidir` se prueba con series sintéticas.
 
