@@ -211,3 +211,8 @@ Lectura: ninguna variante es rentable en los dos pares a la vez (A −115 € en
 | USDJPY | C 15 | 201 | −37,4 → −37,4 | −0,19 | 100 / −43,6 · 101 / +6,1 |
 
 Conclusión sin cambios: el desfase no explicaba nada; ninguna variante es rentable en ambos pares y las diferencias entre A, B y C siguen dentro del ruido.
+
+### Fase 4: variante elegida (2026-12-22)
+Decisión del propietario: **se queda la variante A** (decidir con la última vela H1 cerrada, y solo dentro de `VENTANA_ENTRADA_MIN` minutos tras su cierre; fase 2). No hay cambios de código: `ciclo.py` sigue pasando `h1_actual=h1`. B y C no mejoraron a A con la medición de la fase 3 (un año, EURUSD y USDJPY), y el probador solo modela A con fiabilidad. El script `src/infrastructure/cli/probar.py` conserva `--variante B|C` y `DecisorHistorico.en_punto` para repetir la medición con otros años o con cambios de regla; no hay interruptor en la operativa. Plan cerrado: `docs/superpowers/plans/2026-12-22-filtro-y-chequeo-intra-h1.md`.
+
+Pendiente fuera del plan: el servicio `forex-v3` corre desde el reinicio de la fase 2; el código de las fases 3 y 4 no cambia sus decisiones (huella de `decidir` idéntica en los tests), así que se carga solo en el siguiente reinicio.
