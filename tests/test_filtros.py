@@ -39,14 +39,14 @@ def test_agotamiento_solo_en_la_direccion_de_la_senal():
 
 def test_rsi_compra_solo_entre_40_y_50_incluidos():
     assert motivos(direccion=1, rsi=0.50) == [] and motivos(direccion=1, rsi=0.40) == []
-    assert "sobrecompra" in motivos(direccion=1, rsi=0.51)[0]
-    assert "sobreventa" in motivos(direccion=1, rsi=0.39)[0]
+    assert motivos(direccion=1, rsi=0.51)[0] == "RSI 0.51 por encima del rango 0.4–0.5 para compra"
+    assert motivos(direccion=1, rsi=0.39)[0] == "RSI 0.39 por debajo del rango 0.4–0.5 para compra"
 
 
 def test_rsi_venta_solo_entre_50_y_60_incluidos():
     assert motivos(direccion=-1, rsi=0.50) == [] and motivos(direccion=-1, rsi=0.60) == []
-    assert "sobreventa" in motivos(direccion=-1, rsi=0.49)[0]
-    assert "sobrecompra" in motivos(direccion=-1, rsi=0.61)[0]
+    assert motivos(direccion=-1, rsi=0.49)[0] == "RSI 0.49 por debajo del rango 0.5–0.6 para venta"
+    assert motivos(direccion=-1, rsi=0.61)[0] == "RSI 0.61 por encima del rango 0.5–0.6 para venta"
 
 
 def test_rsi_compra_exige_que_suba_y_venta_que_baje():

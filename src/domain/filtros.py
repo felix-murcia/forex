@@ -53,10 +53,11 @@ def motivos_bloqueo(
         motivos.append("sin dato: rsi previo")
     else:
         minimo, maximo = (p.rsi_min_compra, p.rsi_max_compra) if direccion == 1 else (p.rsi_min_venta, p.rsi_max_venta)
+        lado = "compra" if direccion == 1 else "venta"
         if rsi > maximo:
-            motivos.append(f"RSI {rsi:.2f}: sobrecompra (máx. {maximo} para esta dirección)")
+            motivos.append(f"RSI {rsi:.2f} por encima del rango {minimo}–{maximo} para {lado}")
         elif rsi < minimo:
-            motivos.append(f"RSI {rsi:.2f}: sobreventa (mín. {minimo} para esta dirección)")
+            motivos.append(f"RSI {rsi:.2f} por debajo del rango {minimo}–{maximo} para {lado}")
         if direccion * (rsi - rsi_previo) <= 0:
             verbo = "sube" if direccion == 1 else "baja"
             motivos.append(f"RSI {rsi:.2f}: no {verbo} (anterior {rsi_previo:.2f})")
