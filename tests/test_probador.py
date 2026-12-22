@@ -1,8 +1,9 @@
+import numpy as np
 import pandas as pd
 import pytest
 
 from src.application.probador import a_barras, probar
-from src.domain.simulador import Orden
+from src.domain.simulador import Orden, Punto
 
 
 def velas(filas, inicio, freq):
@@ -131,6 +132,100 @@ def test_el_decisor_no_acepta_velas_anteriores_a_su_ventana():
     h1 = serie_h1(ONDAS)
     with pytest.raises(ValueError, match="ventana"):
         decisor(h1)(VENTANA - 2, 1.1)
+
+
+def mundo_intra():
+    """M1 de 160 horas y la H1 hecha con ellas. Devuelve (h1, m1)."""
+    from falsos import ONDAS
+    minutos = pd.date_range("2026-01-05 00:00", periods=len(ONDAS) * 60, freq="1min")
+    c = np.interp(np.arange(len(minutos)) / 60, np.arange(len(ONDAS)), ONDAS)
+    m1 = pd.DataFrame({"open": c, "high": c + 0.00005, "low": c - 0.00005, "close": c}, index=minutos)
+    h1 = m1.resample("1h").agg({"open": "first", "high": "max", "low": "min", "close": "last"})
+    return h1, m1
+
+
+def decisor_intra(h1, m1, variante):
+    from dataclasses import replace
+    from falsos import configuracion
+    from src.application.probador import DecisorHistorico
+    from src.domain.salidas import ParametrosSalida
+    conf = replace(configuracion(), filtros=rsi_hasta(0.9))
+    return DecisorHistorico(h1, pd.Series(0.5, index=h1.index), pd.Series(1.10, index=h1.index), conf,
+                            ParametrosSalida(12.0, 0.75, 3.3, 0.25, 15.0), velas_h1=VENTANA, spread_pips=0.5,
+                            equity_eur=1000.0, variante=variante, m1=m1)
+
+
+def rsi_hasta(maximo):
+    from falsos import ABIERTO
+    from dataclasses import replace
+    return replace(ABIERTO, rsi_max_compra=maximo)
+
+
+def punto_h1(h1, i, minuto, m1):
+    """Punto dentro de la hora i + 1: en el minuto :00 se decide al cierre y se entra en la apertura H1."""
+    t = h1.index[i + 1] + pd.Timedelta(minutes=minuto)
+    segundos = float(t.timestamp())
+    apertura = float(h1["open"].iloc[i + 1] if minuto == 0 else m1.loc[t, "open"])
+    return Punto(segundos, segundos, apertura, i)
+
+
+def con_orden_en_a(h1, m1):
+    a = decisor_intra(h1, m1, "A")
+    for i in range(VENTANA - 1, len(h1) - 1):
+        orden = a(i, float(h1["open"].iloc[i + 1]))
+        if orden is not None:
+            return i, orden
+    pytest.fail("ninguna vela de la serie produjo una orden")
+
+
+def test_una_variante_desconocida_o_sin_m1_no_se_construye():
+    h1, m1 = mundo_intra()
+    with pytest.raises(ValueError, match="variante"):
+        decisor_intra(h1, m1, "D")
+    with pytest.raises(ValueError, match="M1"):
+        decisor_intra(h1, None, "B")
+
+
+def test_en_el_minuto_cero_b_y_c_deciden_como_a():
+    h1, m1 = mundo_intra()
+    i, orden = con_orden_en_a(h1, m1)
+    p = punto_h1(h1, i, 0, m1)
+    assert decisor_intra(h1, m1, "B").en_punto(p) == orden == decisor_intra(h1, m1, "C").en_punto(p)
+
+
+def test_un_salto_dentro_de_la_hora_lo_ven_b_y_c_y_no_a():
+    h1, m1 = mundo_intra()
+    i, orden = con_orden_en_a(h1, m1)
+    hora = m1.index[(m1.index >= h1.index[i + 1]) & (m1.index < h1.index[i + 1] + pd.Timedelta(hours=1))]
+    saltado = m1.copy()
+    saltado.loc[hora, ["open", "high", "low", "close"]] += 0.5  # la vela en formación se dispara desde :00
+    p = punto_h1(h1, i, 15, saltado)
+    assert decisor_intra(h1, saltado, "A")(i, float(h1["open"].iloc[i + 1])) == orden  # A ignora la hora en curso
+    assert decisor_intra(h1, saltado, "B").en_punto(p) is None
+    assert decisor_intra(h1, saltado, "C").en_punto(p) is None
+
+
+def test_sin_m1_en_la_hora_b_y_c_no_abren_y_lo_cuentan():
+    h1, m1 = mundo_intra()
+    i, _ = con_orden_en_a(h1, m1)
+    hueco = m1.drop(m1.index[(m1.index >= h1.index[i + 1]) & (m1.index < h1.index[i + 1] + pd.Timedelta(minutes=15))])
+    p = punto_h1(h1, i, 15, m1)
+    for variante in ("B", "C"):
+        d = decisor_intra(h1, hueco, variante)
+        assert d.en_punto(p) is None and d.sin_dato["vela_parcial"] == 1
+
+
+def test_probar_puntos_con_puntos_h1_da_lo_mismo_que_probar():
+    from src.application.probador import probar_puntos
+    from src.domain.simulador import puntos_h1
+    h1 = velas([(1.1000,) * 4, (1.1000, 1.1030, 1.0970, 1.1000), (1.1000,) * 4], "2024-01-01 00:00", "1h")
+    m1 = velas([(1.1000,) * 4, (1.1000, 1.1030, 1.1000, 1.1030), (1.1030, 1.1030, 1.0970, 1.0970)],
+               "2024-01-01 01:00", "1min")
+    orden = Orden(1, sl_pips=20, tp_pips=13, lotes=0.1, ppl_eur=10.0)
+    args = dict(pip=0.0001, spread_pips=0.0, comision_lote=0.0, tolerancia_pips=1e-6, tramos=2)
+    a = probar(h1, m1, lambda i, ap: orden if i == 0 else None, calentamiento=0, **args)
+    b = probar_puntos(h1, m1, puntos_h1(a_barras(h1), 0), lambda p: orden if p.i_h1 == 0 else None, **args)
+    assert a["resumen"] == b["resumen"] and a["tramos"] == b["tramos"]
 
 
 def test_adx_h4_no_usa_la_h4_en_formacion():
