@@ -25,14 +25,13 @@ class Configuracion:
 
 @dataclass(frozen=True)
 class Mercado:
-    h1: pd.DataFrame            # velas H1 cerradas (high, low, close): dan el gatillo, el lateral y los niveles
-    adx_h4: Optional[float]
+    velas: pd.DataFrame         # high, low, close de la temporalidad de operar; la última puede estar en formación
+    adx_superior: Optional[float]   # ADX de la última vela cerrada de la temporalidad superior
     hora_broker: int
     spread_pips: Optional[float]
     precio: float               # precio de entrada (ask si compra, bid si vende)
     divisa_por_eur: float
     estado: EstadoCuenta
-    h1_actual: pd.DataFrame     # las mismas velas y, si se decide dentro de la hora, la vela en formación: dan ATR, EMA y RSI
 
 
 @dataclass(frozen=True)
@@ -43,13 +42,11 @@ class Decision:
 
 
 def decidir(m: Mercado, c: Configuracion) -> Decision:
-    direccion = direccion_gatillo(m.h1, c.periodo_wilder)
+    direccion = direccion_gatillo(m.velas, c.periodo_wilder)
     if direccion == 0:
         return Decision(0, None, ["sin señal"])
-    alto, bajo = m.h1["high"], m.h1["low"]
-    actual = m.h1_actual
-    cierre = actual["close"]
-    rango = float(atr(actual["high"], actual["low"], cierre, c.periodo_wilder)[-1])
+    alto, bajo, cierre = m.velas["high"], m.velas["low"], m.velas["close"]
+    rango = float(atr(alto, bajo, cierre, c.periodo_wilder)[-1])
     media = float(ema(cierre.to_numpy(), c.ema_periodo)[-1])
     ultimo = float(cierre.iloc[-1])
     extension = (ultimo - media) / rango if rango > 0 else None
@@ -57,7 +54,7 @@ def decidir(m: Mercado, c: Configuracion) -> Decision:
         extension = extension_en_precio(extension, direccion, ultimo, m.precio, rango)
     serie_rsi = rsi(cierre, c.periodo_wilder)
     motivos = motivos_bloqueo(direccion, m.hora_broker, m.spread_pips, extension,
-                              float(serie_rsi[-1]), float(serie_rsi[-2]), es_lateral(m.h1, m.adx_h4, c.lateral),
+                              float(serie_rsi[-1]), float(serie_rsi[-2]), es_lateral(m.velas, m.adx_superior, c.lateral),
                               c.filtros)
     motivos += motivos_cuenta(m.estado, c.cuenta)
     if motivos:
