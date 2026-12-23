@@ -289,3 +289,7 @@ Diferencias que quedan:
 - Tests: los escenarios sintéticos (`ONDAS`, mundos del probador y de la paridad) pasan a oscilación dominante con
   tendencia suave, para que haya cruces de DI y niveles a los dos lados; los del probador y la paridad, sin mínimos
   de ganancia ni de bloqueo (prueban mecánica, no rentabilidad).
+- Fase 6 (despliegue, 2026-12-23 16:45): `plan-mejora-sistema` fusionada en `master` (avance rápido hasta `c05c748`),
+  `.env` de Félix con `GATILLO_VENTANA_VELAS=3`, `GATILLO_DI_MIN=0.20` y `NIVEL_MARGEN_PIPS=3.0`; `forex-v3`
+  reiniciado, `/docs` 200, los 5 pares deciden cada minuto. Primer ciclo (16:46): GBPCAD con gatillo de venta
+  bloqueado por ADX y RSI; resto «sin señal» o «posición abierta». Todo lo adoptado está sin medir.
