@@ -2,6 +2,10 @@
 
 Rama `plan-mejora-sistema`, un commit (o más) por fase. Fecha: 2026-12-23.
 
+**Estado (2026-12-23):** fase 1 hecha; fase 2 parada por Félix (4 de 12 mediciones); fase 3 hecha con la variante C
+sin medir; fase 4 omitida; fase 5 sustituida por la regla de SL/TP en los niveles de Félix, sin medir; fase 6
+pendiente. Detalle en `docs/MIGRACION.md`.
+
 ## Punto de partida
 
 - Con las reglas anteriores a hoy, el probador (equity 1000 €, consulta cada 5 min) da pérdidas en H1 en los seis

@@ -267,3 +267,21 @@ Diferencias que quedan:
 - El ATR del trailing es el del momento de decidir; el EA usa el del momento de mover el SL.
 - Límites de cuenta por par en el probador frente a cuenta global (hoy no bloquean).
 - AUDNZD no se puede medir: faltan sus M1/H1 y las de EURNZD.
+
+## Plan de mejora, fases 2 a 5 (2026-12-23)
+
+- Fase 2 (línea base): parada a petición de Félix tras 4 de 12 ejecuciones (reglas de la fase 6, 1 consulta por
+  minuto, equity 1000 €): EURUSD 2023 389 ops −8,9 € (FB 0,99); 2024 335 ops −186,2 € (FB 0,77); 2025 328 ops
+  −19,3 € (FB 0,97); USDCHF 2023 369 ops −94,9 € (FB 0,88).
+- Fase 3 (gatillo por evento, variante C elegida por Félix): se entra solo si +DI y -DI se cruzaron en una de las
+  últimas `GATILLO_VENTANA_VELAS=3` velas (la actual incluida), siguen así y el ADX sube respecto a la vela
+  anterior. Sin medir.
+- Fase 4 (validar parámetros): omitida; era solo medición.
+- Fase 5 (SL/TP, regla de Félix en lugar del RR mínimo): SL `NIVEL_MARGEN_PIPS=3` pips tras el soporte/resistencia
+  más cercano y TP 3 pips antes del nivel más cercano por delante, ambos a 0,75 ATR o más. Sin nivel de stop
+  (`sin_nivel_stop`) u objetivo (`sin_nivel_objetivo`), o con el SL fuera de `SL_MIN_PIPS`, `SL_MAX_PIPS` o
+  `SL_ATR_TOPE` x ATR (`stop_fuera_de_topes`), no se abre. Solo vale el nivel más cercano: si no paga la ganancia
+  mínima, `tp_no_paga`. Se quitan `BUFFER_SPREAD_PIPS`, `SL_ATR_FALLBACK` y `MAX_CANDIDATOS`. Sin medir.
+- Tests: los escenarios sintéticos (`ONDAS`, mundos del probador y de la paridad) pasan a oscilación dominante con
+  tendencia suave, para que haya cruces de DI y niveles a los dos lados; los del probador y la paridad, sin mínimos
+  de ganancia ni de bloqueo (prueban mecánica, no rentabilidad).
