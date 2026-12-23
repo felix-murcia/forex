@@ -17,7 +17,7 @@ ABIERTO = ParametrosFiltros(hora_desde=0, hora_hasta=24, spread_max_pips=100.0, 
                             rsi_min_venta=0.0, agotamiento_max_atr=100.0,
                             adx_min=0.0)
 CUENTA = ParametrosCuenta(0.05, 1.0, 1, 5, 5, 1.0)
-LATERAL = ParametrosLateral(14, 24, 1.5, 0.25, 20, 2.0, 0.8, 0.015, 12, 26, 9, 0.0002, 20, 0.5, 5)
+LATERAL = ParametrosLateral(14, 24, 1.5, 0.25, 20, 2.0, 0.8, 12, 26, 9, 0.0002, 20, 0.5, 4)
 # Oscilación dominante sobre una tendencia suave: cruces de DI y soportes y resistencias a los dos lados.
 ONDAS = 1.1 + 0.00015 * np.arange(160) + 0.004 * np.sin(np.arange(160) / 3 + 5.6)
 VELAS = ParametrosCiclo(TEMPORALIDADES["H1"], 500)

@@ -179,6 +179,11 @@ def test_el_di_minimo_del_gatillo_es_obligatorio_y_llega_al_ciclo(tmp_path):
         cargar(e)
 
 
+def test_el_lateral_no_tiene_senal_de_atr_y_el_adx_maximo_llega(tmp_path):
+    cfg = cargar(entorno(tmp_path, LATERAL_ADX_MAX="0.3"))
+    assert cfg.lateral.adx_max == 0.3 and not hasattr(cfg.lateral, "atr_pct_max")
+
+
 def test_la_ventana_de_entrada_ya_no_existe(tmp_path):
     e = entorno(tmp_path)
     e.pop("VENTANA_ENTRADA_MIN", None)

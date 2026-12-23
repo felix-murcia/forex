@@ -1,4 +1,4 @@
-"""Mercado lateral: al menos `senales_min` de las seis señales de lateralidad se cumplen."""
+"""Mercado lateral: al menos `senales_min` de las cinco señales de lateralidad se cumplen."""
 from dataclasses import dataclass
 from typing import Optional
 
@@ -13,18 +13,17 @@ class ParametrosLateral:
     periodo_wilder: int
     ventana_horas: int
     desplazamiento_max_atr: float
-    adx_h4_tendencia_min: float
+    adx_max: float             # con el ADX de las velas de operar por debajo, señal de lateral
     bollinger_periodo: int
     bollinger_desviaciones: float
     bb_pos_max: float
-    atr_pct_max: float
     macd_rapida: int
     macd_lenta: int
     macd_senal: int
     macd_hist_max: float
     sma_periodo: int
     sma_pendiente_max_atr: float   # SMA plana: su cambio en `ventana_horas`, en ATR, no supera este valor
-    senales_min: int   # señales de lateralidad (de 6) que bastan para declarar lateral
+    senales_min: int   # señales de lateralidad (de 5) que bastan para declarar lateral
 
 
 def es_lateral(h1: pd.DataFrame, adx_velas: Optional[float], p: ParametrosLateral) -> Optional[bool]:
@@ -50,10 +49,9 @@ def es_lateral(h1: pd.DataFrame, adx_velas: Optional[float], p: ParametrosLatera
     pendiente_sma = abs(float(c[-p.sma_periodo:].mean()) - float(c[k - p.sma_periodo:k].mean())) / rango
     desplazamiento = abs(ultimo - float(c[k - 1])) / rango
     senales = (
-        adx_velas < p.adx_h4_tendencia_min,
+        adx_velas < p.adx_max,
         desplazamiento <= p.desplazamiento_max_atr,
         abs(posicion) <= p.bb_pos_max,
-        rango / ultimo <= p.atr_pct_max,
         abs(histograma) < p.macd_hist_max,
         pendiente_sma <= p.sma_pendiente_max_atr,
     )
