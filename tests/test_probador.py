@@ -76,7 +76,8 @@ def decisor(v, m1, cambio=1.10, conf=None, spread=0.5, temporalidad=H1):
     from src.application.probador import DecisorHistorico
     from src.domain.salidas import ParametrosSalida
     conf = conf or replace(configuracion(), filtros=rsi_hasta(0.9))
-    return DecisorHistorico(v, pd.Series(cambio, index=v.index), conf,
+    m1_eur = pd.DataFrame({"open": cambio, "close": cambio}, index=m1.index)
+    return DecisorHistorico(v, m1_eur, conf,
                             ParametrosSalida(*SALIDA_ARGS), n_velas=VENTANA, temporalidad=temporalidad,
                             spread_pips=spread, equity_eur=1000.0, m1=m1)
 
@@ -188,3 +189,22 @@ def test_decisor_en_par_jpy():
     v, m1 = mundo(base=ONDAS * 136.0)
     _, orden = primera_orden(decisor(v, m1, cambio=160.0, conf=jpy), v, m1)
     assert 5 <= orden.sl_pips <= 500
+
+
+def test_el_tipo_eur_es_el_precio_del_cruce_en_el_instante_como_la_operativa():
+    from src.domain.riesgo import valor_pip_eur
+    from dataclasses import replace
+    from falsos import configuracion
+    v, m1 = mundo()
+    i, _ = primera_orden(decisor(v, m1), v, m1)
+    p = punto(v, i, 15, m1)
+    t = pd.Timestamp(p.t_decision, unit="s")
+    # el cruce vale 1,10 hasta el minuto anterior y 1,25 desde el minuto del punto: manda el de ese minuto
+    m1_eur = pd.DataFrame({"open": 1.10, "close": 1.10}, index=m1.index)
+    m1_eur.loc[m1_eur.index >= t, ["open", "close"]] = 1.25
+    from src.application.probador import DecisorHistorico
+    from src.domain.salidas import ParametrosSalida
+    conf = replace(configuracion(), filtros=rsi_hasta(0.9))
+    d = DecisorHistorico(v, m1_eur, conf, ParametrosSalida(*SALIDA_ARGS), n_velas=VENTANA, temporalidad=H1,
+                         spread_pips=0.5, equity_eur=1000.0, m1=m1)
+    assert d(p).ppl_eur == pytest.approx(valor_pip_eur(conf.par, 1.25))

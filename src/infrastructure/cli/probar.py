@@ -31,8 +31,8 @@ def ejecutar(cfg: Config, params: ParametrosProbador, simbolo: str, desde: pd.Ti
     velas = velas[velas.index < hasta]
     m1 = leer_velas(cfg.historicos_dir, simbolo, "M1")
     m1 = m1[m1.index < hasta]
-    cambio = leer_velas(cfg.historicos_dir, par.simbolo_eur, "H1")["close"].resample(t.duracion).last()
-    decisor = DecisorHistorico(velas, cambio.reindex(velas.index),
+    m1_eur = m1 if par.simbolo_eur == simbolo else leer_velas(cfg.historicos_dir, par.simbolo_eur, "M1")
+    decisor = DecisorHistorico(velas, m1_eur[m1_eur.index < hasta],
                                par.configuracion, cfg.salida, n_velas=ciclo.velas, temporalidad=t,
                                spread_pips=params.spreads_pips[simbolo], equity_eur=params.equity_eur, m1=m1)
     inicio = max(ciclo.velas - 1, int(velas.index.searchsorted(desde)))

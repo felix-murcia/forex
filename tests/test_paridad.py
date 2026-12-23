@@ -62,7 +62,7 @@ def test_misma_decision_que_el_ciclo(marco, velas_n, par):
     m1 = mundo(REGLA[marco], velas_n, escala)
     velas = m1.resample(REGLA[marco]).agg(AGREGA)
     conf = configuracion(par)
-    decisor = DecisorHistorico(velas, pd.Series(cambio, index=velas.index),
+    decisor = DecisorHistorico(velas, pd.DataFrame({"open": cambio, "close": cambio}, index=m1.index),
                                conf, SALIDA, n_velas=N_VELAS, temporalidad=tf, spread_pips=0.5, equity_eur=1000.0,
                                m1=m1)
     pares = {par.simbolo: ParCiclo(conf, "EURXXX", True)}

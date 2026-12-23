@@ -4,7 +4,6 @@ La decisión (`decidir(punto) -> Orden | None`) llega de fuera: es la misma func
 """
 from collections import Counter
 
-import numpy as np
 import pandas as pd
 
 from src.application.decision import Configuracion, Mercado, decidir
@@ -15,7 +14,7 @@ from src.domain.riesgo import valor_pip_eur
 from src.domain.salidas import ParametrosSalida, bloqueos_ea
 from src.domain.simulador import Orden, Punto, resumen, simular_puntos
 from src.domain.temporalidad import Temporalidad
-from src.domain.vela_parcial import con_vela_en_formacion
+from src.domain.vela_parcial import con_vela_en_formacion, precio_en
 
 
 def a_barras(velas: pd.DataFrame) -> dict:
@@ -48,13 +47,14 @@ class DecisorHistorico:
     """La decisión del simulador, con la misma función de decisión y las mismas velas que la operativa.
 
     En cada punto se decide con las últimas `n_velas` velas, la última en formación (hecha con M1), y se entra en
-    la apertura del punto (bid; la compra paga además el spread). La hora del bróker es la del punto.
+    la apertura del punto (bid; la compra paga además el spread). La hora del bróker es la del punto. El tipo EUR es
+    el precio del cruce (`m1_eur`, sus M1) en ese instante, como el cierre de la H1 en curso que lee la operativa.
     Un dato que falta no se rellena: no se abre y se cuenta en `sin_dato`."""
 
-    def __init__(self, velas: pd.DataFrame, cambio_eur: pd.Series, conf: Configuracion,
+    def __init__(self, velas: pd.DataFrame, m1_eur: pd.DataFrame, conf: Configuracion,
                  salida: ParametrosSalida, *, n_velas: int, temporalidad: Temporalidad, spread_pips: float,
                  equity_eur: float, m1: pd.DataFrame):
-        self._velas, self._cambio, self._m1 = velas, cambio_eur, m1
+        self._velas, self._m1_eur, self._m1 = velas, m1_eur, m1
         self._conf, self._salida, self._n, self._spread = conf, salida, n_velas, spread_pips
         self._duracion = temporalidad.duracion
         self._estado = EstadoCuenta(equity_eur, equity_eur, equity_eur, 0, 0, 0, 0.0)
@@ -75,8 +75,8 @@ class DecisorHistorico:
         direccion = direccion_gatillo(velas, c.periodo_wilder)
         if direccion == 0:
             return None
-        cambio = float(self._cambio.iloc[i])
-        if np.isnan(cambio):
+        cambio = precio_en(self._m1_eur, t)
+        if cambio is None:
             self.sin_dato["tipo_eur"] += 1
             return None
         precio = p.precio_apertura + (self._spread * c.par.pip_size if direccion == 1 else 0.0)

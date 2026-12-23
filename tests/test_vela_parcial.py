@@ -150,3 +150,12 @@ def test_vela_h4_en_formacion_en_un_par_jpy():
     m1 = m1_de("2026-12-22 12:00", [160.0 + 0.01 * k for k in range(180)], ancho=0.02)
     r = con_vela_en_formacion(CERRADAS_H4, m1, pd.Timestamp("2026-12-22 14:30"), H4, PRECIO_JPY)
     assert r["close"].iloc[-1] == PRECIO_JPY and r["low"].iloc[-1] == pytest.approx(159.98)
+
+
+def test_precio_en_es_la_apertura_del_minuto_o_el_ultimo_cierre_anterior():
+    from src.domain.vela_parcial import precio_en
+    idx = pd.to_datetime(["2026-01-05 10:00", "2026-01-05 10:01", "2026-01-05 10:05"])
+    m1 = pd.DataFrame({"open": [1.0, 2.0, 3.0], "close": [1.5, 2.5, 3.5]}, index=idx)
+    assert precio_en(m1, pd.Timestamp("2026-01-05 10:01")) == 2.0      # hay M1 en ese minuto: su apertura
+    assert precio_en(m1, pd.Timestamp("2026-01-05 10:03")) == 2.5      # no la hay: el último cierre conocido
+    assert precio_en(m1, pd.Timestamp("2026-01-05 09:59")) is None     # nada conocido antes: sin dato

@@ -79,11 +79,11 @@ def test_sin_spread_de_prueba_para_el_par_no_corre_y_lo_dice(mundo):
         ejecutar(cfg, sin_spread, "EURUSD", h1.index[0], h1.index[-1], **A)
 
 
-def test_sin_h1_del_simbolo_de_conversion_a_eur_no_corre_y_dice_cual(mundo, tmp_path):
+def test_sin_m1_del_simbolo_de_conversion_a_eur_no_corre_y_dice_cual(mundo, tmp_path):
     cfg, params, h1 = mundo
-    escribir(tmp_path, "USDCHF", "H1", h1)  # el par existe, pero no su EURCHF_H1
+    escribir(tmp_path, "USDCHF", "H1", h1)  # el par existe, pero no su EURCHF_M1
     escribir(tmp_path, "USDCHF", "M1", h1)
-    with pytest.raises(FileNotFoundError, match="EURCHF_H1"):
+    with pytest.raises(FileNotFoundError, match="EURCHF_M1"):
         ejecutar(cfg, replace(params, spreads_pips={"USDCHF": 1.0}), "USDCHF", h1.index[0], h1.index[-1], **A)
 
 

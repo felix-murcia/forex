@@ -31,6 +31,19 @@ def con_vela_en_formacion(cerradas: pd.DataFrame, m1: pd.DataFrame, t: pd.Timest
     return pd.concat([columnas, parcial])
 
 
+def precio_en(m1: pd.DataFrame, t: pd.Timestamp) -> Optional[float]:
+    """Último precio conocido en `t`, como el cierre de la vela en curso que entrega MT5: la apertura de la M1 de
+    `t` si existe; si no, el cierre de la última M1 anterior. None si no hay ninguna (o el precio falta)."""
+    k = int(m1.index.searchsorted(t))
+    if k < len(m1) and m1.index[k] == t:
+        precio = float(m1["open"].iloc[k])
+    elif k > 0:
+        precio = float(m1["close"].iloc[k - 1])
+    else:
+        return None
+    return None if np.isnan(precio) else precio
+
+
 def puntos_intra(h1: dict, m1: dict, cada_min: int, calentamiento: int) -> tuple[list[Punto], int]:
     """Un punto cada `cada_min` minutos dentro de cada vela posterior al calentamiento.
 
