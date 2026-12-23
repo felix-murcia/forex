@@ -8,6 +8,7 @@ from src.domain.cuenta import ParametrosCuenta
 from src.domain.filtros import ParametrosFiltros
 from src.domain.lateral import ParametrosLateral
 from src.domain.riesgo import ParametrosRiesgo, Par
+from src.domain.temporalidad import TEMPORALIDADES
 
 PAR = Par("EURUSD", 0.0001, 100000, 0.01, 0.5, 0.01, 4.0)
 PAR_CHF = Par("USDCHF", 0.0001, 100000, 0.01, 0.5, 0.01, 4.0)
@@ -17,7 +18,7 @@ ABIERTO = ParametrosFiltros(hora_desde=0, hora_hasta=24, spread_max_pips=100.0, 
 CUENTA = ParametrosCuenta(0.05, 1.0, 1, 5, 5, 1.0)
 LATERAL = ParametrosLateral(14, 24, 1.5, 0.25, 20, 2.0, 0.8, 0.015, 12, 26, 9, 0.0002)
 ONDAS = 1.1 + 0.0004 * np.arange(160) + 0.004 * np.sin(np.arange(160) / 3)
-VELAS = ParametrosCiclo(velas_h1=500, velas_h4=200, ventana_entrada_min=10)
+VELAS = ParametrosCiclo(TEMPORALIDADES["H1"], 500, 200)
 
 
 def configuracion(par=PAR, cuenta=CUENTA):
@@ -38,8 +39,8 @@ def h1(cierres):
     return pd.DataFrame({"high": c + 0.0005, "low": c - 0.0005, "close": c})
 
 
-def h4(df):
-    return df.resample("4h").agg({"high": "max", "low": "min", "close": "last"}).dropna()
+def agrupar(df, regla):
+    return df.resample(regla).agg({"high": "max", "low": "min", "close": "last"}).dropna()
 
 
 class PuenteFalso:
@@ -48,7 +49,7 @@ class PuenteFalso:
 
     async def velas(self, simbolo, timeframe, cantidad):
         self.llamadas.append(("velas", simbolo, timeframe))
-        base = self.h1 if timeframe == "H1" else h4(self.h1)
+        base = self.h1 if timeframe == "H1" else agrupar(self.h1, {"H4": "4h", "D1": "1D"}[timeframe])
         return base.iloc[-cantidad:]
 
     async def cuenta(self):

@@ -130,16 +130,40 @@ def test_la_configuracion_monta_los_pares_del_ciclo(tmp_path):
     assert chf.simbolo_eur == "EURCHF" and chf.habilitado and chf.configuracion.par == cfg.par("USDCHF")
     assert chf.configuracion.periodo_wilder == cfg.periodo_wilder and chf.configuracion.cuenta == cfg.cuenta
     assert not pares["AUDNZD"].habilitado
-    assert cfg.parametros_ciclo().velas_h1 == cfg.velas_h1 and cfg.velas_h1 > 0 and cfg.velas_h4 > 0
+    assert cfg.velas_h1 > 0 and cfg.velas_h4 > 0 and cfg.velas_d1 > 0
 
 
-def test_la_ventana_de_entrada_es_obligatoria_y_llega_al_ciclo(tmp_path):
-    cfg = cargar(entorno(tmp_path))
-    assert cfg.parametros_ciclo().ventana_entrada_min == cfg.ventana_entrada_min > 0
+def test_la_temporalidad_es_obligatoria_y_llega_al_ciclo(tmp_path):
+    cfg = cargar(entorno(tmp_path, TEMPORALIDAD="H1"))
+    p = cfg.parametros_ciclo()
+    assert p.temporalidad.nombre == "H1" and (p.velas, p.velas_superior) == (cfg.velas_h1, cfg.velas_h4)
+    cfg = cargar(entorno(tmp_path, TEMPORALIDAD="H4"))
+    p = cfg.parametros_ciclo()
+    assert p.temporalidad.nombre == "H4" and (p.velas, p.velas_superior) == (cfg.velas_h4, cfg.velas_d1)
+
+
+@pytest.mark.parametrize("valor", [None, "M15"])
+def test_temporalidad_ausente_o_desconocida(tmp_path, valor):
     e = entorno(tmp_path)
-    del e["VENTANA_ENTRADA_MIN"]
-    with pytest.raises(ConfigError, match="VENTANA_ENTRADA_MIN"):
+    if valor is None:
+        del e["TEMPORALIDAD"]
+    else:
+        e["TEMPORALIDAD"] = valor
+    with pytest.raises(ConfigError, match="TEMPORALIDAD"):
         cargar(e)
+
+
+def test_velas_d1_es_obligatoria(tmp_path):
+    e = entorno(tmp_path)
+    del e["VELAS_D1"]
+    with pytest.raises(ConfigError, match="VELAS_D1"):
+        cargar(e)
+
+
+def test_la_ventana_de_entrada_ya_no_existe(tmp_path):
+    e = entorno(tmp_path)
+    e.pop("VENTANA_ENTRADA_MIN", None)
+    assert not hasattr(cargar(e), "ventana_entrada_min")
 
 
 def test_el_ejemplo_trae_donde_escucha_la_api(tmp_path):

@@ -11,6 +11,7 @@ from src.domain.filtros import ParametrosFiltros
 from src.domain.lateral import ParametrosLateral
 from src.domain.riesgo import Par, ParametrosRiesgo
 from src.domain.salidas import ParametrosSalida
+from src.domain.temporalidad import TEMPORALIDADES
 
 
 class ConfigError(Exception):
@@ -31,6 +32,12 @@ class EntradaPar:
     pip_size: float
     tamano_contrato: float
     simbolo_eur: str
+
+
+def _temporalidad(texto: str) -> str:
+    if texto not in TEMPORALIDADES:
+        raise ValueError(f"{texto!r} no admitida: {', '.join(TEMPORALIDADES)}")
+    return texto
 
 
 def _pares(texto: str) -> dict[str, EntradaPar]:
@@ -102,9 +109,10 @@ CAMPOS: dict[str, Callable[[str], object]] = {
     "MAX_POSICIONES_TOTAL": int,
     "MAX_MISMA_DIRECCION": int,
     "RIESGO_TOTAL_MAX_FRAC": float,
+    "TEMPORALIDAD": _temporalidad,
     "VELAS_H1": int,
     "VELAS_H4": int,
-    "VENTANA_ENTRADA_MIN": int,
+    "VELAS_D1": int,
     "PAIRS": _pares,
     "MT5_PUENTE": str,
     "MT5_HTTP_URL": str,
@@ -167,9 +175,10 @@ class Config:
     bloqueo_min_eur: float
     salida: ParametrosSalida
     tolerancia_pips: float
+    temporalidad: str
     velas_h1: int
     velas_h4: int
-    ventana_entrada_min: int
+    velas_d1: int
     pares: dict
     mt5_puente: str
     mt5_http_url: str
@@ -186,7 +195,9 @@ class Config:
                    self.riesgo_pct, self.bloqueo_min_eur)
 
     def parametros_ciclo(self) -> ParametrosCiclo:
-        return ParametrosCiclo(self.velas_h1, self.velas_h4, self.ventana_entrada_min)
+        velas = {"H1": self.velas_h1, "H4": self.velas_h4, "D1": self.velas_d1}
+        t = TEMPORALIDADES[self.temporalidad]
+        return ParametrosCiclo(t, velas[t.nombre], velas[t.superior])
 
     def pares_ciclo(self) -> dict[str, ParCiclo]:
         """Cada par del ciclo de decisión: sus parámetros de decisión, su símbolo de conversión y si está habilitado."""
@@ -262,7 +273,7 @@ def cargar(entorno: Mapping[str, str]) -> Config:
             disparo_eur=v["BLOQUEO_DISPARO_EUR"], temprano_frac=v["BLOQUEO_TEMPRANO_FRAC"],
             temprano_eur=v["BLOQUEO_TEMPRANO_EUR"], trail_frac=v["TRAIL_FRAC"], trail_min_pips=v["TRAIL_MIN_PIPS"]),
         tolerancia_pips=v["TOLERANCIA_PIPS"],
-        velas_h1=v["VELAS_H1"], velas_h4=v["VELAS_H4"], ventana_entrada_min=v["VENTANA_ENTRADA_MIN"], pares=v["PAIRS"], mt5_puente=v["MT5_PUENTE"], mt5_http_url=v["MT5_HTTP_URL"], mt5_http_timeout_s=v["MT5_HTTP_TIMEOUT_S"],
+        temporalidad=v["TEMPORALIDAD"], velas_h1=v["VELAS_H1"], velas_h4=v["VELAS_H4"], velas_d1=v["VELAS_D1"], pares=v["PAIRS"], mt5_puente=v["MT5_PUENTE"], mt5_http_url=v["MT5_HTTP_URL"], mt5_http_timeout_s=v["MT5_HTTP_TIMEOUT_S"],
         api_host=v["API_HOST"], api_puerto=v["API_PORT"],
         internal_token=v["INTERNAL_TOKEN"], database_url=v["DATABASE_URL"],
     )

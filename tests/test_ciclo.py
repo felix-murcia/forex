@@ -5,7 +5,8 @@ import pandas as pd
 import pytest
 
 from falsos import ONDAS, ahora_tras, VELAS, PuenteFalso, RepoFalso, pares
-from src.application.ciclo import SolicitudCiclo, ciclo, dentro_de_ventana
+from src.application.ciclo import ParametrosCiclo, SolicitudCiclo, ciclo
+from src.domain.temporalidad import TEMPORALIDADES
 from src.application.puertos import Posicion
 from src.domain.cuenta import ParametrosCuenta
 
@@ -16,8 +17,8 @@ def pedir(n, **cambios):
     return SolicitudCiclo(**{**base, **cambios})
 
 
-def correr(repo, puente, solicitud, mapa=None, ciclo_id="ciclo-1"):
-    return asyncio.run(ciclo(repo, puente, mapa or pares(), VELAS, ciclo_id, solicitud))
+def correr(repo, puente, solicitud, mapa=None, ciclo_id="ciclo-1", params=VELAS):
+    return asyncio.run(ciclo(repo, puente, mapa or pares(), params, ciclo_id, solicitud))
 
 
 def primera_compra(**kw):
@@ -44,33 +45,56 @@ def test_el_ciclo_guarda_estado_y_audita_la_decision_con_el_spread():
     assert datos["spread_pips"] == pytest.approx(0.5)
 
 
-def test_la_vela_en_curso_no_cuenta():
+def test_la_vela_en_formacion_cuenta():
     n, r = primera_compra()
-    # El bróker entrega también la vela n+1 (en formación): el resultado es el mismo.
-    con_formacion = correr(RepoFalso(), PuenteFalso(ONDAS[:n + 1]), pedir(n))
-    assert (con_formacion.decision, con_formacion.sl_pips, con_formacion.volumen) == (r.decision, r.sl_pips, r.volumen)
+    assert r.decision == "BUY"
+    # el bróker entrega también la vela n, en formación, que se ha disparado
+    salto = float(ONDAS[n - 1] + 0.5)
+    con_salto = np.append(ONDAS[:n], salto)
+    r = correr(RepoFalso(), PuenteFalso(con_salto), pedir(n, bid=salto, ask=salto + 0.00005))
+    # el precio supera todos los máximos de oscilación: ya no hay nivel para el objetivo
+    assert r.decision == "HOLD" and r.motivos == ["sin_nivel_objetivo"]
 
 
-def test_ventana_incluye_el_cierre_y_excluye_su_final():
-    inicio = pd.Timestamp("2026-12-22 15:00")  # la vela 15:00 cierra a las 16:00
-    assert dentro_de_ventana(inicio, inicio + pd.Timedelta("60min"), 5)
-    assert dentro_de_ventana(inicio, inicio + pd.Timedelta("64min59s"), 5)
-    assert not dentro_de_ventana(inicio, inicio + pd.Timedelta("65min"), 5)
-    assert not dentro_de_ventana(inicio, inicio + pd.Timedelta("59min59s"), 5)
-
-
-def test_fuera_de_ventana_no_abre_y_lo_dice():
+def test_decide_a_cualquier_minuto_de_la_vela():
     n, _ = primera_compra()
-    tarde = pedir(n, hora_ts=ahora_tras(n) + 30 * 60)  # 35 min tras el cierre
-    r = correr(RepoFalso(), PuenteFalso(ONDAS[:n]), tarde)
-    assert r.decision == "HOLD" and r.motivos == ["fuera de ventana de entrada: 35 min tras el cierre (máx. 10)"]
+    r = correr(RepoFalso(), PuenteFalso(ONDAS[:n]), pedir(n, hora_ts=ahora_tras(n) + 40 * 60))
+    assert r.decision == "BUY"
 
 
-def test_fuera_de_ventana_no_consulta_cuenta_ni_posiciones():
-    n, _ = primera_compra()
-    puente = PuenteFalso(ONDAS[:n])
-    correr(RepoFalso(), puente, pedir(n, hora_ts=ahora_tras(n) + 30 * 60))
-    assert ("cuenta",) not in puente.llamadas and ("posiciones",) not in puente.llamadas
+def test_si_la_ultima_vela_ya_esta_cerrada_decide_con_las_cerradas():
+    n, r = primera_compra()
+    tarde = correr(RepoFalso(), PuenteFalso(ONDAS[:n]), pedir(n, hora_ts=ahora_tras(n) + 3 * 3600))
+    assert (tarde.decision, tarde.sl_pips, tarde.volumen) == (r.decision, r.sl_pips, r.volumen)
+
+
+H4 = ParametrosCiclo(TEMPORALIDADES["H4"], 500, 200)
+CIERRES_H4 = np.repeat(ONDAS, 4)
+
+
+def pedir_h4(n_h4, **cambios):
+    """Solicitud 5 min después de abrir la vela H4 n_h4 (las n_h4 primeras cerradas)."""
+    return pedir(4 * n_h4, **cambios)
+
+
+def test_en_h4_decide_con_h4_y_el_adx_sale_de_d1():
+    for n in range(30, 160):
+        puente = PuenteFalso(CIERRES_H4[:4 * n])
+        r = correr(RepoFalso(), puente, pedir_h4(n), params=H4)
+        if r.motivos != ["sin señal"]:
+            assert ("velas", "EURUSD", "H4") in puente.llamadas and ("velas", "EURUSD", "D1") in puente.llamadas
+            return
+    pytest.fail("ninguna vela H4 dio señal")
+
+
+def test_en_h4_sin_d1_suficientes_el_lateral_queda_sin_dato():
+    pocas = ParametrosCiclo(TEMPORALIDADES["H4"], 500, 5)
+    for n in range(30, 160):
+        r = correr(RepoFalso(), PuenteFalso(CIERRES_H4[:4 * n]), pedir_h4(n), params=pocas)
+        if r.motivos != ["sin señal"]:
+            assert "sin dato: lateral" in r.motivos
+            return
+    pytest.fail("ninguna vela H4 dio señal")
 
 
 def test_con_posicion_del_ea_no_se_decide_ni_se_consulta_el_mercado():

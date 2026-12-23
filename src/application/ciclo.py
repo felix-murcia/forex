@@ -1,6 +1,7 @@
 """Ciclo de decisión que dispara el EA (/predict): mercado + cuenta -> gatillo, filtros y riesgo -> orden o HOLD.
 
-Se decide con velas cerradas, como el probador. Nunca se pide cerrar: solo SL/TP cierran una posición.
+Se opera en la temporalidad de `.env` (H1 o H4) y se decide en cada consulta del EA con la vela en formación,
+como el probador; el ADX del filtro lateral sale de la temporalidad superior, con velas cerradas. Nunca se pide cerrar: solo SL/TP cierran una posición.
 """
 from dataclasses import dataclass, field
 from typing import Mapping, Optional
@@ -14,9 +15,8 @@ from src.domain.cuenta import EstadoCuenta
 from src.domain.gatillo import direccion_gatillo
 from src.domain.indicadores import adx
 from src.domain.riesgo import valor_pip_eur
+from src.domain.temporalidad import Temporalidad
 
-DURACION_H1 = pd.Timedelta(hours=1)
-DURACION_H4 = pd.Timedelta("4h")
 TIPOS = {1: "BUY", -1: "SELL"}
 
 
@@ -29,9 +29,9 @@ class ParCiclo:
 
 @dataclass(frozen=True)
 class ParametrosCiclo:
-    velas_h1: int
-    velas_h4: int
-    ventana_entrada_min: int    # minutos tras el cierre de la vela H1 en que se puede abrir
+    temporalidad: Temporalidad
+    velas: int                  # velas de la temporalidad de operar que se piden (la última puede estar en formación)
+    velas_superior: int         # velas de la temporalidad superior que se piden (para su ADX)
 
 
 @dataclass(frozen=True)
@@ -58,14 +58,8 @@ def _cerradas(velas: pd.DataFrame, duracion: pd.Timedelta, ahora: pd.Timestamp) 
     return velas[velas.index + duracion <= ahora]
 
 
-def dentro_de_ventana(ultima_cerrada: pd.Timestamp, ahora: pd.Timestamp, ventana_min: int) -> bool:
-    """`ultima_cerrada` es el inicio de la última vela H1 cerrada. Se puede abrir desde su cierre (incluido) durante `ventana_min`."""
-    cierre = ultima_cerrada + DURACION_H1
-    return cierre <= ahora < cierre + pd.Timedelta(minutes=ventana_min)
-
-
-def _adx_h4(h4: pd.DataFrame, periodo: int) -> Optional[float]:
-    valor = float(adx(h4["high"], h4["low"], h4["close"], periodo)[-1])
+def _adx(velas: pd.DataFrame, periodo: int) -> Optional[float]:
+    valor = float(adx(velas["high"], velas["low"], velas["close"], periodo)[-1])
     return None if np.isnan(valor) else valor
 
 
@@ -121,21 +115,18 @@ async def ciclo(repo: Repositorio, puente: PuenteMercado, pares: Mapping[str, Pa
     if s.posicion != 0:
         return await _responder(repo, id_ciclo, s, spread, hold("posición abierta"))
     ahora = pd.Timestamp(s.hora_ts, unit="s")
-    h1 = _cerradas(await puente.velas(s.simbolo, "H1", p.velas_h1), DURACION_H1, ahora)
-    if not dentro_de_ventana(h1.index[-1], ahora, p.ventana_entrada_min):
-        minutos = (ahora - h1.index[-1] - DURACION_H1) // pd.Timedelta(minutes=1)
-        return await _responder(repo, id_ciclo, s, spread, hold(
-            f"fuera de ventana de entrada: {minutos} min tras el cierre (máx. {p.ventana_entrada_min})"))
-    direccion = direccion_gatillo(h1, c.periodo_wilder)
+    t = p.temporalidad
+    velas = (await puente.velas(s.simbolo, t.nombre, p.velas))[["high", "low", "close"]]
+    direccion = direccion_gatillo(velas, c.periodo_wilder)
     if direccion == 0:
         return await _responder(repo, id_ciclo, s, spread, hold("sin señal"))
-    h4 = _cerradas(await puente.velas(s.simbolo, "H4", p.velas_h4), DURACION_H4, ahora)
+    superior = _cerradas(await puente.velas(s.simbolo, t.superior, p.velas_superior), t.duracion_superior, ahora)
     equity, _ = await puente.cuenta()
     inicio, maxima = await _estado_diario(repo, equity, ahora.date())
     estado = await estado_cuenta(puente, pares, s.simbolo, direccion, equity, inicio, maxima)
     cambio = float((await puente.velas(par.simbolo_eur, "H1", 1))["close"].iloc[-1])
-    mercado = Mercado(h1, _adx_h4(h4, c.periodo_wilder), ahora.hour, spread, s.ask if direccion == 1 else s.bid,
-                      cambio, estado, h1_actual=h1)
+    mercado = Mercado(velas, _adx(superior, c.periodo_wilder), ahora.hour, spread, s.ask if direccion == 1 else s.bid,
+                      cambio, estado)
     d = decidir(mercado, c)
     if d.operacion is None or not d.operacion.ok:
         return await _responder(repo, id_ciclo, s, spread, hold(*d.motivos))
