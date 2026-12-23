@@ -186,3 +186,12 @@ def test_resumen_totales_y_caida():
     assert r["n"] == 3 and r["ganadoras"] == 2 and r["total"] == pytest.approx(-15.0)
     assert r["peor_caida"] == pytest.approx(-30.0)
     assert r["por_lado"]["BUY"]["n"] == 2 and r["por_lado"]["SELL"]["total"] == pytest.approx(-30.0)
+
+
+def test_resumen_ganancia_y_perdida_medias_y_factor_de_beneficio():
+    r = resumen([{"eur": 10.0, "direccion": 1}, {"eur": -30.0, "direccion": -1}, {"eur": 5.0, "direccion": 1}])
+    assert r["ganancia_media"] == pytest.approx(7.5) and r["perdida_media"] == pytest.approx(-30.0)
+    assert r["factor_beneficio"] == pytest.approx(15.0 / 30.0)
+    solo_ganadoras = resumen([{"eur": 4.0, "direccion": 1}])
+    assert solo_ganadoras["perdida_media"] is None and solo_ganadoras["factor_beneficio"] is None
+    assert resumen([])["ganancia_media"] is None

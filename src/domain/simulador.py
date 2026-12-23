@@ -116,7 +116,10 @@ def _bloque(ops):
     pico = np.maximum.accumulate(np.concatenate([[0.0], acum]))[1:]
     return {"n": len(ops), "ganadoras": int((eur > 0).sum()), "total": float(eur.sum()),
             "media": float(eur.mean()) if len(eur) else 0.0,
-            "peor_caida": float((acum - pico).min()) if len(eur) else 0.0}
+            "peor_caida": float((acum - pico).min()) if len(eur) else 0.0,
+            "ganancia_media": float(eur[eur > 0].mean()) if (eur > 0).any() else None,
+            "perdida_media": float(eur[eur <= 0].mean()) if (eur <= 0).any() else None,
+            "factor_beneficio": float(eur[eur > 0].sum() / -eur[eur < 0].sum()) if (eur < 0).any() else None}
 
 
 def resumen(ops):
