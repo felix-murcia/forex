@@ -15,12 +15,13 @@ def m1_de(inicio, cierres, ancho=0.0002):
     return velas(list(zip(c, c + ancho, c - ancho, c)), inicio, "1min")
 
 
+H = pd.Timedelta("1h")
 CERRADAS = velas([(1.0, 1.2, 0.9, 1.1), (1.1, 1.3, 1.0, 1.2)], "2026-12-22 13:00", "1h")  # 13:00 y 14:00
 
 
 def test_la_vela_parcial_toma_maximo_minimo_y_ultimo_cierre():
     m1 = m1_de("2026-12-22 15:00", [1.2000 + 0.0001 * k for k in range(30)])  # 15:00 a 15:29
-    r = con_vela_en_formacion(CERRADAS, m1, pd.Timestamp("2026-12-22 15:20"))
+    r = con_vela_en_formacion(CERRADAS, m1, pd.Timestamp("2026-12-22 15:20"), H)
     assert list(r.columns) == ["high", "low", "close"] and len(r) == 3
     assert r.index[-1] == pd.Timestamp("2026-12-22 15:00")
     parcial = m1.iloc[:20]  # las M1 15:00 a 15:19: la de 15:20 todavía no existe
@@ -31,26 +32,26 @@ def test_la_vela_parcial_toma_maximo_minimo_y_ultimo_cierre():
 
 def test_la_vela_parcial_sirve_igual_en_un_par_jpy():
     m1 = m1_de("2026-12-22 15:00", [160.00 + 0.01 * k for k in range(30)], ancho=0.02)
-    r = con_vela_en_formacion(CERRADAS, m1, pd.Timestamp("2026-12-22 15:10"))
+    r = con_vela_en_formacion(CERRADAS, m1, pd.Timestamp("2026-12-22 15:10"), H)
     assert r["close"].iloc[-1] == pytest.approx(160.09) and r["high"].iloc[-1] == pytest.approx(160.11)
 
 
 def test_en_el_minuto_cero_no_hay_vela_parcial():
     m1 = m1_de("2026-12-22 15:00", [1.2] * 5)
-    r = con_vela_en_formacion(CERRADAS, m1, pd.Timestamp("2026-12-22 15:00"))
+    r = con_vela_en_formacion(CERRADAS, m1, pd.Timestamp("2026-12-22 15:00"), H)
     assert r.equals(CERRADAS[["high", "low", "close"]])
 
 
 def test_sin_m1_en_la_hora_no_se_inventa_la_vela():
     m1 = m1_de("2026-12-22 14:00", [1.2] * 30)  # nada desde las 15:00
-    assert con_vela_en_formacion(CERRADAS, m1, pd.Timestamp("2026-12-22 15:20")) is None
+    assert con_vela_en_formacion(CERRADAS, m1, pd.Timestamp("2026-12-22 15:20"), H) is None
 
 
 def test_las_velas_que_se_pasan_como_cerradas_deben_estarlo():
     m1 = m1_de("2026-12-22 15:00", [1.2] * 30)
     sin_cerrar = velas([(1.0, 1.2, 0.9, 1.1)], "2026-12-22 15:00", "1h")
     with pytest.raises(ValueError, match="cerrada"):
-        con_vela_en_formacion(sin_cerrar, m1, pd.Timestamp("2026-12-22 15:20"))
+        con_vela_en_formacion(sin_cerrar, m1, pd.Timestamp("2026-12-22 15:20"), H)
 
 
 def arrays(df):
@@ -91,7 +92,39 @@ def test_si_faltan_m1_al_principio_de_la_hora_los_puntos_siguientes_no_tienen_ve
     assert saltados == 3 and len(puntos) == 3 * 4 - 3
 
 
-def test_x_debe_dividir_la_hora():
-    h1, m1 = mundo()
-    with pytest.raises(ValueError, match="cada_min"):
-        puntos_intra(h1, m1, cada_min=7, calentamiento=0)
+@pytest.mark.parametrize("regla", ["1h", "4h"])
+def test_x_debe_dividir_la_vela(regla):
+    h, m1 = mundo_de(regla)
+    with pytest.raises(ValueError, match="no divide la vela"):
+        puntos_intra(h, m1, cada_min=7, calentamiento=0)
+
+
+def mundo_de(regla, velas_n=4):
+    minutos = velas_n * int(pd.Timedelta(regla) / pd.Timedelta("1min"))
+    m1 = m1_de("2026-12-22 00:00", 1.1 + 0.00001 * np.arange(minutos))
+    v = m1.resample(regla).agg({"open": "first", "high": "max", "low": "min", "close": "last"}).dropna()
+    return arrays(v), arrays(m1)
+
+
+def test_puntos_intra_en_h4_cada_5_min():
+    h4, m1 = mundo_de("4h")
+    puntos, saltados = puntos_intra(h4, m1, cada_min=5, calentamiento=0)
+    assert saltados == 0 and len(puntos) == 3 * 48
+
+
+H4 = pd.Timedelta("4h")
+CERRADAS_H4 = velas([(1.0, 1.2, 0.9, 1.1), (1.1, 1.3, 1.0, 1.2)], "2026-12-22 04:00", "4h")  # 04:00 y 08:00
+
+
+def test_vela_h4_en_formacion_empieza_en_el_bloque_de_cuatro_horas():
+    m1 = m1_de("2026-12-22 12:00", [1.2 + 0.0001 * k for k in range(180)])
+    r = con_vela_en_formacion(CERRADAS_H4, m1, pd.Timestamp("2026-12-22 14:30"), H4)
+    tramo = m1.iloc[:150]  # 12:00 a 14:29
+    assert r.index[-1] == pd.Timestamp("2026-12-22 12:00") and len(r) == 3
+    assert r["high"].iloc[-1] == tramo["high"].max() and r["close"].iloc[-1] == tramo["close"].iloc[-1]
+
+
+def test_vela_h4_en_formacion_en_un_par_jpy():
+    m1 = m1_de("2026-12-22 12:00", [160.0 + 0.01 * k for k in range(180)], ancho=0.02)
+    r = con_vela_en_formacion(CERRADAS_H4, m1, pd.Timestamp("2026-12-22 14:30"), H4)
+    assert r["close"].iloc[-1] == pytest.approx(161.49) and r["low"].iloc[-1] == pytest.approx(159.98)

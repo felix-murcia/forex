@@ -1,6 +1,6 @@
-"""Vela H1 en formación reconstruida con M1, y los puntos de decisión dentro de cada hora.
+"""Vela en formación (H1, H4…) reconstruida con M1, y los puntos de decisión dentro de cada vela.
 
-Lo que falta no se inventa: una hora sin M1 completas hasta el instante de decidir no tiene vela parcial."""
+Lo que falta no se inventa: una vela sin M1 completas hasta el instante de decidir no tiene vela parcial."""
 from typing import Optional
 
 import numpy as np
@@ -8,17 +8,16 @@ import pandas as pd
 
 from src.domain.simulador import Punto, paso_de
 
-DURACION_H1 = pd.Timedelta(hours=1)
 
+def con_vela_en_formacion(cerradas: pd.DataFrame, m1: pd.DataFrame, t: pd.Timestamp,
+                          duracion: pd.Timedelta) -> Optional[pd.DataFrame]:
+    """`cerradas`: velas de `duracion` ya cerradas en `t` (quien llama decide cuántas); `m1`: velas de un minuto.
 
-def con_vela_en_formacion(cerradas: pd.DataFrame, m1: pd.DataFrame, t: pd.Timestamp) -> Optional[pd.DataFrame]:
-    """`cerradas`: velas H1 ya cerradas en `t` (quien llama decide cuántas); `m1`: velas de un minuto.
-
-    Devuelve high, low y close de `cerradas` más la vela de la hora de `t` hecha con las M1 anteriores a `t`.
-    En el minuto :00 no hay vela parcial. None si no hay ninguna M1 entre el inicio de la hora y `t`."""
-    inicio = t.floor("h")
+    Devuelve high, low y close de `cerradas` más la vela en curso en `t` hecha con las M1 anteriores a `t`.
+    En su inicio no hay vela parcial. None si no hay ninguna M1 entre el inicio de la vela y `t`."""
+    inicio = t.floor(duracion)
     columnas = cerradas[["high", "low", "close"]]
-    if len(cerradas) and cerradas.index[-1] + DURACION_H1 > inicio:
+    if len(cerradas) and cerradas.index[-1] + duracion > inicio:
         raise ValueError(f"la vela {cerradas.index[-1]} no está cerrada en {t}")
     if t == inicio:
         return columnas
@@ -32,7 +31,7 @@ def con_vela_en_formacion(cerradas: pd.DataFrame, m1: pd.DataFrame, t: pd.Timest
 
 
 def puntos_intra(h1: dict, m1: dict, cada_min: int, calentamiento: int) -> tuple[list[Punto], int]:
-    """Un punto cada `cada_min` minutos dentro de la hora de cada vela H1 posterior al calentamiento.
+    """Un punto cada `cada_min` minutos dentro de cada vela posterior al calentamiento.
 
     El de :00 es el de siempre: se decide al cierre de la vela anterior y se entra en la apertura H1.
     Los demás se deciden y entran en la apertura de su M1, y solo existen si hay una M1 por cada minuto
@@ -40,7 +39,7 @@ def puntos_intra(h1: dict, m1: dict, cada_min: int, calentamiento: int) -> tuple
     paso_h1, paso_m1 = paso_de(h1), paso_de(m1)
     por_hora = int(paso_h1 // (cada_min * paso_m1))
     if por_hora * cada_min * paso_m1 != paso_h1:
-        raise ValueError(f"cada_min={cada_min} no divide la hora")
+        raise ValueError(f"cada_min={cada_min} no divide la vela")
     puntos, saltados = [], 0
     for i in range(calentamiento, len(h1["t"]) - 1):
         inicio = float(h1["t"][i + 1])
