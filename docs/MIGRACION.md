@@ -293,3 +293,15 @@ Diferencias que quedan:
   `.env` de Félix con `GATILLO_VENTANA_VELAS=3`, `GATILLO_DI_MIN=0.20` y `NIVEL_MARGEN_PIPS=3.0`; `forex-v3`
   reiniciado, `/docs` 200, los 5 pares deciden cada minuto. Primer ciclo (16:46): GBPCAD con gatillo de venta
   bloqueado por ADX y RSI; resto «sin señal» o «posición abierta». Todo lo adoptado está sin medir.
+
+## Plan de mejora v2 (2026-12-23)
+
+Detalle en `docs/PLAN_MEJORA_SISTEMA_V2.md`.
+- Fase 1: lateral sin la señal ATR/precio (siempre verdadera: máximo histórico 0,0064 frente a 0,015), «3 de 5»;
+  `LATERAL_ADX_H4_TENDENCIA_MIN` pasa a `LATERAL_ADX_MAX`. Mismas decisiones.
+- Fase 2: fuera el filtro `ADX_MIN` (bloqueaba el 60–64 % de los gatillos por el retraso del ADX).
+- Fase 3: fuera el filtro RSI 60/40 (bloqueaba el 23–29 %); la sobreextensión la vigila el agotamiento.
+- Fase 4: el gatillo (cruce de DI y DI mínimo) solo mira velas cerradas; filtros, precio y SL/TP con la vela actual.
+- Fase 5: desplegado a las 17:03 (`master` en `f4558f7`, `.env` de Félix actualizado, `forex-v3` reiniciado,
+  `/docs` 200). Primer ciclo (17:04): GBPCAD pasa los filtros y para en `sin_nivel_objetivo`; el resto «sin señal»
+  o «posición abierta».

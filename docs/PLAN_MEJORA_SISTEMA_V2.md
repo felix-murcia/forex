@@ -2,6 +2,8 @@
 
 Rama `plan-mejora-sistema-v2`, un commit por fase. Fecha: 2026-12-23. Sigue a `docs/PLAN_MEJORA_SISTEMA.md`.
 
+**Estado:** fases 1 a 5 hechas; desplegado el 2026-12-23.
+
 ## Punto de partida
 
 Recuento con H1 cerradas de 2023 a 2026 (EURUSD, USDCHF, USDJPY, GBPCAD), con el gatillo de hoy (cruce de DI en
