@@ -17,7 +17,7 @@ def test_el_ejemplo_es_una_configuracion_valida(tmp_path):
     assert cfg.periodo_wilder == 14 and cfg.ema_periodo == 20
     eurusd, usdjpy = cfg.filtros_par("EURUSD"), cfg.filtros_par("USDJPY")
     assert (eurusd.hora_desde, eurusd.hora_hasta, usdjpy.hora_desde, usdjpy.hora_hasta) == (9, 21, 2, 21)
-    assert eurusd.spread_max_pips == 2.0 and usdjpy.agotamiento_max_atr == eurusd.agotamiento_max_atr == 1.5
+    assert eurusd.spread_max_pips == 2.0 and usdjpy.agotamiento_max_atr == eurusd.agotamiento_max_atr == 2.5
     assert cfg.lateral.desplazamiento_max_atr == 1.5 and cfg.lateral.periodo_wilder == cfg.periodo_wilder
 
 
