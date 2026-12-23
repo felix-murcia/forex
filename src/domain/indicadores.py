@@ -102,16 +102,6 @@ def di(alto, bajo, cierre, periodo: int) -> tuple[np.ndarray, np.ndarray]:
     return wilder(mas, periodo) / media, wilder(menos, periodo) / media
 
 
-def adx(alto, bajo, cierre, periodo: int) -> np.ndarray:
-    """ADX de Wilder en [0, 1]."""
-    _, mas, menos = _rango_y_movimientos(alto, bajo, cierre)
-    suma_mas, suma_menos = wilder(mas, periodo), wilder(menos, periodo)
-    suma = suma_mas + suma_menos
-    dx = np.divide(100.0 * abs(suma_mas - suma_menos), suma, out=np.zeros(len(suma)), where=suma > 0)
-    dx[np.isnan(suma)] = np.nan
-    return wilder(dx, periodo) / 100.0
-
-
 def _ema_completa(valores: np.ndarray, periodo: int) -> np.ndarray:
     lista = valores.tolist()
     previo = lista[0]

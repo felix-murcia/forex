@@ -1,4 +1,4 @@
-"""Mercado lateral: al menos `senales_min` de las cinco señales de lateralidad se cumplen."""
+"""Mercado lateral: al menos `senales_min` de las cuatro señales de lateralidad se cumplen."""
 from dataclasses import dataclass
 from typing import Optional
 
@@ -13,7 +13,6 @@ class ParametrosLateral:
     periodo_wilder: int
     ventana_horas: int
     desplazamiento_max_atr: float
-    adx_max: float             # con el ADX de las velas de operar por debajo, señal de lateral
     bollinger_periodo: int
     bollinger_desviaciones: float
     bb_pos_max: float
@@ -23,15 +22,15 @@ class ParametrosLateral:
     macd_hist_max: float
     sma_periodo: int
     sma_pendiente_max_atr: float   # SMA plana: su cambio en `ventana_horas`, en ATR, no supera este valor
-    senales_min: int   # señales de lateralidad (de 5) que bastan para declarar lateral
+    senales_min: int   # señales de lateralidad (de 4) que bastan para declarar lateral
 
 
-def es_lateral(h1: pd.DataFrame, adx_velas: Optional[float], p: ParametrosLateral) -> Optional[bool]:
-    """`h1`: velas de operar (índice horario; high, low, close), la última la actual; `adx_velas`: su ADX.
+def es_lateral(h1: pd.DataFrame, p: ParametrosLateral) -> Optional[bool]:
+    """`h1`: velas de operar (índice horario; high, low, close), la última la actual.
 
     Devuelve None si falta algún dato: no se decide, y el filtro bloquea."""
     minimo = max(p.bollinger_periodo, p.macd_lenta + p.macd_senal, p.periodo_wilder + 1, p.sma_periodo)
-    if adx_velas is None or adx_velas != adx_velas or len(h1) < minimo:
+    if len(h1) < minimo:
         return None
     c = h1["close"].to_numpy(float)
     ultimo, rango = float(c[-1]), float(atr(h1["high"].to_numpy(float), h1["low"].to_numpy(float), c, p.periodo_wilder)[-1])
@@ -49,7 +48,6 @@ def es_lateral(h1: pd.DataFrame, adx_velas: Optional[float], p: ParametrosLatera
     pendiente_sma = abs(float(c[-p.sma_periodo:].mean()) - float(c[k - p.sma_periodo:k].mean())) / rango
     desplazamiento = abs(ultimo - float(c[k - 1])) / rango
     senales = (
-        adx_velas < p.adx_max,
         desplazamiento <= p.desplazamiento_max_atr,
         abs(posicion) <= p.bb_pos_max,
         abs(histograma) < p.macd_hist_max,

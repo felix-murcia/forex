@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.domain.indicadores import adx, atr, di, direccion_di, ema, wilder
+from src.domain.indicadores import atr, di, direccion_di, ema, wilder
 
 
 def serie(valores):
@@ -60,12 +60,6 @@ def test_di_no_tiene_valor_durante_el_calentamiento():
 def test_ema_coincide_con_pandas():
     c = serie(np.random.default_rng(1).normal(size=60).cumsum())
     assert ema(c.to_numpy(), 20) == pytest.approx(c.ewm(span=20, adjust=False).mean().to_numpy())
-
-
-def test_adx_esta_entre_cero_y_uno_y_es_alto_en_tendencia():
-    sube = serie(np.arange(80, dtype=float))
-    valor = adx(sube + 0.5, sube - 0.5, sube, 14)[-1]
-    assert 0.9 < valor <= 1.0
 
 
 def test_con_memoria_da_exactamente_lo_mismo_que_calcular_entera():

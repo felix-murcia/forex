@@ -184,9 +184,11 @@ def test_la_separacion_de_los_di_del_gatillo_es_obligatoria_y_llega_al_ciclo(tmp
         cargar(e)
 
 
-def test_el_lateral_no_tiene_senal_de_atr_y_el_adx_maximo_llega(tmp_path):
-    cfg = cargar(entorno(tmp_path, LATERAL_ADX_MAX="0.3"))
-    assert cfg.lateral.adx_max == 0.3 and not hasattr(cfg.lateral, "atr_pct_max")
+def test_el_lateral_no_tiene_senales_de_atr_ni_de_adx(tmp_path):
+    e = entorno(tmp_path)
+    e.pop("LATERAL_ADX_MAX", None)
+    lateral = cargar(e).lateral
+    assert not hasattr(lateral, "atr_pct_max") and not hasattr(lateral, "adx_max")
 
 
 def test_la_ventana_de_entrada_ya_no_existe(tmp_path):

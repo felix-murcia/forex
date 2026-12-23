@@ -12,7 +12,7 @@ PAR = Par("EURUSD", 0.0001, 100000, 0.01, 0.5, 0.01, 4.0)
 RIESGO = ParametrosRiesgo(3.0, 5.0, 3.0, 0.0, 1000.0, 100.0, 5.0, 0.75, 120, 2)   # topes del SL abiertos
 ABIERTO = ParametrosFiltros(hora_desde=0, hora_hasta=24, spread_max_pips=100.0, agotamiento_max_atr=100.0)
 CUENTA = ParametrosCuenta(0.05, 1.0, 1, 5, 5, 1.0)
-LATERAL = ParametrosLateral(14, 24, 1.5, 0.25, 20, 2.0, 0.8, 12, 26, 9, 0.0002, 20, 0.5, 4)
+LATERAL = ParametrosLateral(14, 24, 1.5, 20, 2.0, 0.8, 12, 26, 9, 0.0002, 20, 0.5, 3)
 SANA = EstadoCuenta(1000.0, 1000.0, 1000.0, 0, 0, 0, 0.0)
 
 
@@ -61,8 +61,8 @@ def test_la_decision_no_cambia_con_una_sola_serie():
         op = d.operacion
         filas.append((d.direccion, tuple(d.motivos),
                       None if op is None else (op.ok, op.lotes, round(op.sl_pips, 6), round(op.tp_pips, 6))))
-    # huella recalculada el 2026-12-23: gatillo por cruce de DI con DI mínimo (aquí 0) y SL/TP en los niveles
-    assert hashlib.sha1(repr(filas).encode()).hexdigest() == "7d6d36edc33ab5bd49cf620e8ba6f28f2c971a64"
+    # huella recalculada el 2026-12-23 tras quitar el ADX del lateral (3 de 4 señales)
+    assert hashlib.sha1(repr(filas).encode()).hexdigest() == "5269828eb0340c4f7748b4b974cda4ccba600513"
 
 
 RANGO = 1.1 + 0.0004 * np.sin(np.arange(80) / 2.0 + 3.5)     # lateral; una vela 80 al alza da el cruce de DI
