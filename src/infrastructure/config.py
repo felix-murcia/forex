@@ -65,10 +65,8 @@ CAMPOS: dict[str, Callable[[str], object]] = {
     "HORA_APERTURA_DESDE": int,
     "HORA_APERTURA_HASTA": int,
     "SPREAD_MAX_PIPS": float,
-    "RSI_MIN_COMPRA": float,
     "RSI_MAX_COMPRA": float,
     "RSI_MIN_VENTA": float,
-    "RSI_MAX_VENTA": float,
     "AGOTAMIENTO_MAX_ATR": float,
     "LATERAL_VENTANA_HORAS": int,
     "LATERAL_DESPLAZAMIENTO_MAX_ATR": float,
@@ -111,6 +109,8 @@ CAMPOS: dict[str, Callable[[str], object]] = {
     "RIESGO_TOTAL_MAX_FRAC": float,
     "ADX_MIN": float,
     "LATERAL_SENALES_MIN": int,
+    "LATERAL_SMA_PERIODO": int,
+    "LATERAL_SMA_PENDIENTE_MAX_ATR": float,
     "TEMPORALIDAD": _temporalidad,
     "VELAS_H1": int,
     "VELAS_H4": int,
@@ -245,8 +245,8 @@ def cargar(entorno: Mapping[str, str]) -> Config:
         ema_periodo=v["EMA_PERIODO"],
         filtros=ParametrosFiltros(
             hora_desde=v["HORA_APERTURA_DESDE"], hora_hasta=v["HORA_APERTURA_HASTA"],
-            spread_max_pips=v["SPREAD_MAX_PIPS"], rsi_min_compra=v["RSI_MIN_COMPRA"],
-            rsi_max_compra=v["RSI_MAX_COMPRA"], rsi_min_venta=v["RSI_MIN_VENTA"], rsi_max_venta=v["RSI_MAX_VENTA"], agotamiento_max_atr=v["AGOTAMIENTO_MAX_ATR"],
+            spread_max_pips=v["SPREAD_MAX_PIPS"],
+            rsi_max_compra=v["RSI_MAX_COMPRA"], rsi_min_venta=v["RSI_MIN_VENTA"], agotamiento_max_atr=v["AGOTAMIENTO_MAX_ATR"],
             adx_min=v["ADX_MIN"]),
         lateral=ParametrosLateral(
             periodo_wilder=v["PERIODO_WILDER"], ventana_horas=v["LATERAL_VENTANA_HORAS"],
@@ -255,6 +255,7 @@ def cargar(entorno: Mapping[str, str]) -> Config:
             bollinger_periodo=v["BOLLINGER_PERIODO"], bollinger_desviaciones=v["BOLLINGER_DESVIACIONES"],
             bb_pos_max=v["LATERAL_BB_POS_MAX"], atr_pct_max=v["LATERAL_ATR_PCT_MAX"],
             macd_rapida=v["MACD_RAPIDA"], macd_lenta=v["MACD_LENTA"], macd_senal=v["MACD_SENAL"],
+            sma_periodo=v["LATERAL_SMA_PERIODO"], sma_pendiente_max_atr=v["LATERAL_SMA_PENDIENTE_MAX_ATR"],
             senales_min=v["LATERAL_SENALES_MIN"],
             macd_hist_max=v["LATERAL_MACD_HIST_MAX"]),
         riesgo=ParametrosRiesgo(
