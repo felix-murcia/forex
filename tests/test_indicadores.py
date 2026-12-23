@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.domain.indicadores import adx, atr, direccion_di, ema, rsi, wilder
+from src.domain.indicadores import adx, atr, di, direccion_di, ema, rsi, wilder
 
 
 def serie(valores):
@@ -41,6 +41,20 @@ def test_direccion_di_es_cero_sin_calentamiento_o_en_empate():
     plano = serie([5.0] * 40)
     assert direccion_di(plano, plano, plano, 14)[-1] == 0
     assert direccion_di(plano[:5], plano[:5], plano[:5], 14)[-1] == 0
+
+
+def test_di_en_tendencia_alcista_y_bajista():
+    sube = serie(np.arange(40, dtype=float))     # sube 1 por vela: +DM 1, rango verdadero 1,5 -> +DI 2/3, -DI 0
+    mas, menos = di(sube + 0.5, sube - 0.5, sube, 14)
+    assert mas[-1] == pytest.approx(2 / 3) and menos[-1] == 0.0
+    mas, menos = di(-sube + 0.5, -sube - 0.5, -sube, 14)
+    assert mas[-1] == 0.0 and menos[-1] == pytest.approx(2 / 3)
+
+
+def test_di_no_tiene_valor_durante_el_calentamiento():
+    sube = serie(np.arange(10, dtype=float))
+    mas, menos = di(sube + 0.5, sube - 0.5, sube, 14)
+    assert np.isnan(mas[-1]) and np.isnan(menos[-1])
 
 
 def test_rsi_en_los_extremos_y_en_equilibrio():

@@ -276,6 +276,10 @@ Diferencias que quedan:
 - Fase 3 (gatillo por evento, variante C elegida por Félix): se entra solo si +DI y -DI se cruzaron en una de las
   últimas `GATILLO_VENTANA_VELAS=3` velas (la actual incluida), siguen así y el ADX sube respecto a la vela
   anterior. Sin medir.
+- Fase 3, ajuste de Félix: el «ADX subiendo» se sustituye por «DI dominante > `GATILLO_DI_MIN=0.20`» (+DI en compra,
+  -DI en venta). Motivo: en un giro de tendencia el ADX baja durante el cruce y tarda unas 8 velas en volver a
+  subir, así que con ventana de 3 velas solo se entraba en rupturas desde lateral. El filtro `ADX_MIN` no cambia.
+  Sin medir.
 - Fase 4 (validar parámetros): omitida; era solo medición.
 - Fase 5 (SL/TP, regla de Félix en lugar del RR mínimo): SL `NIVEL_MARGEN_PIPS=3` pips tras el soporte/resistencia
   más cercano y TP 3 pips antes del nivel más cercano por delante, ambos a 0,75 ATR o más. Sin nivel de stop

@@ -79,7 +79,7 @@ class DecisorHistorico:
             return None
         velas = velas.iloc[-self._n:]
         c = self._conf
-        direccion = direccion_gatillo(velas, c.periodo_wilder, c.gatillo_ventana_velas)
+        direccion = direccion_gatillo(velas, c.periodo_wilder, c.gatillo_ventana_velas, c.gatillo_di_min)
         if direccion == 0:
             return None
         cambio = precio_en(self._m1_eur, t)

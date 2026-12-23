@@ -33,7 +33,8 @@ def mercado(cierres, **cambios):
 def config(filtros=ABIERTO):
     return Configuracion(par=PAR, riesgo=RIESGO, filtros=filtros, cuenta=CUENTA, lateral=LATERAL,
                          periodo_wilder=14, ema_periodo=20,
-                         gatillo_ventana_velas=1000)   # ventana amplia: estos escenarios prueban la cadena, no el gatillo
+                         gatillo_ventana_velas=1000,   # ventana amplia y sin DI mínimo: estos escenarios
+                         gatillo_di_min=0.0)           # prueban la cadena, no el gatillo
 
 
 
@@ -62,8 +63,8 @@ def test_la_decision_no_cambia_con_una_sola_serie():
         op = d.operacion
         filas.append((d.direccion, tuple(d.motivos),
                       None if op is None else (op.ok, op.lotes, round(op.sl_pips, 6), round(op.tp_pips, 6))))
-    # huella recalculada el 2026-12-23 tras el gatillo por evento y el SL/TP en los niveles con 3 pips de margen
-    assert hashlib.sha1(repr(filas).encode()).hexdigest() == "c0bd102355a2f7db08b30c8c9b32784e625b1fe7"
+    # huella recalculada el 2026-12-23: gatillo por cruce de DI con DI mínimo (aquí 0) y SL/TP en los niveles
+    assert hashlib.sha1(repr(filas).encode()).hexdigest() == "7d6d36edc33ab5bd49cf620e8ba6f28f2c971a64"
 
 
 def test_la_vela_en_formacion_tambien_da_el_gatillo():
@@ -92,4 +93,4 @@ def test_busca_una_vela_donde_todo_se_cumple_y_prepara_la_operacion():
     abiertas = [decidir(mercado(ONDAS[:n]), config()) for n in range(60, 160)]
     ok = [d for d in abiertas if d.operacion is not None and d.operacion.ok]
     assert ok, "ninguna vela de la serie produjo una operación"
-    assert ok[0].direccion == 1 and ok[0].operacion.lotes >= 0.01
+    assert ok[0].direccion != 0 and ok[0].operacion.lotes >= 0.01

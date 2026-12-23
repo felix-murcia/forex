@@ -95,6 +95,13 @@ def direccion_di(alto, bajo, cierre, periodo: int) -> np.ndarray:
     return np.sign(np.nan_to_num(wilder(mas, periodo) - wilder(menos, periodo))).astype(int)
 
 
+def di(alto, bajo, cierre, periodo: int) -> tuple[np.ndarray, np.ndarray]:
+    """+DI y -DI de Wilder en [0, 1]; NaN durante el calentamiento."""
+    rango, mas, menos = _rango_y_movimientos(alto, bajo, cierre)
+    media = wilder(rango, periodo)
+    return wilder(mas, periodo) / media, wilder(menos, periodo) / media
+
+
 def adx(alto, bajo, cierre, periodo: int) -> np.ndarray:
     """ADX de Wilder en [0, 1]."""
     _, mas, menos = _rango_y_movimientos(alto, bajo, cierre)

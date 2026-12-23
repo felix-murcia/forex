@@ -62,6 +62,7 @@ CAMPOS: dict[str, Callable[[str], object]] = {
     "HISTORICOS_DIR": _carpeta,
     "PERIODO_WILDER": int,
     "GATILLO_VENTANA_VELAS": int,
+    "GATILLO_DI_MIN": float,
     "EMA_PERIODO": int,
     "HORA_APERTURA_DESDE": int,
     "HORA_APERTURA_HASTA": int,
@@ -166,6 +167,7 @@ class Config:
     historicos_dir: Path
     periodo_wilder: int
     gatillo_ventana_velas: int
+    gatillo_di_min: float
     ema_periodo: int
     filtros: ParametrosFiltros
     lateral: ParametrosLateral
@@ -202,7 +204,8 @@ class Config:
     def pares_ciclo(self) -> dict[str, ParCiclo]:
         """Cada par del ciclo de decisión: sus parámetros de decisión, su símbolo de conversión y si está habilitado."""
         return {s: ParCiclo(Configuracion(self.par(s), self.riesgo, self.filtros, self.cuenta, self.lateral,
-                                          self.periodo_wilder, self.ema_periodo, self.gatillo_ventana_velas),
+                                          self.periodo_wilder, self.ema_periodo, self.gatillo_ventana_velas,
+                                          self.gatillo_di_min),
                           e.simbolo_eur, e.habilitado)
                 for s, e in self.pares.items()}
 
@@ -244,6 +247,7 @@ def cargar(entorno: Mapping[str, str]) -> Config:
     return Config(
         historicos_dir=v["HISTORICOS_DIR"],
         periodo_wilder=v["PERIODO_WILDER"], gatillo_ventana_velas=v["GATILLO_VENTANA_VELAS"],
+        gatillo_di_min=v["GATILLO_DI_MIN"],
         ema_periodo=v["EMA_PERIODO"],
         filtros=ParametrosFiltros(
             hora_desde=v["HORA_APERTURA_DESDE"], hora_hasta=v["HORA_APERTURA_HASTA"],

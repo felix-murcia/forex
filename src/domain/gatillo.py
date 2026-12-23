@@ -2,12 +2,12 @@
 import numpy as np
 import pandas as pd
 
-from src.domain.indicadores import adx, direccion_di
+from src.domain.indicadores import di, direccion_di
 
 
-def direccion_gatillo(h1: pd.DataFrame, periodo_wilder: int, ventana_velas: int) -> int:
+def direccion_gatillo(h1: pd.DataFrame, periodo_wilder: int, ventana_velas: int, di_min: float) -> int:
     """Compra (venta) si +DI cruzó por encima (por debajo) de -DI en una de las últimas `ventana_velas` velas, la
-    actual incluida, sigue así y el ADX sube respecto a la vela anterior. `h1` lleva high, low, close."""
+    actual incluida, sigue así y el DI dominante supera `di_min`. `h1` lleva high, low, close."""
     alto, bajo, cierre = (h1[k].to_numpy(float) for k in ("high", "low", "close"))
     estado = direccion_di(alto, bajo, cierre, periodo_wilder)
     actual = int(estado[-1])
@@ -16,5 +16,5 @@ def direccion_gatillo(h1: pd.DataFrame, periodo_wilder: int, ventana_velas: int)
     antes = np.flatnonzero(estado[:-1][::-1] != actual)   # velas previas en el mismo estado hasta el cambio
     if len(antes) == 0 or antes[0] >= ventana_velas or estado[-2 - antes[0]] != -actual:
         return 0
-    fuerza = adx(alto, bajo, cierre, periodo_wilder)
-    return actual if fuerza[-1] > fuerza[-2] else 0
+    mas, menos = di(alto, bajo, cierre, periodo_wilder)
+    return actual if (mas if actual > 0 else menos)[-1] > di_min else 0

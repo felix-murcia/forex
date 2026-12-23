@@ -26,7 +26,8 @@ VELAS = ParametrosCiclo(TEMPORALIDADES["H1"], 500)
 def configuracion(par=PAR, cuenta=CUENTA):
     return Configuracion(par=par, riesgo=RIESGO, filtros=ABIERTO, cuenta=cuenta, lateral=LATERAL,
                          periodo_wilder=14, ema_periodo=20,
-                         gatillo_ventana_velas=1000)   # ventana amplia: estos escenarios prueban la cadena, no el gatillo
+                         gatillo_ventana_velas=1000,   # ventana amplia y sin DI mínimo: estos escenarios
+                         gatillo_di_min=0.0)           # prueban la cadena, no el gatillo
 
 
 def pares(cuenta=CUENTA, habilitado=True):
