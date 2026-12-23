@@ -4,6 +4,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Mapping
 
+import pandas as pd
+
 from src.application.ciclo import ParCiclo, ParametrosCiclo
 from src.application.decision import Configuracion
 from src.domain.cuenta import ParametrosCuenta
@@ -32,12 +34,22 @@ class EntradaPar:
     pip_size: float
     tamano_contrato: float
     simbolo_eur: str
+    hora_desde: int   # horario de apertura del par, hora del bróker
+    hora_hasta: int   # excluida
 
 
 def _temporalidad(texto: str) -> str:
     if texto not in TEMPORALIDADES:
         raise ValueError(f"{texto!r} no admitida: {', '.join(TEMPORALIDADES)}")
     return texto
+
+
+_HORAS_DIA = int(pd.Timedelta(days=1) / pd.Timedelta(hours=1))
+
+
+def _horario_valido(desde, hasta) -> bool:
+    enteros = all(isinstance(h, int) and not isinstance(h, bool) for h in (desde, hasta))
+    return enteros and 0 <= desde < hasta <= _HORAS_DIA
 
 
 def _pares(texto: str) -> dict[str, EntradaPar]:
@@ -48,9 +60,11 @@ def _pares(texto: str) -> dict[str, EntradaPar]:
             if not isinstance(f["habilitado"], bool):
                 raise ValueError("habilitado debe ser true o false")
             e = EntradaPar(str(f["simbolo"]), f["habilitado"], float(f["pip_size"]),
-                           float(f["tamano_contrato"]), str(f["simbolo_eur"]))
+                           float(f["tamano_contrato"]), str(f["simbolo_eur"]), f["hora_desde"], f["hora_hasta"])
             if e.pip_size <= 0 or e.tamano_contrato <= 0:
                 raise ValueError(f"{e.simbolo}: pip_size y tamano_contrato deben ser positivos")
+            if not _horario_valido(e.hora_desde, e.hora_hasta):
+                raise ValueError(f"{e.simbolo}: hora_desde y hora_hasta deben ser enteros con 0 <= desde < hasta <= 24")
             pares[e.simbolo] = e
     except (json.JSONDecodeError, KeyError, TypeError) as error:
         raise ValueError(f"lista de pares mal formada ({error!r})")
@@ -64,8 +78,6 @@ CAMPOS: dict[str, Callable[[str], object]] = {
     "GATILLO_VENTANA_VELAS": int,
     "GATILLO_DI_SEPARACION_MIN": float,
     "EMA_PERIODO": int,
-    "HORA_APERTURA_DESDE": int,
-    "HORA_APERTURA_HASTA": int,
     "SPREAD_MAX_PIPS": float,
     "AGOTAMIENTO_MAX_ATR": float,
     "LATERAL_VENTANA_HORAS": int,
@@ -164,7 +176,8 @@ class Config:
     gatillo_ventana_velas: int
     gatillo_di_separacion_min: float
     ema_periodo: int
-    filtros: ParametrosFiltros
+    spread_max_pips: float
+    agotamiento_max_atr: float
     lateral: ParametrosLateral
     riesgo: ParametrosRiesgo
     cuenta: ParametrosCuenta
@@ -192,13 +205,19 @@ class Config:
         return Par(e.simbolo, e.pip_size, e.tamano_contrato, self.lote_paso, self.lote_max,
                    self.riesgo_pct, self.bloqueo_min_eur)
 
+    def filtros_par(self, simbolo: str) -> ParametrosFiltros:
+        """Filtros de apertura del par: su horario y los límites globales. KeyError si no existe."""
+        e = self.pares[simbolo]
+        return ParametrosFiltros(hora_desde=e.hora_desde, hora_hasta=e.hora_hasta,
+                                 spread_max_pips=self.spread_max_pips, agotamiento_max_atr=self.agotamiento_max_atr)
+
     def parametros_ciclo(self) -> ParametrosCiclo:
         velas = {"H1": self.velas_h1, "H4": self.velas_h4}
         return ParametrosCiclo(TEMPORALIDADES[self.temporalidad], velas[self.temporalidad])
 
     def pares_ciclo(self) -> dict[str, ParCiclo]:
         """Cada par del ciclo de decisión: sus parámetros de decisión, su símbolo de conversión y si está habilitado."""
-        return {s: ParCiclo(Configuracion(self.par(s), self.riesgo, self.filtros, self.cuenta, self.lateral,
+        return {s: ParCiclo(Configuracion(self.par(s), self.riesgo, self.filtros_par(s), self.cuenta, self.lateral,
                                           self.periodo_wilder, self.ema_periodo, self.gatillo_ventana_velas,
                                           self.gatillo_di_separacion_min),
                           e.simbolo_eur, e.habilitado)
@@ -244,10 +263,7 @@ def cargar(entorno: Mapping[str, str]) -> Config:
         periodo_wilder=v["PERIODO_WILDER"], gatillo_ventana_velas=v["GATILLO_VENTANA_VELAS"],
         gatillo_di_separacion_min=v["GATILLO_DI_SEPARACION_MIN"],
         ema_periodo=v["EMA_PERIODO"],
-        filtros=ParametrosFiltros(
-            hora_desde=v["HORA_APERTURA_DESDE"], hora_hasta=v["HORA_APERTURA_HASTA"],
-            spread_max_pips=v["SPREAD_MAX_PIPS"],
-            agotamiento_max_atr=v["AGOTAMIENTO_MAX_ATR"]),
+        spread_max_pips=v["SPREAD_MAX_PIPS"], agotamiento_max_atr=v["AGOTAMIENTO_MAX_ATR"],
         lateral=ParametrosLateral(
             periodo_wilder=v["PERIODO_WILDER"], ventana_horas=v["LATERAL_VENTANA_HORAS"],
             desplazamiento_max_atr=v["LATERAL_DESPLAZAMIENTO_MAX_ATR"],

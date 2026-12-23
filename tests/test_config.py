@@ -15,7 +15,9 @@ def test_el_ejemplo_es_una_configuracion_valida(tmp_path):
     cfg = cargar(entorno(tmp_path))
     assert cfg.historicos_dir == tmp_path
     assert cfg.periodo_wilder == 14 and cfg.ema_periodo == 20
-    assert cfg.filtros.hora_desde == 9 and cfg.filtros.spread_max_pips == 2.0
+    eurusd, usdjpy = cfg.filtros_par("EURUSD"), cfg.filtros_par("USDJPY")
+    assert (eurusd.hora_desde, eurusd.hora_hasta, usdjpy.hora_desde, usdjpy.hora_hasta) == (9, 21, 2, 21)
+    assert eurusd.spread_max_pips == 2.0 and usdjpy.agotamiento_max_atr == eurusd.agotamiento_max_atr == 1.5
     assert cfg.lateral.desplazamiento_max_atr == 1.5 and cfg.lateral.periodo_wilder == cfg.periodo_wilder
 
 
@@ -115,7 +117,11 @@ def test_un_par_no_configurado_o_deshabilitado_no_tiene_par_operable(tmp_path):
     "no es json",
     '[{"simbolo":"EURUSD"}]',
     '[{"simbolo":"EURUSD","habilitado":true,"pip_size":0,"tamano_contrato":100000,"simbolo_eur":"EURUSD"}]',
-    '[{"simbolo":"EURUSD","habilitado":"si","pip_size":0.0001,"tamano_contrato":100000,"simbolo_eur":"EURUSD"}]',
+    '[{"simbolo":"EURUSD","habilitado":"si","pip_size":0.0001,"tamano_contrato":100000,"simbolo_eur":"EURUSD","hora_desde":9,"hora_hasta":21}]',
+    '[{"simbolo":"EURUSD","habilitado":true,"pip_size":0.0001,"tamano_contrato":100000,"simbolo_eur":"EURUSD"}]',                                    # sin horario
+    '[{"simbolo":"EURUSD","habilitado":true,"pip_size":0.0001,"tamano_contrato":100000,"simbolo_eur":"EURUSD","hora_desde":21,"hora_hasta":9}]',
+    '[{"simbolo":"EURUSD","habilitado":true,"pip_size":0.0001,"tamano_contrato":100000,"simbolo_eur":"EURUSD","hora_desde":9,"hora_hasta":25}]',
+    '[{"simbolo":"EURUSD","habilitado":true,"pip_size":0.0001,"tamano_contrato":100000,"simbolo_eur":"EURUSD","hora_desde":9.5,"hora_hasta":21}]',
 ])
 def test_pares_mal_formados_no_arrancan(tmp_path, pares):
     with pytest.raises(ConfigError, match="PAIRS"):
@@ -157,13 +163,13 @@ def test_el_rsi_ya_no_se_configura(tmp_path):
     e = entorno(tmp_path)
     for k in ("RSI_MAX_COMPRA", "RSI_MIN_VENTA"):
         e.pop(k, None)
-    assert not hasattr(cargar(e).filtros, "rsi_max_compra")
+    assert not hasattr(cargar(e).filtros_par("EURUSD"), "rsi_max_compra")
 
 
 def test_adx_min_ya_no_existe(tmp_path):
     e = entorno(tmp_path)
     e.pop("ADX_MIN", None)
-    assert not hasattr(cargar(e).filtros, "adx_min")
+    assert not hasattr(cargar(e).filtros_par("EURUSD"), "adx_min")
 
 
 def test_la_ventana_del_gatillo_es_obligatoria_y_llega_al_ciclo(tmp_path):
@@ -189,6 +195,19 @@ def test_el_lateral_no_tiene_senales_de_atr_ni_de_adx(tmp_path):
     e.pop("LATERAL_ADX_MAX", None)
     lateral = cargar(e).lateral
     assert not hasattr(lateral, "atr_pct_max") and not hasattr(lateral, "adx_max")
+
+
+def test_el_horario_de_cada_par_llega_a_su_ciclo_y_ya_no_hay_horario_global(tmp_path):
+    e = entorno(tmp_path)
+    for k in ("HORA_APERTURA_DESDE", "HORA_APERTURA_HASTA"):
+        e.pop(k, None)
+    pares = cargar(e).pares_ciclo()
+    assert (pares["USDJPY"].configuracion.filtros.hora_desde, pares["EURUSD"].configuracion.filtros.hora_desde) == (2, 9)
+
+
+def test_un_par_no_configurado_no_tiene_filtros(tmp_path):
+    with pytest.raises(KeyError):
+        cargar(entorno(tmp_path)).filtros_par("XAUUSD")
 
 
 def test_la_ventana_de_entrada_ya_no_existe(tmp_path):

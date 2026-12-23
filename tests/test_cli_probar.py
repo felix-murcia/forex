@@ -5,7 +5,6 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from falsos import ABIERTO
 from src.infrastructure.cli.probar import ejecutar, main
 from src.infrastructure.config import ConfigError, cargar, cargar_probador, leer_env
 from src.infrastructure.velas_csv import a_marco
@@ -31,7 +30,10 @@ def mundo(tmp_path):
     m1 = pd.DataFrame({"open": c, "high": c + 0.00005, "low": c - 0.00005, "close": c, "tickvol": 1}, index=minutos)
     escribir(tmp_path, "EURUSD", "M1", m1)
     escribir(tmp_path, "EURUSD", "H1", a_marco(m1, "H1"))
-    cfg = replace(cargar(entorno(tmp_path)), filtros=ABIERTO)
+    pares = json.loads(leer_env(EJEMPLO)["PAIRS"])
+    for p in pares:
+        p.update(hora_desde=0, hora_hasta=24)                    # sin horario, spread ni agotamiento que bloqueen
+    cfg = cargar(entorno(tmp_path, PAIRS=json.dumps(pares), SPREAD_MAX_PIPS="100", AGOTAMIENTO_MAX_ATR="100"))
     return cfg, cargar_probador(entorno(tmp_path)), a_marco(m1, "H1")
 
 
