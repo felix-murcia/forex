@@ -230,3 +230,40 @@ Medición (equity 1000 €, spread fijo, cada 5 min; se cortó antes de terminar
 | USDJPY | H1 | 480 ops, −181,3 € | 444 ops, −227,5 € | 465 ops, −178,4 € |
 
 Referencia 2025 con la operativa anterior (decidir al cierre de H1): EURUSD 112 ops, −95,0 €; USDJPY 119 ops, −22,9 €. Félix despliega con H1. Las tareas 8 (parámetros en H4) y 9 (reentrada) se omiten por decisión suya; la 7 no se volvió a medir.
+
+## Fase 6: reglas de legacy recuperadas (2026-12-23, sin medir)
+
+A partir de `docs/filtros-legacy.txt` y de operaciones reales perdedoras (USDCHF, GBPCAD, USDJPY, AUDNZD):
+- `ADX_MIN=0.20`, estricto como legacy: con ADX de las velas de operar igual o inferior no se abre.
+- Lateral por señales mínimas: bastan `LATERAL_SENALES_MIN=4` de 6 (ADX, desplazamiento, Bollinger, ATR, MACD y la
+  SMA200 plana de legacy, `LATERAL_SMA_PERIODO=200`, `LATERAL_SMA_PENDIENTE_MAX_ATR=0.5`, este último sin medir).
+  Legacy era (desplazamiento o SMA200 plana) y el resto, con veto del ADX H4; el «4 de 6» es nuevo.
+- RSI como legacy: no se compra por encima de `RSI_MAX_COMPRA=0.60` ni se vende por debajo de `RSI_MIN_VENTA=0.40`;
+  se quita la banda con pendiente de `cambio-rsi-recorrido`.
+Desplegado sin medir con el probador (incumple la norma); lo mide la fase 2 del plan de mejora.
+
+## EA: una consulta por minuto, todos los pares a la vez (2026-12-23)
+
+`mql5/AI_Quant_Terminal.mq5`: consulta en el primer tick de cada vela de `PollTimeframe` (M1); se quita
+`PollOffsetSeconds`. Instalado y comprobado en los cinco gráficos (copia del anterior:
+`MQL5\Experts\AI_Quant_Terminal.ex5.bak-20261223`). Los límites de cuenta no cuentan órdenes aprobadas aún sin abrir;
+con los valores actuales (1 por par, 5 en total, misma dirección 5, riesgo total 1,0) no importa.
+
+## Plan de mejora, fase 1: el probador hace lo mismo que la operativa (2026-12-23)
+
+Plan: `docs/PLAN_MEJORA_SISTEMA.md`.
+- Una decisión por minuto (`--cada-min 1`), como el EA.
+- Trailing como el EA: asegura al menos `TRAIL_ATR_MULT` (2) × ATR(14) del gráfico. El EA usa `iATR(PERIOD_CURRENT)`
+  con gráficos H1, no un ATR de M5 como se creía.
+- Tipo EUR del precio del cruce en el instante (sus M1), como la H1 en curso que lee la operativa. M1 de EURCHF,
+  EURJPY y EURCAD exportadas de MT5 desde 2022-12 (EURUSD usa las suyas).
+- Ciclo de decisión de ~8 a ~2,1 ms sin cambiar ninguna decisión (semana real de EURUSD y USDJPY a 1 min: mismas
+  7055 y 6657 decisiones). Un año-par a 1 min ≈ 13 min.
+- Paridad minuto a minuto en `tests/test_paridad.py` (USDCHF y USDJPY, cruce EUR variable).
+
+Diferencias que quedan:
+- Spread fijo por par (`PROBADOR_SPREADS_PIPS`) frente al real.
+- Sin latencia, deslizamiento ni swap.
+- El ATR del trailing es el del momento de decidir; el EA usa el del momento de mover el SL.
+- Límites de cuenta por par en el probador frente a cuenta global (hoy no bloquean).
+- AUDNZD no se puede medir: faltan sus M1/H1 y las de EURNZD.

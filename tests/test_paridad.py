@@ -33,11 +33,12 @@ class PuenteParidad:
     """Lo que entregaría MT5 en `t`: velas hechas con las M1 anteriores más el precio de `t` (la última, en formación)."""
 
     def __init__(self, simbolo, m1, t, cambio):
-        self.simbolo, self.m1, self.t, self.cambio = simbolo, m1, t, cambio
+        self.simbolo, self.m1, self.t, self.cambio = simbolo, m1, t, cambio   # cambio: número o M1 del cruce
 
     async def velas(self, simbolo, marco, cantidad):
-        if simbolo != self.simbolo:
-            return pd.DataFrame({"close": [self.cambio]}, index=[self.t.floor("1h")])
+        if simbolo != self.simbolo:   # cruce EUR: su H1 en curso cierra en el precio de `t`
+            cierre = self.cambio if np.isscalar(self.cambio) else float(self.cambio.loc[self.t, "open"])
+            return pd.DataFrame({"close": [cierre]}, index=[self.t.floor("1h")])
         precio = float(self.m1.loc[self.t, "open"])
         ahora = pd.DataFrame({"open": [precio], "high": [precio], "low": [precio], "close": [precio]}, index=[self.t])
         hasta_t = pd.concat([self.m1[self.m1.index < self.t], ahora])
@@ -76,6 +77,39 @@ def test_misma_decision_que_el_ciclo(marco, velas_n, par):
             esperado = decisor(Punto(float(t.timestamp()), float(t.timestamp()), precio, i))
             s = SolicitudCiclo(par.simbolo, 0, precio, precio + 0.5 * par.pip_size, float(t.timestamp()))
             r = asyncio.run(ciclo(RepoFalso(), PuenteParidad(par.simbolo, m1, t, cambio), pares, params, "c", s))
+            if esperado is None:
+                assert r.decision == "HOLD", (t, r)
+                continue
+            ordenes += 1
+            assert (r.decision, r.volumen) == ({1: "BUY", -1: "SELL"}[esperado.direccion], esperado.lotes), t
+            assert (r.sl_pips, r.tp_pips) == pytest.approx((esperado.sl_pips, esperado.tp_pips)), t
+    assert ordenes > 0, "el escenario debe producir órdenes para que la paridad signifique algo"
+
+
+@pytest.mark.parametrize("par,escala,cambio", [
+    (Par("USDCHF", 0.0001, 100000, 0.01, 0.5, 0.01, 4.0), 1.0, 0.95),
+    (Par("USDJPY", 0.01, 100000, 0.01, 0.5, 0.01, 4.0), 136.0, 160.0),
+])
+def test_misma_decision_que_el_ciclo_en_cada_minuto(par, escala, cambio):
+    """Como el EA: una consulta en cada minuto de varias velas seguidas, con el cruce EUR moviéndose."""
+    tf = TEMPORALIDADES["H1"]
+    m1 = mundo("1h", 160, escala)
+    velas = m1.resample("1h").agg(AGREGA)
+    m1_eur = pd.DataFrame(index=m1.index)
+    m1_eur["open"] = m1_eur["close"] = cambio * (1 + 0.01 * np.sin(np.arange(len(m1)) / 37))
+    conf = configuracion(par)
+    decisor = DecisorHistorico(velas, m1_eur, conf, SALIDA, n_velas=N_VELAS, temporalidad=tf, spread_pips=0.5,
+                               equity_eur=1000.0, m1=m1)
+    pares = {par.simbolo: ParCiclo(conf, "EURXXX", True)}
+    params = ParametrosCiclo(tf, N_VELAS)
+    ordenes = 0
+    for i in range(N_VELAS + 20, N_VELAS + 23):
+        for minuto in range(60):
+            t = velas.index[i + 1] + pd.Timedelta(minutes=minuto)
+            precio = float(m1.loc[t, "open"])
+            esperado = decisor(Punto(float(t.timestamp()), float(t.timestamp()), precio, i))
+            s = SolicitudCiclo(par.simbolo, 0, precio, precio + 0.5 * par.pip_size, float(t.timestamp()))
+            r = asyncio.run(ciclo(RepoFalso(), PuenteParidad(par.simbolo, m1, t, m1_eur), pares, params, "c", s))
             if esperado is None:
                 assert r.decision == "HOLD", (t, r)
                 continue
