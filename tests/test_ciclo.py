@@ -68,6 +68,23 @@ def test_si_la_ultima_vela_ya_esta_cerrada_decide_con_las_cerradas():
     assert (tarde.decision, tarde.sl_pips, tarde.volumen) == (r.decision, r.sl_pips, r.volumen)
 
 
+def test_un_cruce_que_solo_esta_en_la_vela_en_formacion_no_es_gatillo():
+    from dataclasses import replace
+    from falsos import configuracion
+    from src.application.ciclo import ParCiclo
+    rango = 1.1 + 0.0004 * np.sin(np.arange(80) / 2.0 + 3.5)
+    ruptura = np.append(rango, rango[-1] + 0.001)                    # la vela 80 da el cruce de DI al alza
+    mapa = {"EURUSD": ParCiclo(replace(configuracion(), gatillo_ventana_velas=3), "EURUSD", True)}
+    precio = float(ruptura[-1])
+
+    def pedir_en(segundo):
+        return SolicitudCiclo("EURUSD", 0, precio, precio + 0.00005, segundo)
+    en_formacion = correr(RepoFalso(), PuenteFalso(ruptura), pedir_en(ahora_tras(80)), mapa)
+    assert en_formacion.motivos == ["sin señal"]
+    cerrada = correr(RepoFalso(), PuenteFalso(ruptura), pedir_en(ahora_tras(81)), mapa)
+    assert cerrada.motivos != ["sin señal"]
+
+
 H4 = ParametrosCiclo(TEMPORALIDADES["H4"], 500)
 CIERRES_H4 = np.repeat(ONDAS, 4)
 

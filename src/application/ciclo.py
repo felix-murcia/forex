@@ -8,12 +8,11 @@ from typing import Mapping, Optional
 
 import pandas as pd
 
-from src.application.decision import Configuracion, Mercado, decidir
+from src.application.decision import Configuracion, Mercado, decidir, senal
 from src.application.puertos import Posicion, PuenteMercado, Repositorio
 from src.domain.cuenta import EstadoCuenta
-from src.domain.gatillo import direccion_gatillo
 from src.domain.riesgo import valor_pip_eur
-from src.domain.temporalidad import Temporalidad
+from src.domain.temporalidad import Temporalidad, velas_cerradas
 
 TIPOS = {1: "BUY", -1: "SELL"}
 
@@ -105,14 +104,15 @@ async def ciclo(repo: Repositorio, puente: PuenteMercado, pares: Mapping[str, Pa
     ahora = pd.Timestamp(s.hora_ts, unit="s")
     t = p.temporalidad
     velas = (await puente.velas(s.simbolo, t.nombre, p.velas))[["high", "low", "close"]]
-    direccion = direccion_gatillo(velas, c.periodo_wilder, c.gatillo_ventana_velas, c.gatillo_di_min)
+    cerradas = velas_cerradas(velas.index, ahora, t.duracion)
+    direccion = senal(velas, cerradas, c)
     if direccion == 0:
         return await _responder(repo, id_ciclo, s, spread, hold("sin señal"))
     equity, _ = await puente.cuenta()
     inicio, maxima = await _estado_diario(repo, equity, ahora.date())
     estado = await estado_cuenta(puente, pares, s.simbolo, direccion, equity, inicio, maxima)
     cambio = float((await puente.velas(par.simbolo_eur, "H1", 1))["close"].iloc[-1])
-    mercado = Mercado(velas, ahora.hour, spread, s.ask if direccion == 1 else s.bid,
+    mercado = Mercado(velas, cerradas, ahora.hour, spread, s.ask if direccion == 1 else s.bid,
                       cambio, estado)
     d = decidir(mercado, c)
     if d.operacion is None or not d.operacion.ok:

@@ -125,7 +125,7 @@ def test_el_decisor_decide_con_las_ultimas_n_velas_y_la_vela_en_formacion():
     velas = con_vela_en_formacion(v.iloc[i - VENTANA + 1:i + 1], m1, t, H1.duracion, p.precio_apertura).iloc[-VENTANA:]
     conf = abierta()
     precio = p.precio_apertura + (0.5 * conf.par.pip_size if orden.direccion == 1 else 0.0)
-    m = Mercado(velas, t.hour, 0.5, precio, 1.10, EstadoCuenta(1000.0, 1000.0, 1000.0, 0, 0, 0, 0.0))
+    m = Mercado(velas, len(velas) - 1, t.hour, 0.5, precio, 1.10, EstadoCuenta(1000.0, 1000.0, 1000.0, 0, 0, 0, 0.0))
     d = decidir(m, conf)
     assert len(velas) == VENTANA and velas.index[-1] == v.index[i + 1]
     from src.domain.indicadores import atr

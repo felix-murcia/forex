@@ -24,7 +24,7 @@ def h1(cierres):
 
 def mercado(cierres, **cambios):
     cerradas = h1(cierres)
-    base = dict(velas=cerradas, hora_broker=12, spread_pips=0.5, precio=cierres[-1],
+    base = dict(velas=cerradas, cerradas=len(cierres), hora_broker=12, spread_pips=0.5, precio=cierres[-1],
                 divisa_por_eur=1.10, estado=SANA)
     return Mercado(**{**base, **cambios})
 
@@ -65,13 +65,18 @@ def test_la_decision_no_cambia_con_una_sola_serie():
     assert hashlib.sha1(repr(filas).encode()).hexdigest() == "7d6d36edc33ab5bd49cf620e8ba6f28f2c971a64"
 
 
-def test_la_vela_en_formacion_tambien_da_el_gatillo():
+RANGO = 1.1 + 0.0004 * np.sin(np.arange(80) / 2.0 + 3.5)     # lateral; una vela 80 al alza da el cruce de DI
+RUPTURA = np.append(RANGO, RANGO[-1] + 0.001)
+
+
+def test_el_gatillo_solo_mira_las_velas_cerradas():
     from dataclasses import replace
-    rango = 1.1 + 0.0004 * np.sin(np.arange(80) / 2.0 + 3.5)     # lateral; la vela 80 rompe al alza
-    ruptura = np.append(rango, rango[-1] + 0.001)
     corta = replace(config(), gatillo_ventana_velas=3)
-    assert decidir(mercado(rango), corta).direccion == 0
-    assert decidir(mercado(ruptura), corta).direccion == 1
+    assert decidir(mercado(RANGO), corta).direccion == 0
+    assert decidir(mercado(RUPTURA, cerradas=80), corta).direccion == 0          # el cruce solo en la vela en formación
+    assert decidir(mercado(RUPTURA), corta).direccion == 1                       # con la vela 80 ya cerrada
+    en_curso = np.append(RUPTURA, RUPTURA[-1])
+    assert decidir(mercado(en_curso, cerradas=81), corta).direccion == 1         # cruce cerrado, vela 81 en formación
 
 
 def test_busca_una_vela_donde_todo_se_cumple_y_prepara_la_operacion():

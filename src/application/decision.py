@@ -28,6 +28,7 @@ class Configuracion:
 @dataclass(frozen=True)
 class Mercado:
     velas: pd.DataFrame         # high, low, close de la temporalidad de operar; la última puede estar en formación
+    cerradas: int               # cuántas de `velas`, desde el principio, están cerradas: el gatillo solo mira esas
     hora_broker: int
     spread_pips: Optional[float]
     precio: float               # precio de entrada (ask si compra, bid si vende)
@@ -42,8 +43,13 @@ class Decision:
     motivos: list
 
 
+def senal(velas: pd.DataFrame, cerradas: int, c: Configuracion) -> int:
+    """Gatillo con las velas cerradas: un cruce que solo existe en la vela en formación aún no cuenta."""
+    return direccion_gatillo(velas.iloc[:cerradas], c.periodo_wilder, c.gatillo_ventana_velas, c.gatillo_di_min)
+
+
 def decidir(m: Mercado, c: Configuracion) -> Decision:
-    direccion = direccion_gatillo(m.velas, c.periodo_wilder, c.gatillo_ventana_velas, c.gatillo_di_min)
+    direccion = senal(m.velas, m.cerradas, c)
     if direccion == 0:
         return Decision(0, None, ["sin señal"])
     alto, bajo, cierre = (m.velas[k].to_numpy(float) for k in ("high", "low", "close"))
