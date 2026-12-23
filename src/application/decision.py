@@ -21,6 +21,7 @@ class Configuracion:
     lateral: ParametrosLateral
     periodo_wilder: int
     ema_periodo: int
+    gatillo_ventana_velas: int
 
 
 @dataclass(frozen=True)
@@ -41,7 +42,7 @@ class Decision:
 
 
 def decidir(m: Mercado, c: Configuracion) -> Decision:
-    direccion = direccion_gatillo(m.velas, c.periodo_wilder)
+    direccion = direccion_gatillo(m.velas, c.periodo_wilder, c.gatillo_ventana_velas)
     if direccion == 0:
         return Decision(0, None, ["sin señal"])
     alto, bajo, cierre = (m.velas[k].to_numpy(float) for k in ("high", "low", "close"))

@@ -105,7 +105,7 @@ async def ciclo(repo: Repositorio, puente: PuenteMercado, pares: Mapping[str, Pa
     ahora = pd.Timestamp(s.hora_ts, unit="s")
     t = p.temporalidad
     velas = (await puente.velas(s.simbolo, t.nombre, p.velas))[["high", "low", "close"]]
-    direccion = direccion_gatillo(velas, c.periodo_wilder)
+    direccion = direccion_gatillo(velas, c.periodo_wilder, c.gatillo_ventana_velas)
     if direccion == 0:
         return await _responder(repo, id_ciclo, s, spread, hold("sin señal"))
     equity, _ = await puente.cuenta()

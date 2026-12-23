@@ -161,6 +161,15 @@ def test_adx_min_es_obligatorio_y_llega_a_los_filtros(tmp_path):
         cargar(e)
 
 
+def test_la_ventana_del_gatillo_es_obligatoria_y_llega_al_ciclo(tmp_path):
+    cfg = cargar(entorno(tmp_path, GATILLO_VENTANA_VELAS="4"))
+    assert all(p.configuracion.gatillo_ventana_velas == 4 for p in cfg.pares_ciclo().values())
+    e = entorno(tmp_path)
+    del e["GATILLO_VENTANA_VELAS"]
+    with pytest.raises(ConfigError, match="GATILLO_VENTANA_VELAS"):
+        cargar(e)
+
+
 def test_la_ventana_de_entrada_ya_no_existe(tmp_path):
     e = entorno(tmp_path)
     e.pop("VENTANA_ENTRADA_MIN", None)

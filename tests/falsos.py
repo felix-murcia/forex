@@ -18,13 +18,16 @@ ABIERTO = ParametrosFiltros(hora_desde=0, hora_hasta=24, spread_max_pips=100.0, 
                             adx_min=0.0)
 CUENTA = ParametrosCuenta(0.05, 1.0, 1, 5, 5, 1.0)
 LATERAL = ParametrosLateral(14, 24, 1.5, 0.25, 20, 2.0, 0.8, 0.015, 12, 26, 9, 0.0002, 20, 0.5, 5)
-ONDAS = 1.1 + 0.0004 * np.arange(160) + 0.004 * np.sin(np.arange(160) / 3)
+# Bajada de 40 velas y luego subida con ondas: +DI cruza por encima de -DI y hay gatillo por evento.
+_SUBIDA = 1.1 + 0.0004 * np.arange(120) + 0.004 * np.sin(np.arange(120) / 3)
+ONDAS = np.concatenate([_SUBIDA[0] + 0.0006 * np.arange(40, 0, -1), _SUBIDA])
 VELAS = ParametrosCiclo(TEMPORALIDADES["H1"], 500)
 
 
 def configuracion(par=PAR, cuenta=CUENTA):
     return Configuracion(par=par, riesgo=RIESGO, filtros=ABIERTO, cuenta=cuenta, lateral=LATERAL,
-                         periodo_wilder=14, ema_periodo=20)
+                         periodo_wilder=14, ema_periodo=20,
+                         gatillo_ventana_velas=1000)   # ventana amplia: estos escenarios prueban la cadena, no el gatillo
 
 
 def pares(cuenta=CUENTA, habilitado=True):
