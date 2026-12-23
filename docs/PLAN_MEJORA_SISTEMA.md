@@ -3,8 +3,8 @@
 Rama `plan-mejora-sistema`, un commit (o más) por fase. Fecha: 2026-12-23.
 
 **Estado (2026-12-23):** fase 1 hecha; fase 2 parada por Félix (4 de 12 mediciones); fase 3 hecha con la variante C
-sin medir; fase 4 omitida; fase 5 sustituida por la regla de SL/TP en los niveles de Félix, sin medir; fase 6
-pendiente. Detalle en `docs/MIGRACION.md`.
+sin medir (luego DI dominante > 0,20 en lugar del ADX subiendo); fase 4 omitida; fase 5 sustituida por la regla de
+SL/TP en los niveles de Félix, sin medir; fase 6 hecha (desplegado el 2026-12-23). Detalle en `docs/MIGRACION.md`.
 
 ## Punto de partida
 
