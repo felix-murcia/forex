@@ -107,7 +107,6 @@ CAMPOS: dict[str, Callable[[str], object]] = {
     "MAX_POSICIONES_TOTAL": int,
     "MAX_MISMA_DIRECCION": int,
     "RIESGO_TOTAL_MAX_FRAC": float,
-    "ADX_MIN": float,
     "LATERAL_SENALES_MIN": int,
     "LATERAL_SMA_PERIODO": int,
     "LATERAL_SMA_PENDIENTE_MAX_ATR": float,
@@ -251,8 +250,7 @@ def cargar(entorno: Mapping[str, str]) -> Config:
         filtros=ParametrosFiltros(
             hora_desde=v["HORA_APERTURA_DESDE"], hora_hasta=v["HORA_APERTURA_HASTA"],
             spread_max_pips=v["SPREAD_MAX_PIPS"],
-            rsi_max_compra=v["RSI_MAX_COMPRA"], rsi_min_venta=v["RSI_MIN_VENTA"], agotamiento_max_atr=v["AGOTAMIENTO_MAX_ATR"],
-            adx_min=v["ADX_MIN"]),
+            rsi_max_compra=v["RSI_MAX_COMPRA"], rsi_min_venta=v["RSI_MIN_VENTA"], agotamiento_max_atr=v["AGOTAMIENTO_MAX_ATR"]),
         lateral=ParametrosLateral(
             periodo_wilder=v["PERIODO_WILDER"], ventana_horas=v["LATERAL_VENTANA_HORAS"],
             desplazamiento_max_atr=v["LATERAL_DESPLAZAMIENTO_MAX_ATR"],

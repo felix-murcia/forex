@@ -3,18 +3,17 @@ import math
 from src.domain.filtros import ParametrosFiltros, extension_en_precio, motivos_bloqueo
 
 P = ParametrosFiltros(hora_desde=9, hora_hasta=21, spread_max_pips=2.0, rsi_max_compra=0.60, rsi_min_venta=0.40,
-                      agotamiento_max_atr=1.5, adx_min=0.20)
+                      agotamiento_max_atr=1.5)
 
 
-def motivos(direccion=1, hora=12, spread=1.0, extension=0.0, rsi=0.5, lateral=False, adx=0.30):
-    return motivos_bloqueo(direccion, hora, spread, extension, rsi, adx, lateral, P)
+def motivos(direccion=1, hora=12, spread=1.0, extension=0.0, rsi=0.5, lateral=False):
+    return motivos_bloqueo(direccion, hora, spread, extension, rsi, lateral, P)
 
 
-def test_adx_que_no_supera_el_minimo_bloquea():
-    assert motivos(adx=0.21) == []
-    assert motivos(adx=0.20) == ["ADX 0.20 no supera el mínimo 0.2"]
-    assert motivos(direccion=-1, adx=0.15) == ["ADX 0.15 no supera el mínimo 0.2"]
-    assert motivos(adx=math.nan) == ["sin dato: adx"]
+def test_el_adx_ya_no_es_filtro():
+    import inspect
+    assert "adx" not in inspect.signature(motivos_bloqueo).parameters
+    assert not hasattr(P, "adx_min")
 
 
 def test_rsi_como_legacy_no_se_compra_por_encima_del_maximo_ni_se_vende_por_debajo_del_minimo():

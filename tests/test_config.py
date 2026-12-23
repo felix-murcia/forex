@@ -153,12 +153,10 @@ def test_temporalidad_ausente_o_desconocida(tmp_path, valor):
         cargar(e)
 
 
-def test_adx_min_es_obligatorio_y_llega_a_los_filtros(tmp_path):
-    assert cargar(entorno(tmp_path, ADX_MIN="0.2")).filtros.adx_min == 0.2
+def test_adx_min_ya_no_existe(tmp_path):
     e = entorno(tmp_path)
-    del e["ADX_MIN"]
-    with pytest.raises(ConfigError, match="ADX_MIN"):
-        cargar(e)
+    e.pop("ADX_MIN", None)
+    assert not hasattr(cargar(e).filtros, "adx_min")
 
 
 def test_la_ventana_del_gatillo_es_obligatoria_y_llega_al_ciclo(tmp_path):

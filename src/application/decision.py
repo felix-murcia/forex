@@ -56,9 +56,7 @@ def decidir(m: Mercado, c: Configuracion) -> Decision:
     serie_rsi = rsi(cierre, c.periodo_wilder)
     adx_velas = float(adx(alto, bajo, cierre, c.periodo_wilder)[-1])
     motivos = motivos_bloqueo(direccion, m.hora_broker, m.spread_pips, extension,
-                              float(serie_rsi[-1]), adx_velas,
-                              es_lateral(m.velas, adx_velas, c.lateral),
-                              c.filtros)
+                              float(serie_rsi[-1]), es_lateral(m.velas, adx_velas, c.lateral), c.filtros)
     motivos += motivos_cuenta(m.estado, c.cuenta)
     if motivos:
         return Decision(direccion, None, motivos)
