@@ -9,7 +9,7 @@ from src.domain.riesgo import ParametrosRiesgo, Par
 from falsos import ONDAS   # bajada y subida con ondas: hay cruce de DI y máximos por encima del precio
 
 PAR = Par("EURUSD", 0.0001, 100000, 0.01, 0.5, 0.01, 4.0)
-RIESGO = ParametrosRiesgo(2.0, 5.0, 3.0, 10.0, 50.0, 1.5, 1.5, 5.0, 0.75, 120, 2, 6)
+RIESGO = ParametrosRiesgo(3.0, 5.0, 3.0, 0.0, 1000.0, 100.0, 5.0, 0.75, 120, 2)   # topes del SL abiertos
 ABIERTO = ParametrosFiltros(hora_desde=0, hora_hasta=24, spread_max_pips=100.0, rsi_max_compra=100.0,
                             rsi_min_venta=0.0, agotamiento_max_atr=100.0, adx_min=0.0)
 CUENTA = ParametrosCuenta(0.05, 1.0, 1, 5, 5, 1.0)
@@ -62,8 +62,8 @@ def test_la_decision_no_cambia_con_una_sola_serie():
         op = d.operacion
         filas.append((d.direccion, tuple(d.motivos),
                       None if op is None else (op.ok, op.lotes, round(op.sl_pips, 6), round(op.tp_pips, 6))))
-    # huella recalculada el 2026-12-23 tras el gatillo por evento (cruce de DI reciente y ADX subiendo)
-    assert hashlib.sha1(repr(filas).encode()).hexdigest() == "ceb8449d1da34b03572cf68cba493ffb07dbc28f"
+    # huella recalculada el 2026-12-23 tras el gatillo por evento y el SL/TP en los niveles con 3 pips de margen
+    assert hashlib.sha1(repr(filas).encode()).hexdigest() == "c0bd102355a2f7db08b30c8c9b32784e625b1fe7"
 
 
 def test_la_vela_en_formacion_tambien_da_el_gatillo():

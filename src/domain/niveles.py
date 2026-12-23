@@ -1,4 +1,6 @@
 """Swings (fractales confirmados) y niveles de precio cercanos, sin mirada al futuro."""
+from typing import Optional
+
 import numpy as np
 
 
@@ -19,15 +21,15 @@ def swings(alto, bajo, lado: int) -> tuple[np.ndarray, np.ndarray]:
     return altos, bajos
 
 
-def swings_cercanos(alto, bajo, hacia_arriba: bool, precio: float, banda: float,
-                    lado: int, ventana: int, max_candidatos: int) -> list[float]:
-    """Niveles de swing del lado pedido, a `banda` o más del precio, del más cercano al más lejano."""
+def nivel_mas_cercano(alto, bajo, hacia_arriba: bool, precio: float, banda: float,
+                      lado: int, ventana: int) -> Optional[float]:
+    """Swing del lado pedido (alto por encima o bajo por debajo) más cercano al precio y a `banda` o más; None si no
+    hay ninguno en la ventana."""
     alto, bajo = np.asarray(alto, dtype=float), np.asarray(bajo, dtype=float)
     altos, bajos = swings(alto, bajo, lado)
     serie, marca = (alto, altos) if hacia_arriba else (bajo, bajos)
     desde = max(len(serie) - lado - ventana, 0)   # la ventana cuenta posiciones que ya pueden ser swing
     signo = 1 if hacia_arriba else -1
-    distancias = [((nivel - precio) * signo, float(nivel))
-                  for nivel in serie[desde:][marca[desde:]]]
+    distancias = [((nivel - precio) * signo, float(nivel)) for nivel in serie[desde:][marca[desde:]]]
     validas = sorted(par for par in distancias if par[0] > 0 and par[0] >= banda)
-    return [nivel for _, nivel in validas[:max_candidatos]]
+    return validas[0][1] if validas else None

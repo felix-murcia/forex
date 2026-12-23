@@ -12,15 +12,14 @@ from src.domain.temporalidad import TEMPORALIDADES
 
 PAR = Par("EURUSD", 0.0001, 100000, 0.01, 0.5, 0.01, 4.0)
 PAR_CHF = Par("USDCHF", 0.0001, 100000, 0.01, 0.5, 0.01, 4.0)
-RIESGO = ParametrosRiesgo(2.0, 5.0, 3.0, 10.0, 50.0, 1.5, 1.5, 5.0, 0.75, 120, 2, 6)
+RIESGO = ParametrosRiesgo(3.0, 5.0, 3.0, 0.0, 1000.0, 100.0, 5.0, 0.75, 120, 2)   # topes del SL abiertos
 ABIERTO = ParametrosFiltros(hora_desde=0, hora_hasta=24, spread_max_pips=100.0, rsi_max_compra=100.0,
                             rsi_min_venta=0.0, agotamiento_max_atr=100.0,
                             adx_min=0.0)
 CUENTA = ParametrosCuenta(0.05, 1.0, 1, 5, 5, 1.0)
 LATERAL = ParametrosLateral(14, 24, 1.5, 0.25, 20, 2.0, 0.8, 0.015, 12, 26, 9, 0.0002, 20, 0.5, 5)
-# Bajada de 40 velas y luego subida con ondas: +DI cruza por encima de -DI y hay gatillo por evento.
-_SUBIDA = 1.1 + 0.0004 * np.arange(120) + 0.004 * np.sin(np.arange(120) / 3)
-ONDAS = np.concatenate([_SUBIDA[0] + 0.0006 * np.arange(40, 0, -1), _SUBIDA])
+# Oscilación dominante sobre una tendencia suave: cruces de DI y soportes y resistencias a los dos lados.
+ONDAS = 1.1 + 0.00015 * np.arange(160) + 0.004 * np.sin(np.arange(160) / 3 + 5.6)
 VELAS = ParametrosCiclo(TEMPORALIDADES["H1"], 500)
 
 

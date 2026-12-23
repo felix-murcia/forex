@@ -22,11 +22,18 @@ AGREGA = {"open": "first", "high": "max", "low": "min", "close": "last"}
 def mundo(regla, velas_n, escala=1.0):
     por_vela = int(pd.Timedelta(regla) / pd.Timedelta("1min"))
     k = np.arange(velas_n)
-    cierres = escala * (1.1 + 0.0004 * k + 0.004 * np.sin(k / 3))
+    cierres = escala * (1.1 + 0.00015 * k + 0.004 * np.sin(k / 3 + 5.6))
     minutos = pd.date_range("2026-01-05 00:00", periods=velas_n * por_vela, freq="1min")
     c = np.interp(np.arange(len(minutos)) / por_vela, k, cierres)
-    ancho = 0.00005 * escala
+    ancho = 0.0005 * escala
     return pd.DataFrame({"open": c, "high": c + ancho, "low": c - ancho, "close": c}, index=minutos)
+
+
+def sin_minimos(par):
+    """Sin ganancia mínima (el par ya viene sin bloqueo mínimo): la paridad necesita órdenes que comparar."""
+    from dataclasses import replace
+    c = configuracion(par)
+    return replace(c, riesgo=replace(c.riesgo, ganancia_min_eur=0.0))
 
 
 class PuenteParidad:
@@ -52,9 +59,9 @@ class PuenteParidad:
 
 
 @pytest.mark.parametrize("marco,velas_n,par", [
-    ("H1", 160, Par("USDCHF", 0.0001, 100000, 0.01, 0.5, 0.01, 4.0)),
-    ("H4", 400, Par("USDCHF", 0.0001, 100000, 0.01, 0.5, 0.01, 4.0)),
-    ("H1", 160, Par("USDJPY", 0.01, 100000, 0.01, 0.5, 0.01, 4.0)),
+    ("H1", 160, Par("USDCHF", 0.0001, 100000, 0.01, 0.5, 0.01, 0.0)),
+    ("H4", 400, Par("USDCHF", 0.0001, 100000, 0.01, 0.5, 0.01, 0.0)),
+    ("H1", 160, Par("USDJPY", 0.01, 100000, 0.01, 0.5, 0.01, 0.0)),
 ])
 def test_misma_decision_que_el_ciclo(marco, velas_n, par):
     jpy = par.pip_size == 0.01
@@ -62,7 +69,7 @@ def test_misma_decision_que_el_ciclo(marco, velas_n, par):
     tf = TEMPORALIDADES[marco]
     m1 = mundo(REGLA[marco], velas_n, escala)
     velas = m1.resample(REGLA[marco]).agg(AGREGA)
-    conf = configuracion(par)
+    conf = sin_minimos(par)
     decisor = DecisorHistorico(velas, pd.DataFrame({"open": cambio, "close": cambio}, index=m1.index),
                                conf, SALIDA, n_velas=N_VELAS, temporalidad=tf, spread_pips=0.5, equity_eur=1000.0,
                                m1=m1)
@@ -87,8 +94,8 @@ def test_misma_decision_que_el_ciclo(marco, velas_n, par):
 
 
 @pytest.mark.parametrize("par,escala,cambio", [
-    (Par("USDCHF", 0.0001, 100000, 0.01, 0.5, 0.01, 4.0), 1.0, 0.95),
-    (Par("USDJPY", 0.01, 100000, 0.01, 0.5, 0.01, 4.0), 136.0, 160.0),
+    (Par("USDCHF", 0.0001, 100000, 0.01, 0.5, 0.01, 0.0), 1.0, 0.95),
+    (Par("USDJPY", 0.01, 100000, 0.01, 0.5, 0.01, 0.0), 136.0, 160.0),
 ])
 def test_misma_decision_que_el_ciclo_en_cada_minuto(par, escala, cambio):
     """Como el EA: una consulta en cada minuto de varias velas seguidas, con el cruce EUR moviéndose."""
@@ -97,7 +104,7 @@ def test_misma_decision_que_el_ciclo_en_cada_minuto(par, escala, cambio):
     velas = m1.resample("1h").agg(AGREGA)
     m1_eur = pd.DataFrame(index=m1.index)
     m1_eur["open"] = m1_eur["close"] = cambio * (1 + 0.01 * np.sin(np.arange(len(m1)) / 37))
-    conf = configuracion(par)
+    conf = sin_minimos(par)
     decisor = DecisorHistorico(velas, m1_eur, conf, SALIDA, n_velas=N_VELAS, temporalidad=tf, spread_pips=0.5,
                                equity_eur=1000.0, m1=m1)
     pares = {par.simbolo: ParCiclo(conf, "EURXXX", True)}

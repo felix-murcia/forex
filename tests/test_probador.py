@@ -65,7 +65,7 @@ def mundo(regla="1h", base=None):
     por_vela = int(pd.Timedelta(regla) / pd.Timedelta("1min"))
     minutos = pd.date_range("2026-01-05 00:00", periods=len(cierres) * por_vela, freq="1min")
     c = np.interp(np.arange(len(minutos)) / por_vela, np.arange(len(cierres)), cierres)
-    m1 = pd.DataFrame({"open": c, "high": c + 0.00005, "low": c - 0.00005, "close": c}, index=minutos)
+    m1 = pd.DataFrame({"open": c, "high": c + 0.0005, "low": c - 0.0005, "close": c}, index=minutos)
     v = m1.resample(regla).agg({"open": "first", "high": "max", "low": "min", "close": "last"})
     return v, m1
 
@@ -75,11 +75,20 @@ def decisor(v, m1, cambio=1.10, conf=None, spread=0.5, temporalidad=H1):
     from falsos import configuracion
     from src.application.probador import DecisorHistorico
     from src.domain.salidas import ParametrosSalida
-    conf = conf or replace(configuracion(), filtros=rsi_hasta(0.9))
+    conf = conf or abierta()
     m1_eur = pd.DataFrame({"open": cambio, "close": cambio}, index=m1.index)
     return DecisorHistorico(v, m1_eur, conf,
                             ParametrosSalida(*SALIDA_ARGS), n_velas=VENTANA, temporalidad=temporalidad,
                             spread_pips=spread, equity_eur=1000.0, m1=m1)
+
+
+def abierta(par=None, **filtros):
+    """Configuración de prueba sin mínimos de ganancia ni de bloqueo: estos tests miran la mecánica del probador."""
+    from dataclasses import replace
+    from falsos import configuracion
+    c = configuracion() if par is None else configuracion(par)
+    return replace(c, filtros=replace(rsi_hasta(0.9), **filtros), par=replace(c.par, bloqueo_min_eur=0.0),
+                   riesgo=replace(c.riesgo, ganancia_min_eur=0.0))
 
 
 def rsi_hasta(maximo):
@@ -120,7 +129,7 @@ def test_el_decisor_decide_con_las_ultimas_n_velas_y_la_vela_en_formacion():
     p = punto(v, i, 15, m1)
     t = pd.Timestamp(p.t_decision, unit="s")
     velas = con_vela_en_formacion(v.iloc[i - VENTANA + 1:i + 1], m1, t, H1.duracion, p.precio_apertura).iloc[-VENTANA:]
-    conf = replace(configuracion(), filtros=rsi_hasta(0.9))
+    conf = abierta()
     precio = p.precio_apertura + (0.5 * conf.par.pip_size if orden.direccion == 1 else 0.0)
     m = Mercado(velas, t.hour, 0.5, precio, 1.10, EstadoCuenta(1000.0, 1000.0, 1000.0, 0, 0, 0, 0.0))
     d = decidir(m, conf)
@@ -143,8 +152,8 @@ def test_la_hora_del_broker_es_la_del_punto():
     from falsos import configuracion
     v, m1 = mundo("4h")
     # vela H4 que empieza a las 12:00; el punto es a las 14:30
-    abre_14 = replace(configuracion(), filtros=replace(rsi_hasta(0.9), hora_desde=14, hora_hasta=15))
-    abre_13 = replace(configuracion(), filtros=replace(rsi_hasta(0.9), hora_desde=13, hora_hasta=14))
+    abre_14 = abierta(hora_desde=14, hora_hasta=15)
+    abre_13 = abierta(hora_desde=13, hora_hasta=14)
     a_las_12 = lambda i: v.index[i + 1].hour == 12
     i, _ = primera_orden(decisor(v, m1, conf=abre_14, temporalidad=H4), v, m1, minuto=150, filtro=a_las_12)
     assert decisor(v, m1, conf=abre_13, temporalidad=H4)(punto(v, i, 150, m1)) is None
@@ -185,7 +194,7 @@ def test_decisor_en_par_jpy():
     from dataclasses import replace
     from falsos import ONDAS, configuracion
     from src.domain.riesgo import Par
-    jpy = replace(configuracion(Par("USDJPY", 0.01, 100000, 0.01, 0.5, 0.01, 4.0)), filtros=rsi_hasta(0.9))
+    jpy = abierta(Par("USDJPY", 0.01, 100000, 0.01, 0.5, 0.01, 4.0))
     v, m1 = mundo(base=ONDAS * 136.0)
     _, orden = primera_orden(decisor(v, m1, cambio=160.0, conf=jpy), v, m1)
     assert 5 <= orden.sl_pips <= 500
@@ -204,7 +213,7 @@ def test_el_tipo_eur_es_el_precio_del_cruce_en_el_instante_como_la_operativa():
     m1_eur.loc[m1_eur.index >= t, ["open", "close"]] = 1.25
     from src.application.probador import DecisorHistorico
     from src.domain.salidas import ParametrosSalida
-    conf = replace(configuracion(), filtros=rsi_hasta(0.9))
+    conf = abierta()
     d = DecisorHistorico(v, m1_eur, conf, ParametrosSalida(*SALIDA_ARGS), n_velas=VENTANA, temporalidad=H1,
                          spread_pips=0.5, equity_eur=1000.0, m1=m1)
     assert d(p).ppl_eur == pytest.approx(valor_pip_eur(conf.par, 1.25))
