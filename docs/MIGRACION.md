@@ -318,3 +318,6 @@ Detalle en `docs/PLAN_MEJORA_SISTEMA_V3.md`.
   Fuera `HORA_APERTURA_DESDE` y `HORA_APERTURA_HASTA`.
 - Fase 4: desplegado a las 17:19 (`master` en `f7f1d9a`, `.env` de Félix actualizado, `forex-v3` reiniciado,
   `/docs` 200). Primer ciclo (17:20): «sin señal» en todos menos EURUSD («posición abierta»).
+- Tras el v3 (2026-12-23): `AGOTAMIENTO_MAX_ATR` de 1,5 a 2,5. Con el gatillo por separación de los DI, la
+  distancia a favor a la EMA20 en el gatillo tiene mediana ~1,7 ATR: con 1,5 el agotamiento bloqueaba el 58–64 % de
+  los gatillos (47–58 % como único motivo); con 2,5 bloquea el ~18 % más extendido.
