@@ -2,12 +2,11 @@ import math
 
 from src.domain.filtros import ParametrosFiltros, extension_en_precio, motivos_bloqueo
 
-P = ParametrosFiltros(hora_desde=9, hora_hasta=21, spread_max_pips=2.0, rsi_max_compra=0.60, rsi_min_venta=0.40,
-                      agotamiento_max_atr=1.5)
+P = ParametrosFiltros(hora_desde=9, hora_hasta=21, spread_max_pips=2.0, agotamiento_max_atr=1.5)
 
 
-def motivos(direccion=1, hora=12, spread=1.0, extension=0.0, rsi=0.5, lateral=False):
-    return motivos_bloqueo(direccion, hora, spread, extension, rsi, lateral, P)
+def motivos(direccion=1, hora=12, spread=1.0, extension=0.0, lateral=False):
+    return motivos_bloqueo(direccion, hora, spread, extension, lateral, P)
 
 
 def test_el_adx_ya_no_es_filtro():
@@ -16,16 +15,10 @@ def test_el_adx_ya_no_es_filtro():
     assert not hasattr(P, "adx_min")
 
 
-def test_rsi_como_legacy_no_se_compra_por_encima_del_maximo_ni_se_vende_por_debajo_del_minimo():
-    assert motivos(direccion=1, rsi=0.60) == [] and motivos(direccion=1, rsi=0.10) == []
-    assert motivos(direccion=1, rsi=0.61) == ["RSI 0.61 por encima del máximo 0.6 para compra"]
-    assert motivos(direccion=-1, rsi=0.40) == [] and motivos(direccion=-1, rsi=0.90) == []
-    assert motivos(direccion=-1, rsi=0.39) == ["RSI 0.39 por debajo del mínimo 0.4 para venta"]
-
-
-def test_el_rsi_no_exige_pendiente():
+def test_el_rsi_ya_no_es_filtro():
     import inspect
-    assert "rsi_previo" not in inspect.signature(motivos_bloqueo).parameters
+    assert "rsi" not in inspect.signature(motivos_bloqueo).parameters
+    assert not hasattr(P, "rsi_max_compra") and not hasattr(P, "rsi_min_venta")
 
 
 def test_sin_motivos_se_puede_abrir():
@@ -59,7 +52,7 @@ def test_lateral_va_primero_y_los_motivos_se_acumulan():
 
 
 def test_un_dato_que_falta_bloquea_y_se_nombra():
-    for campo in ("spread", "extension", "rsi", "lateral"):
+    for campo in ("spread", "extension", "lateral"):
         valor = {campo: None if campo in ("spread", "lateral") else math.nan}
         assert f"sin dato: {campo}" in motivos(**valor)
 

@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.domain.indicadores import adx, atr, di, direccion_di, ema, rsi, wilder
+from src.domain.indicadores import adx, atr, di, direccion_di, ema, wilder
 
 
 def serie(valores):
@@ -55,16 +55,6 @@ def test_di_no_tiene_valor_durante_el_calentamiento():
     sube = serie(np.arange(10, dtype=float))
     mas, menos = di(sube + 0.5, sube - 0.5, sube, 14)
     assert np.isnan(mas[-1]) and np.isnan(menos[-1])
-
-
-def test_rsi_en_los_extremos_y_en_equilibrio():
-    assert rsi(serie(np.arange(40, dtype=float)), 14)[-1] == 1.0
-    assert rsi(serie(-np.arange(40, dtype=float)), 14)[-1] == 0.0
-    assert rsi(serie([1.0, 2.0] * 20), 14)[-1] == pytest.approx(0.5, abs=0.05)
-
-
-def test_rsi_sin_movimiento_es_nan():
-    assert np.isnan(rsi(serie([1.1] * 30), 14)[-1])
 
 
 def test_ema_coincide_con_pandas():

@@ -112,16 +112,6 @@ def adx(alto, bajo, cierre, periodo: int) -> np.ndarray:
     return wilder(dx, periodo) / 100.0
 
 
-def rsi(cierre, periodo: int) -> np.ndarray:
-    """RSI de Wilder en [0, 1]."""
-    delta = np.concatenate(([np.nan], np.diff(np.asarray(cierre, dtype=float))))
-    ganancia, perdida = wilder(np.clip(delta, 0, None), periodo), wilder(np.clip(-delta, 0, None), periodo)
-    total = ganancia + perdida
-    salida = np.divide(ganancia, total, out=np.full(len(total), np.nan), where=total > 0)  # sin movimiento: sin dato
-    salida[np.isnan(total)] = np.nan
-    return salida
-
-
 def _ema_completa(valores: np.ndarray, periodo: int) -> np.ndarray:
     lista = valores.tolist()
     previo = lista[0]

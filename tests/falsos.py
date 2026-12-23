@@ -13,8 +13,7 @@ from src.domain.temporalidad import TEMPORALIDADES
 PAR = Par("EURUSD", 0.0001, 100000, 0.01, 0.5, 0.01, 4.0)
 PAR_CHF = Par("USDCHF", 0.0001, 100000, 0.01, 0.5, 0.01, 4.0)
 RIESGO = ParametrosRiesgo(3.0, 5.0, 3.0, 0.0, 1000.0, 100.0, 5.0, 0.75, 120, 2)   # topes del SL abiertos
-ABIERTO = ParametrosFiltros(hora_desde=0, hora_hasta=24, spread_max_pips=100.0, rsi_max_compra=100.0,
-                            rsi_min_venta=0.0, agotamiento_max_atr=100.0)
+ABIERTO = ParametrosFiltros(hora_desde=0, hora_hasta=24, spread_max_pips=100.0, agotamiento_max_atr=100.0)
 CUENTA = ParametrosCuenta(0.05, 1.0, 1, 5, 5, 1.0)
 LATERAL = ParametrosLateral(14, 24, 1.5, 0.25, 20, 2.0, 0.8, 12, 26, 9, 0.0002, 20, 0.5, 4)
 # Oscilación dominante sobre una tendencia suave: cruces de DI y soportes y resistencias a los dos lados.

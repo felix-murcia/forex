@@ -87,14 +87,8 @@ def abierta(par=None, **filtros):
     from dataclasses import replace
     from falsos import configuracion
     c = configuracion() if par is None else configuracion(par)
-    return replace(c, filtros=replace(rsi_hasta(0.9), **filtros), par=replace(c.par, bloqueo_min_eur=0.0),
+    return replace(c, filtros=replace(c.filtros, **filtros), par=replace(c.par, bloqueo_min_eur=0.0),
                    riesgo=replace(c.riesgo, ganancia_min_eur=0.0))
-
-
-def rsi_hasta(maximo):
-    from falsos import ABIERTO
-    from dataclasses import replace
-    return replace(ABIERTO, rsi_max_compra=maximo)
 
 
 def punto(v, i, minuto, m1):

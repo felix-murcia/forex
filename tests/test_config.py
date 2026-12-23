@@ -153,6 +153,13 @@ def test_temporalidad_ausente_o_desconocida(tmp_path, valor):
         cargar(e)
 
 
+def test_el_rsi_ya_no_se_configura(tmp_path):
+    e = entorno(tmp_path)
+    for k in ("RSI_MAX_COMPRA", "RSI_MIN_VENTA"):
+        e.pop(k, None)
+    assert not hasattr(cargar(e).filtros, "rsi_max_compra")
+
+
 def test_adx_min_ya_no_existe(tmp_path):
     e = entorno(tmp_path)
     e.pop("ADX_MIN", None)

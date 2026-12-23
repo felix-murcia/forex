@@ -8,8 +8,6 @@ class ParametrosFiltros:
     hora_desde: int
     hora_hasta: int  # excluida
     spread_max_pips: float
-    rsi_max_compra: float   # no se compra con el RSI (0 a 1) por encima
-    rsi_min_venta: float    # no se vende con el RSI (0 a 1) por debajo
     agotamiento_max_atr: float
 
 
@@ -25,7 +23,7 @@ def extension_en_precio(extension_atr: float, direccion: int, ultimo_cierre: flo
 
 def motivos_bloqueo(
     direccion: int, hora_broker: int, spread_pips: Optional[float], extension_atr: Optional[float],
-    rsi: Optional[float], lateral: Optional[bool], p: ParametrosFiltros,
+    lateral: Optional[bool], p: ParametrosFiltros,
 ) -> list[str]:
     """Todos los motivos para no abrir en `direccion` (1 compra, -1 venta), de más a menos restrictivo.
 
@@ -45,10 +43,4 @@ def motivos_bloqueo(
         motivos.append("sin dato: extension")
     elif extension_atr * direccion > p.agotamiento_max_atr:
         motivos.append(f"agotamiento: {abs(extension_atr):.1f} ATR de la EMA (máx. {p.agotamiento_max_atr})")
-    if _falta(rsi):
-        motivos.append("sin dato: rsi")
-    elif direccion == 1 and rsi > p.rsi_max_compra:
-        motivos.append(f"RSI {rsi:.2f} por encima del máximo {p.rsi_max_compra} para compra")
-    elif direccion == -1 and rsi < p.rsi_min_venta:
-        motivos.append(f"RSI {rsi:.2f} por debajo del mínimo {p.rsi_min_venta} para venta")
     return motivos
