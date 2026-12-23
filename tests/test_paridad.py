@@ -7,7 +7,7 @@ import pytest
 
 from falsos import RepoFalso, configuracion
 from src.application.ciclo import ParCiclo, ParametrosCiclo, SolicitudCiclo, ciclo
-from src.application.probador import DecisorHistorico, adx_superior_por_barra
+from src.application.probador import DecisorHistorico
 from src.domain.riesgo import Par
 from src.domain.salidas import ParametrosSalida
 from src.domain.simulador import Punto
@@ -62,11 +62,11 @@ def test_misma_decision_que_el_ciclo(marco, velas_n, par):
     m1 = mundo(REGLA[marco], velas_n, escala)
     velas = m1.resample(REGLA[marco]).agg(AGREGA)
     conf = configuracion(par)
-    decisor = DecisorHistorico(velas, adx_superior_por_barra(velas, 14, tf), pd.Series(cambio, index=velas.index),
+    decisor = DecisorHistorico(velas, pd.Series(cambio, index=velas.index),
                                conf, SALIDA, n_velas=N_VELAS, temporalidad=tf, spread_pips=0.5, equity_eur=1000.0,
                                m1=m1)
     pares = {par.simbolo: ParCiclo(conf, "EURXXX", True)}
-    params = ParametrosCiclo(tf, N_VELAS, 200)
+    params = ParametrosCiclo(tf, N_VELAS)
     paso = max(1, (len(velas) - N_VELAS) // 40)
     ordenes = 0
     for i in range(N_VELAS - 1, len(velas) - 1, paso):

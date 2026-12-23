@@ -14,11 +14,12 @@ PAR = Par("EURUSD", 0.0001, 100000, 0.01, 0.5, 0.01, 4.0)
 PAR_CHF = Par("USDCHF", 0.0001, 100000, 0.01, 0.5, 0.01, 4.0)
 RIESGO = ParametrosRiesgo(2.0, 5.0, 3.0, 10.0, 50.0, 1.5, 1.5, 5.0, 0.75, 120, 2, 6)
 ABIERTO = ParametrosFiltros(hora_desde=0, hora_hasta=24, spread_max_pips=100.0, rsi_min_compra=0.0, rsi_max_compra=100.0,
-                            rsi_min_venta=0.0, rsi_max_venta=100.0, agotamiento_max_atr=100.0)
+                            rsi_min_venta=0.0, rsi_max_venta=100.0, agotamiento_max_atr=100.0,
+                            adx_min=0.0)
 CUENTA = ParametrosCuenta(0.05, 1.0, 1, 5, 5, 1.0)
-LATERAL = ParametrosLateral(14, 24, 1.5, 0.25, 20, 2.0, 0.8, 0.015, 12, 26, 9, 0.0002)
+LATERAL = ParametrosLateral(14, 24, 1.5, 0.25, 20, 2.0, 0.8, 0.015, 12, 26, 9, 0.0002, 5)
 ONDAS = 1.1 + 0.0004 * np.arange(160) + 0.004 * np.sin(np.arange(160) / 3)
-VELAS = ParametrosCiclo(TEMPORALIDADES["H1"], 500, 200)
+VELAS = ParametrosCiclo(TEMPORALIDADES["H1"], 500)
 
 
 def configuracion(par=PAR, cuenta=CUENTA):

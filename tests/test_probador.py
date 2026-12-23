@@ -68,13 +68,13 @@ def mundo(regla="1h", base=None):
     return v, m1
 
 
-def decisor(v, m1, cambio=1.10, adx=0.5, conf=None, spread=0.5, temporalidad=H1):
+def decisor(v, m1, cambio=1.10, conf=None, spread=0.5, temporalidad=H1):
     from dataclasses import replace
     from falsos import configuracion
     from src.application.probador import DecisorHistorico
     from src.domain.salidas import ParametrosSalida
     conf = conf or replace(configuracion(), filtros=rsi_hasta(0.9))
-    return DecisorHistorico(v, pd.Series(adx, index=v.index), pd.Series(cambio, index=v.index), conf,
+    return DecisorHistorico(v, pd.Series(cambio, index=v.index), conf,
                             ParametrosSalida(*SALIDA_ARGS), n_velas=VENTANA, temporalidad=temporalidad,
                             spread_pips=spread, equity_eur=1000.0, m1=m1)
 
@@ -119,7 +119,7 @@ def test_el_decisor_decide_con_las_ultimas_n_velas_y_la_vela_en_formacion():
     velas = con_vela_en_formacion(v.iloc[i - VENTANA + 1:i + 1], m1, t, H1.duracion, p.precio_apertura).iloc[-VENTANA:]
     conf = replace(configuracion(), filtros=rsi_hasta(0.9))
     precio = p.precio_apertura + (0.5 * conf.par.pip_size if orden.direccion == 1 else 0.0)
-    m = Mercado(velas, 0.5, t.hour, 0.5, precio, 1.10, EstadoCuenta(1000.0, 1000.0, 1000.0, 0, 0, 0, 0.0))
+    m = Mercado(velas, t.hour, 0.5, precio, 1.10, EstadoCuenta(1000.0, 1000.0, 1000.0, 0, 0, 0, 0.0))
     d = decidir(m, conf)
     assert len(velas) == VENTANA and velas.index[-1] == v.index[i + 1]
     assert orden == a_orden(d.direccion, d.operacion, ppl_eur=valor_pip_eur(conf.par, 1.10),
@@ -149,12 +149,6 @@ def test_sin_tipo_eur_en_la_vela_no_abre_y_se_cuenta():
     i, _ = primera_orden(decisor(v, m1), v, m1)
     sin_cambio = decisor(v, m1, cambio=float("nan"))
     assert sin_cambio(punto(v, i, 15, m1)) is None and sin_cambio.sin_dato["tipo_eur"] == 1
-
-
-def test_sin_adx_superior_no_abre_porque_lateral_no_se_puede_decidir():
-    v, m1 = mundo()
-    i, _ = primera_orden(decisor(v, m1), v, m1)
-    assert decisor(v, m1, adx=float("nan"))(punto(v, i, 15, m1)) is None
 
 
 def test_el_decisor_no_acepta_velas_anteriores_a_su_ventana():
@@ -189,43 +183,3 @@ def test_decisor_en_par_jpy():
     v, m1 = mundo(base=ONDAS * 136.0)
     _, orden = primera_orden(decisor(v, m1, cambio=160.0, conf=jpy), v, m1)
     assert 5 <= orden.sl_pips <= 500
-
-
-def h1_con_ondas(horas=600):
-    indice = pd.date_range("2026-01-05 00:00", periods=horas, freq="1h")
-    c = pd.Series(1.1 + 0.0003 * np.arange(horas) + 0.003 * np.sin(np.arange(horas) / 5), index=indice)
-    return pd.DataFrame({"open": c, "high": c + 0.0005, "low": c - 0.0005, "close": c})
-
-
-def adx_por_bloque(velas, regla):
-    """ADX de cada bloque de `regla`, indexado por la hora en que el bloque empieza."""
-    from src.domain.indicadores import adx
-    b = velas.resample(regla).agg({"high": "max", "low": "min", "close": "last"}).dropna()
-    return pd.Series(adx(b["high"], b["low"], b["close"], 14), index=b.index)
-
-
-def test_adx_superior_h1_no_usa_la_h4_en_formacion():
-    from src.application.probador import adx_superior_por_barra
-    h1 = h1_con_ondas()
-    serie, bloques = adx_superior_por_barra(h1, 14, H1), adx_por_bloque(h1, "4h")
-    assert len(serie) == len(h1)
-    # la vela de las 06:00 cierra a las 07:00: la H4 de las 04:00 aún se está formando
-    assert serie[pd.Timestamp("2026-01-12 06:00")] == bloques[pd.Timestamp("2026-01-12 00:00")]
-    assert serie[pd.Timestamp("2026-01-12 04:00")] == serie[pd.Timestamp("2026-01-12 06:00")]
-
-
-def test_adx_superior_h1_cuenta_la_h4_que_cierra_justo_con_la_vela():
-    from src.application.probador import adx_superior_por_barra
-    h1 = h1_con_ondas()
-    serie, bloques = adx_superior_por_barra(h1, 14, H1), adx_por_bloque(h1, "4h")
-    assert serie[pd.Timestamp("2026-01-12 07:00")] == bloques[pd.Timestamp("2026-01-12 04:00")]
-    assert serie[pd.Timestamp("2026-01-12 07:00")] != serie[pd.Timestamp("2026-01-12 06:00")]
-
-
-def test_adx_superior_h4_es_el_de_d1_cerrado():
-    from src.application.probador import adx_superior_por_barra
-    h4 = h1_con_ondas(24 * 60).resample("4h").agg({"open": "first", "high": "max", "low": "min", "close": "last"})
-    serie, dias = adx_superior_por_barra(h4, 14, H4), adx_por_bloque(h4, "1D")
-    # la H4 de las 16:00 cierra a las 20:00: el día aún se forma; la de las 20:00 cierra con él
-    assert serie[pd.Timestamp("2026-02-20 16:00")] == dias[pd.Timestamp("2026-02-19 00:00")]
-    assert serie[pd.Timestamp("2026-02-20 20:00")] == dias[pd.Timestamp("2026-02-20 00:00")]

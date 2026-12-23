@@ -13,6 +13,7 @@ class ParametrosFiltros:
     rsi_min_venta: float
     rsi_max_venta: float
     agotamiento_max_atr: float
+    adx_min: float   # ADX (0 a 1) de las velas de operar por debajo del cual no se abre
 
 
 def _falta(valor: Optional[float]) -> bool:
@@ -27,7 +28,8 @@ def extension_en_precio(extension_atr: float, direccion: int, ultimo_cierre: flo
 
 def motivos_bloqueo(
     direccion: int, hora_broker: int, spread_pips: Optional[float], extension_atr: Optional[float],
-    rsi: Optional[float], rsi_previo: Optional[float], lateral: Optional[bool], p: ParametrosFiltros,
+    rsi: Optional[float], rsi_previo: Optional[float], adx: Optional[float], lateral: Optional[bool],
+    p: ParametrosFiltros,
 ) -> list[str]:
     """Todos los motivos para no abrir en `direccion` (1 compra, -1 venta), de más a menos restrictivo.
 
@@ -37,6 +39,10 @@ def motivos_bloqueo(
         motivos.append("sin dato: lateral")
     elif lateral:
         motivos.append("mercado lateral")
+    if _falta(adx):
+        motivos.append("sin dato: adx")
+    elif adx < p.adx_min:
+        motivos.append(f"ADX {adx:.2f} por debajo del mínimo {p.adx_min}")
     if not p.hora_desde <= hora_broker < p.hora_hasta:
         motivos.append(f"fuera de horario: {hora_broker}h del bróker (se abre de {p.hora_desde} a {p.hora_hasta})")
     if _falta(spread_pips):

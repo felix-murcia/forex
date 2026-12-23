@@ -7,7 +7,7 @@ import pandas as pd
 from src.domain.cuenta import EstadoCuenta, ParametrosCuenta, motivos_cuenta
 from src.domain.filtros import ParametrosFiltros, extension_en_precio, motivos_bloqueo
 from src.domain.gatillo import direccion_gatillo
-from src.domain.indicadores import atr, ema, rsi
+from src.domain.indicadores import adx, atr, ema, rsi
 from src.domain.lateral import ParametrosLateral, es_lateral
 from src.domain.riesgo import Operacion, ParametrosRiesgo, Par, preparar
 
@@ -26,7 +26,6 @@ class Configuracion:
 @dataclass(frozen=True)
 class Mercado:
     velas: pd.DataFrame         # high, low, close de la temporalidad de operar; la última puede estar en formación
-    adx_superior: Optional[float]   # ADX de la última vela cerrada de la temporalidad superior
     hora_broker: int
     spread_pips: Optional[float]
     precio: float               # precio de entrada (ask si compra, bid si vende)
@@ -53,8 +52,10 @@ def decidir(m: Mercado, c: Configuracion) -> Decision:
     if extension is not None:
         extension = extension_en_precio(extension, direccion, ultimo, m.precio, rango)
     serie_rsi = rsi(cierre, c.periodo_wilder)
+    adx_velas = float(adx(alto, bajo, cierre, c.periodo_wilder)[-1])
     motivos = motivos_bloqueo(direccion, m.hora_broker, m.spread_pips, extension,
-                              float(serie_rsi[-1]), float(serie_rsi[-2]), es_lateral(m.velas, m.adx_superior, c.lateral),
+                              float(serie_rsi[-1]), float(serie_rsi[-2]), adx_velas,
+                              es_lateral(m.velas, adx_velas, c.lateral),
                               c.filtros)
     motivos += motivos_cuenta(m.estado, c.cuenta)
     if motivos:

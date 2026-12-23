@@ -1,19 +1,17 @@
 """Ciclo de decisión que dispara el EA (/predict): mercado + cuenta -> gatillo, filtros y riesgo -> orden o HOLD.
 
 Se opera en la temporalidad de `.env` (H1 o H4) y se decide en cada consulta del EA con la vela en formación,
-como el probador; el ADX del filtro lateral sale de la temporalidad superior, con velas cerradas. Nunca se pide cerrar: solo SL/TP cierran una posición.
+como el probador; el ADX (filtro de mínimo y lateral) sale de esas mismas velas. Nunca se pide cerrar: solo SL/TP cierran una posición.
 """
 from dataclasses import dataclass, field
 from typing import Mapping, Optional
 
-import numpy as np
 import pandas as pd
 
 from src.application.decision import Configuracion, Mercado, decidir
 from src.application.puertos import Posicion, PuenteMercado, Repositorio
 from src.domain.cuenta import EstadoCuenta
 from src.domain.gatillo import direccion_gatillo
-from src.domain.indicadores import adx
 from src.domain.riesgo import valor_pip_eur
 from src.domain.temporalidad import Temporalidad
 
@@ -31,7 +29,6 @@ class ParCiclo:
 class ParametrosCiclo:
     temporalidad: Temporalidad
     velas: int                  # velas de la temporalidad de operar que se piden (la última puede estar en formación)
-    velas_superior: int         # velas de la temporalidad superior que se piden (para su ADX)
 
 
 @dataclass(frozen=True)
@@ -52,15 +49,6 @@ class RespuestaCiclo:
     tp_pips: float = 0.0
     sl_precio: float = 0.0
     motivos: list = field(default_factory=list)
-
-
-def _cerradas(velas: pd.DataFrame, duracion: pd.Timedelta, ahora: pd.Timestamp) -> pd.DataFrame:
-    return velas[velas.index + duracion <= ahora]
-
-
-def _adx(velas: pd.DataFrame, periodo: int) -> Optional[float]:
-    valor = float(adx(velas["high"], velas["low"], velas["close"], periodo)[-1])
-    return None if np.isnan(valor) else valor
 
 
 async def _estado_diario(repo: Repositorio, equity: float, dia) -> tuple[float, float]:
@@ -120,12 +108,11 @@ async def ciclo(repo: Repositorio, puente: PuenteMercado, pares: Mapping[str, Pa
     direccion = direccion_gatillo(velas, c.periodo_wilder)
     if direccion == 0:
         return await _responder(repo, id_ciclo, s, spread, hold("sin señal"))
-    superior = _cerradas(await puente.velas(s.simbolo, t.superior, p.velas_superior), t.duracion_superior, ahora)
     equity, _ = await puente.cuenta()
     inicio, maxima = await _estado_diario(repo, equity, ahora.date())
     estado = await estado_cuenta(puente, pares, s.simbolo, direccion, equity, inicio, maxima)
     cambio = float((await puente.velas(par.simbolo_eur, "H1", 1))["close"].iloc[-1])
-    mercado = Mercado(velas, _adx(superior, c.periodo_wilder), ahora.hour, spread, s.ask if direccion == 1 else s.bid,
+    mercado = Mercado(velas, ahora.hour, spread, s.ask if direccion == 1 else s.bid,
                       cambio, estado)
     d = decidir(mercado, c)
     if d.operacion is None or not d.operacion.ok:

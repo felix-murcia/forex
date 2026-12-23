@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from src.application.probador import DecisorHistorico, a_barras, adx_superior_por_barra, probar_puntos
+from src.application.probador import DecisorHistorico, a_barras, probar_puntos
 from src.domain.vela_parcial import puntos_intra
 from src.infrastructure.config import Config, ConfigError, ParametrosProbador, cargar, cargar_probador, leer_env
 from src.infrastructure.velas_csv import leer_velas
@@ -32,7 +32,7 @@ def ejecutar(cfg: Config, params: ParametrosProbador, simbolo: str, desde: pd.Ti
     m1 = leer_velas(cfg.historicos_dir, simbolo, "M1")
     m1 = m1[m1.index < hasta]
     cambio = leer_velas(cfg.historicos_dir, par.simbolo_eur, "H1")["close"].resample(t.duracion).last()
-    decisor = DecisorHistorico(velas, adx_superior_por_barra(velas, cfg.periodo_wilder, t), cambio.reindex(velas.index),
+    decisor = DecisorHistorico(velas, cambio.reindex(velas.index),
                                par.configuracion, cfg.salida, n_velas=ciclo.velas, temporalidad=t,
                                spread_pips=params.spreads_pips[simbolo], equity_eur=params.equity_eur, m1=m1)
     inicio = max(ciclo.velas - 1, int(velas.index.searchsorted(desde)))

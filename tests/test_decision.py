@@ -10,9 +10,9 @@ from src.domain.riesgo import ParametrosRiesgo, Par
 PAR = Par("EURUSD", 0.0001, 100000, 0.01, 0.5, 0.01, 4.0)
 RIESGO = ParametrosRiesgo(2.0, 5.0, 3.0, 10.0, 50.0, 1.5, 1.5, 5.0, 0.75, 120, 2, 6)
 ABIERTO = ParametrosFiltros(hora_desde=0, hora_hasta=24, spread_max_pips=100.0, rsi_min_compra=0.0, rsi_max_compra=100.0,
-                            rsi_min_venta=0.0, rsi_max_venta=100.0, agotamiento_max_atr=100.0)
+                            rsi_min_venta=0.0, rsi_max_venta=100.0, agotamiento_max_atr=100.0, adx_min=0.0)
 CUENTA = ParametrosCuenta(0.05, 1.0, 1, 5, 5, 1.0)
-LATERAL = ParametrosLateral(14, 24, 1.5, 0.25, 20, 2.0, 0.8, 0.015, 12, 26, 9, 0.0002)
+LATERAL = ParametrosLateral(14, 24, 1.5, 0.25, 20, 2.0, 0.8, 0.015, 12, 26, 9, 0.0002, 5)
 SANA = EstadoCuenta(1000.0, 1000.0, 1000.0, 0, 0, 0, 0.0)
 
 
@@ -24,7 +24,7 @@ def h1(cierres):
 
 def mercado(cierres, **cambios):
     cerradas = h1(cierres)
-    base = dict(velas=cerradas, adx_superior=0.5, hora_broker=12, spread_pips=0.5, precio=cierres[-1],
+    base = dict(velas=cerradas, hora_broker=12, spread_pips=0.5, precio=cierres[-1],
                 divisa_por_eur=1.10, estado=SANA)
     return Mercado(**{**base, **cambios})
 
@@ -45,7 +45,7 @@ def test_sin_gatillo_no_se_decide():
 
 def test_los_filtros_y_la_cuenta_se_acumulan_como_motivos():
     cerrado = ParametrosFiltros(hora_desde=9, hora_hasta=21, spread_max_pips=0.1, rsi_min_compra=0.0, rsi_max_compra=100.0,
-                                rsi_min_venta=0.0, rsi_max_venta=100.0, agotamiento_max_atr=100.0)
+                                rsi_min_venta=0.0, rsi_max_venta=100.0, agotamiento_max_atr=100.0, adx_min=0.0)
     sin_cupo = EstadoCuenta(1000.0, 1000.0, 1000.0, 1, 1, 0, 0.0)
     d = decidir(mercado(ONDAS, hora_broker=3, spread_pips=1.0, estado=sin_cupo), config(cerrado))
     assert d.operacion is None
@@ -74,7 +74,15 @@ def test_la_vela_en_formacion_tambien_da_el_gatillo():
 
 def rsi_hasta(maximo):
     return ParametrosFiltros(hora_desde=0, hora_hasta=24, spread_max_pips=100.0, rsi_min_compra=0.0, rsi_max_compra=maximo,
-                             rsi_min_venta=0.0, rsi_max_venta=100.0, agotamiento_max_atr=100.0)
+                             rsi_min_venta=0.0, rsi_max_venta=100.0, agotamiento_max_atr=100.0, adx_min=0.0)
+
+
+def test_el_adx_minimo_sale_de_las_velas_de_operar():
+    from dataclasses import replace
+    n = next(n for n in range(60, 160) if (d := decidir(mercado(ONDAS[:n]), config())).operacion and d.operacion.ok)
+    exigente = replace(ABIERTO, adx_min=0.99)
+    d = decidir(mercado(ONDAS[:n]), config(exigente))
+    assert d.operacion is None and any("por debajo del mínimo 0.99" in m for m in d.motivos)
 
 
 def test_busca_una_vela_donde_todo_se_cumple_y_prepara_la_operacion():

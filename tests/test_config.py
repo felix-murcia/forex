@@ -130,16 +130,16 @@ def test_la_configuracion_monta_los_pares_del_ciclo(tmp_path):
     assert chf.simbolo_eur == "EURCHF" and chf.habilitado and chf.configuracion.par == cfg.par("USDCHF")
     assert chf.configuracion.periodo_wilder == cfg.periodo_wilder and chf.configuracion.cuenta == cfg.cuenta
     assert not pares["AUDNZD"].habilitado
-    assert cfg.velas_h1 > 0 and cfg.velas_h4 > 0 and cfg.velas_d1 > 0
+    assert cfg.velas_h1 > 0 and cfg.velas_h4 > 0
 
 
 def test_la_temporalidad_es_obligatoria_y_llega_al_ciclo(tmp_path):
     cfg = cargar(entorno(tmp_path, TEMPORALIDAD="H1"))
     p = cfg.parametros_ciclo()
-    assert p.temporalidad.nombre == "H1" and (p.velas, p.velas_superior) == (cfg.velas_h1, cfg.velas_h4)
+    assert p.temporalidad.nombre == "H1" and p.velas == cfg.velas_h1
     cfg = cargar(entorno(tmp_path, TEMPORALIDAD="H4"))
     p = cfg.parametros_ciclo()
-    assert p.temporalidad.nombre == "H4" and (p.velas, p.velas_superior) == (cfg.velas_h4, cfg.velas_d1)
+    assert p.temporalidad.nombre == "H4" and p.velas == cfg.velas_h4
 
 
 @pytest.mark.parametrize("valor", [None, "M15"])
@@ -153,10 +153,11 @@ def test_temporalidad_ausente_o_desconocida(tmp_path, valor):
         cargar(e)
 
 
-def test_velas_d1_es_obligatoria(tmp_path):
+def test_adx_min_es_obligatorio_y_llega_a_los_filtros(tmp_path):
+    assert cargar(entorno(tmp_path, ADX_MIN="0.2")).filtros.adx_min == 0.2
     e = entorno(tmp_path)
-    del e["VELAS_D1"]
-    with pytest.raises(ConfigError, match="VELAS_D1"):
+    del e["ADX_MIN"]
+    with pytest.raises(ConfigError, match="ADX_MIN"):
         cargar(e)
 
 

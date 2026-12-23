@@ -109,10 +109,11 @@ CAMPOS: dict[str, Callable[[str], object]] = {
     "MAX_POSICIONES_TOTAL": int,
     "MAX_MISMA_DIRECCION": int,
     "RIESGO_TOTAL_MAX_FRAC": float,
+    "ADX_MIN": float,
+    "LATERAL_SENALES_MIN": int,
     "TEMPORALIDAD": _temporalidad,
     "VELAS_H1": int,
     "VELAS_H4": int,
-    "VELAS_D1": int,
     "PAIRS": _pares,
     "MT5_PUENTE": str,
     "MT5_HTTP_URL": str,
@@ -178,7 +179,6 @@ class Config:
     temporalidad: str
     velas_h1: int
     velas_h4: int
-    velas_d1: int
     pares: dict
     mt5_puente: str
     mt5_http_url: str
@@ -195,9 +195,8 @@ class Config:
                    self.riesgo_pct, self.bloqueo_min_eur)
 
     def parametros_ciclo(self) -> ParametrosCiclo:
-        velas = {"H1": self.velas_h1, "H4": self.velas_h4, "D1": self.velas_d1}
-        t = TEMPORALIDADES[self.temporalidad]
-        return ParametrosCiclo(t, velas[t.nombre], velas[t.superior])
+        velas = {"H1": self.velas_h1, "H4": self.velas_h4}
+        return ParametrosCiclo(TEMPORALIDADES[self.temporalidad], velas[self.temporalidad])
 
     def pares_ciclo(self) -> dict[str, ParCiclo]:
         """Cada par del ciclo de decisión: sus parámetros de decisión, su símbolo de conversión y si está habilitado."""
@@ -247,7 +246,8 @@ def cargar(entorno: Mapping[str, str]) -> Config:
         filtros=ParametrosFiltros(
             hora_desde=v["HORA_APERTURA_DESDE"], hora_hasta=v["HORA_APERTURA_HASTA"],
             spread_max_pips=v["SPREAD_MAX_PIPS"], rsi_min_compra=v["RSI_MIN_COMPRA"],
-            rsi_max_compra=v["RSI_MAX_COMPRA"], rsi_min_venta=v["RSI_MIN_VENTA"], rsi_max_venta=v["RSI_MAX_VENTA"], agotamiento_max_atr=v["AGOTAMIENTO_MAX_ATR"]),
+            rsi_max_compra=v["RSI_MAX_COMPRA"], rsi_min_venta=v["RSI_MIN_VENTA"], rsi_max_venta=v["RSI_MAX_VENTA"], agotamiento_max_atr=v["AGOTAMIENTO_MAX_ATR"],
+            adx_min=v["ADX_MIN"]),
         lateral=ParametrosLateral(
             periodo_wilder=v["PERIODO_WILDER"], ventana_horas=v["LATERAL_VENTANA_HORAS"],
             desplazamiento_max_atr=v["LATERAL_DESPLAZAMIENTO_MAX_ATR"],
@@ -255,6 +255,7 @@ def cargar(entorno: Mapping[str, str]) -> Config:
             bollinger_periodo=v["BOLLINGER_PERIODO"], bollinger_desviaciones=v["BOLLINGER_DESVIACIONES"],
             bb_pos_max=v["LATERAL_BB_POS_MAX"], atr_pct_max=v["LATERAL_ATR_PCT_MAX"],
             macd_rapida=v["MACD_RAPIDA"], macd_lenta=v["MACD_LENTA"], macd_senal=v["MACD_SENAL"],
+            senales_min=v["LATERAL_SENALES_MIN"],
             macd_hist_max=v["LATERAL_MACD_HIST_MAX"]),
         riesgo=ParametrosRiesgo(
             buffer_spread_pips=v["BUFFER_SPREAD_PIPS"], comision_por_lote_eur=v["COMISION_POR_LOTE_EUR"],
@@ -273,7 +274,7 @@ def cargar(entorno: Mapping[str, str]) -> Config:
             disparo_eur=v["BLOQUEO_DISPARO_EUR"], temprano_frac=v["BLOQUEO_TEMPRANO_FRAC"],
             temprano_eur=v["BLOQUEO_TEMPRANO_EUR"], trail_frac=v["TRAIL_FRAC"], trail_min_pips=v["TRAIL_MIN_PIPS"]),
         tolerancia_pips=v["TOLERANCIA_PIPS"],
-        temporalidad=v["TEMPORALIDAD"], velas_h1=v["VELAS_H1"], velas_h4=v["VELAS_H4"], velas_d1=v["VELAS_D1"], pares=v["PAIRS"], mt5_puente=v["MT5_PUENTE"], mt5_http_url=v["MT5_HTTP_URL"], mt5_http_timeout_s=v["MT5_HTTP_TIMEOUT_S"],
+        temporalidad=v["TEMPORALIDAD"], velas_h1=v["VELAS_H1"], velas_h4=v["VELAS_H4"], pares=v["PAIRS"], mt5_puente=v["MT5_PUENTE"], mt5_http_url=v["MT5_HTTP_URL"], mt5_http_timeout_s=v["MT5_HTTP_TIMEOUT_S"],
         api_host=v["API_HOST"], api_puerto=v["API_PORT"],
         internal_token=v["INTERNAL_TOKEN"], database_url=v["DATABASE_URL"],
     )

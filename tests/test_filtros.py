@@ -3,13 +3,21 @@ import math
 from src.domain.filtros import ParametrosFiltros, extension_en_precio, motivos_bloqueo
 
 P = ParametrosFiltros(hora_desde=9, hora_hasta=21, spread_max_pips=2.0, rsi_min_compra=0.40, rsi_max_compra=0.50,
-                      rsi_min_venta=0.50, rsi_max_venta=0.60, agotamiento_max_atr=1.5)
+                      rsi_min_venta=0.50, rsi_max_venta=0.60, agotamiento_max_atr=1.5,
+                      adx_min=0.20)
 
 
-def motivos(direccion=1, hora=12, spread=1.0, extension=0.0, rsi=0.5, lateral=False, rsi_previo="a favor"):
+def motivos(direccion=1, hora=12, spread=1.0, extension=0.0, rsi=0.5, lateral=False, rsi_previo="a favor", adx=0.30):
     if rsi_previo == "a favor":  # por defecto, el RSI viene de más abajo (compra) o de más arriba (venta)
         rsi_previo = rsi - 0.01 * direccion
-    return motivos_bloqueo(direccion, hora, spread, extension, rsi, rsi_previo, lateral, P)
+    return motivos_bloqueo(direccion, hora, spread, extension, rsi, rsi_previo, adx, lateral, P)
+
+
+def test_adx_por_debajo_del_minimo_bloquea():
+    assert motivos(adx=0.20) == []
+    assert motivos(adx=0.15) == ["ADX 0.15 por debajo del mínimo 0.2"]
+    assert motivos(direccion=-1, rsi=0.55, adx=0.15) == ["ADX 0.15 por debajo del mínimo 0.2"]
+    assert motivos(adx=math.nan) == ["sin dato: adx"]
 
 
 def test_sin_motivos_se_puede_abrir():

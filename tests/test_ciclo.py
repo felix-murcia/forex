@@ -68,33 +68,16 @@ def test_si_la_ultima_vela_ya_esta_cerrada_decide_con_las_cerradas():
     assert (tarde.decision, tarde.sl_pips, tarde.volumen) == (r.decision, r.sl_pips, r.volumen)
 
 
-H4 = ParametrosCiclo(TEMPORALIDADES["H4"], 500, 200)
+H4 = ParametrosCiclo(TEMPORALIDADES["H4"], 500)
 CIERRES_H4 = np.repeat(ONDAS, 4)
 
 
-def pedir_h4(n_h4, **cambios):
-    """Solicitud 5 min después de abrir la vela H4 n_h4 (las n_h4 primeras cerradas)."""
-    return pedir(4 * n_h4, **cambios)
-
-
-def test_en_h4_decide_con_h4_y_el_adx_sale_de_d1():
-    for n in range(30, 160):
-        puente = PuenteFalso(CIERRES_H4[:4 * n])
-        r = correr(RepoFalso(), puente, pedir_h4(n), params=H4)
-        if r.motivos != ["sin señal"]:
-            assert ("velas", "EURUSD", "H4") in puente.llamadas and ("velas", "EURUSD", "D1") in puente.llamadas
-            return
-    pytest.fail("ninguna vela H4 dio señal")
-
-
-def test_en_h4_sin_d1_suficientes_el_lateral_queda_sin_dato():
-    pocas = ParametrosCiclo(TEMPORALIDADES["H4"], 500, 5)
-    for n in range(30, 160):
-        r = correr(RepoFalso(), PuenteFalso(CIERRES_H4[:4 * n]), pedir_h4(n), params=pocas)
-        if r.motivos != ["sin señal"]:
-            assert "sin dato: lateral" in r.motivos
-            return
-    pytest.fail("ninguna vela H4 dio señal")
+def test_en_h4_decide_con_velas_h4():
+    puente = PuenteFalso(CIERRES_H4[:4 * 100])
+    precio = float(CIERRES_H4[4 * 100 - 1])
+    correr(RepoFalso(), puente, SolicitudCiclo("EURUSD", 0, precio, precio + 0.00005, ahora_tras(4 * 100)), params=H4)
+    velas = [ll[2] for ll in puente.llamadas if ll[0] == "velas" and ll[1] == "EURUSD"]
+    assert velas[0] == "H4" and "D1" not in velas
 
 
 def test_con_posicion_del_ea_no_se_decide_ni_se_consulta_el_mercado():

@@ -1,4 +1,4 @@
-"""Mercado lateral: el precio no ha ido a ninguna parte y ningún indicador ve estructura."""
+"""Mercado lateral: al menos `senales_min` de las cinco señales de lateralidad se cumplen."""
 from dataclasses import dataclass
 from typing import Optional
 
@@ -22,14 +22,15 @@ class ParametrosLateral:
     macd_lenta: int
     macd_senal: int
     macd_hist_max: float
+    senales_min: int   # señales de lateralidad (de 5) que bastan para declarar lateral
 
 
-def es_lateral(h1: pd.DataFrame, adx_h4: Optional[float], p: ParametrosLateral) -> Optional[bool]:
-    """`h1`: velas con índice horario y columnas high, low, close; la última es la actual.
+def es_lateral(h1: pd.DataFrame, adx_velas: Optional[float], p: ParametrosLateral) -> Optional[bool]:
+    """`h1`: velas de operar (índice horario; high, low, close), la última la actual; `adx_velas`: su ADX.
 
     Devuelve None si falta algún dato: no se decide, y el filtro bloquea."""
     minimo = max(p.bollinger_periodo, p.macd_lenta + p.macd_senal, p.periodo_wilder + 1)
-    if adx_h4 is None or len(h1) < minimo:
+    if adx_velas is None or adx_velas != adx_velas or len(h1) < minimo:
         return None
     cierre = h1["close"]
     ultimo, rango = float(cierre.iloc[-1]), float(atr(h1["high"], h1["low"], cierre, p.periodo_wilder)[-1])
@@ -44,10 +45,11 @@ def es_lateral(h1: pd.DataFrame, adx_h4: Optional[float], p: ParametrosLateral) 
     if np.isnan(posicion):
         return None
     desplazamiento = abs(ultimo - float(anterior.iloc[-1])) / rango
-    return bool(
-        adx_h4 < p.adx_h4_tendencia_min
-        and desplazamiento <= p.desplazamiento_max_atr
-        and abs(posicion) <= p.bb_pos_max
-        and rango / ultimo <= p.atr_pct_max
-        and abs(histograma) < p.macd_hist_max
+    senales = (
+        adx_velas < p.adx_h4_tendencia_min,
+        desplazamiento <= p.desplazamiento_max_atr,
+        abs(posicion) <= p.bb_pos_max,
+        rango / ultimo <= p.atr_pct_max,
+        abs(histograma) < p.macd_hist_max,
     )
+    return bool(sum(senales) >= p.senales_min)

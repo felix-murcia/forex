@@ -10,7 +10,6 @@ import pandas as pd
 from src.application.decision import Configuracion, Mercado, decidir
 from src.domain.cuenta import EstadoCuenta
 from src.domain.gatillo import direccion_gatillo
-from src.domain.indicadores import adx
 from src.domain.riesgo import valor_pip_eur
 from src.domain.salidas import ParametrosSalida, bloqueos_ea
 from src.domain.simulador import Orden, Punto, resumen, simular_puntos
@@ -51,10 +50,10 @@ class DecisorHistorico:
     la apertura del punto (bid; la compra paga además el spread). La hora del bróker es la del punto.
     Un dato que falta no se rellena: no se abre y se cuenta en `sin_dato`."""
 
-    def __init__(self, velas: pd.DataFrame, adx_superior: pd.Series, cambio_eur: pd.Series, conf: Configuracion,
+    def __init__(self, velas: pd.DataFrame, cambio_eur: pd.Series, conf: Configuracion,
                  salida: ParametrosSalida, *, n_velas: int, temporalidad: Temporalidad, spread_pips: float,
                  equity_eur: float, m1: pd.DataFrame):
-        self._velas, self._adx, self._cambio, self._m1 = velas, adx_superior, cambio_eur, m1
+        self._velas, self._cambio, self._m1 = velas, cambio_eur, m1
         self._conf, self._salida, self._n, self._spread = conf, salida, n_velas, spread_pips
         self._duracion = temporalidad.duracion
         self._estado = EstadoCuenta(equity_eur, equity_eur, equity_eur, 0, 0, 0, 0.0)
@@ -79,24 +78,10 @@ class DecisorHistorico:
         if np.isnan(cambio):
             self.sin_dato["tipo_eur"] += 1
             return None
-        adx_superior = float(self._adx.iloc[i])
         precio = p.precio_apertura + (self._spread * c.par.pip_size if direccion == 1 else 0.0)
-        mercado = Mercado(velas, None if np.isnan(adx_superior) else adx_superior, t.hour, self._spread, precio,
-                          cambio, self._estado)
+        mercado = Mercado(velas, t.hour, self._spread, precio, cambio, self._estado)
         d = decidir(mercado, c)
         if d.operacion is None or not d.operacion.ok:
             return None
         return a_orden(d.direccion, d.operacion, ppl_eur=valor_pip_eur(c.par, cambio), salida=self._salida,
                        bloqueo_eur=c.par.bloqueo_min_eur)
-
-
-def adx_superior_por_barra(velas: pd.DataFrame, periodo_wilder: int, temporalidad: Temporalidad) -> pd.Series:
-    """ADX de la última vela superior ya cerrada al cerrar cada vela (y válido durante toda la siguiente).
-
-    Una vela superior cuenta desde el instante en que cierra, también para la vela que cierra con ella."""
-    sup = velas.resample(temporalidad.duracion_superior).agg({"high": "max", "low": "min", "close": "last"}).dropna()
-    cerrada = pd.Series(adx(sup["high"], sup["low"], sup["close"], periodo_wilder),
-                        index=sup.index + temporalidad.duracion_superior)
-    serie = cerrada.reindex(velas.index + temporalidad.duracion, method="ffill")
-    serie.index = velas.index
-    return serie
