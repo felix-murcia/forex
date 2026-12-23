@@ -2,8 +2,9 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.application.probador import a_barras, probar
-from src.domain.simulador import Orden, Punto
+from src.application.probador import a_barras, probar_puntos
+from src.domain.simulador import Orden, Punto, puntos_h1
+from src.domain.temporalidad import TEMPORALIDADES
 
 
 def velas(filas, inicio, freq):
@@ -23,8 +24,8 @@ def test_probar_resuelve_con_m1_y_ordena_por_tramos():
     m1 = velas([(1.1000,) * 4, (1.1000, 1.1030, 1.1000, 1.1030), (1.1030, 1.1030, 1.0970, 1.0970)],
                "2024-01-01 01:00", "1min")
     orden = Orden(1, sl_pips=20, tp_pips=13, lotes=0.1, ppl_eur=10.0)
-    r = probar(h1, m1, lambda i, ap: orden if i == 0 else None, pip=0.0001, spread_pips=0.0,
-               comision_lote=0.0, calentamiento=0, tolerancia_pips=1e-6, tramos=2)
+    r = probar_puntos(h1, m1, puntos_h1(a_barras(h1), 0), lambda p: orden if p.i_h1 == 0 else None, pip=0.0001,
+                      spread_pips=0.0, comision_lote=0.0, tolerancia_pips=1e-6, tramos=2)
     assert r["ops"][0]["razon"] == "TP" and r["ops"][0]["resolucion"] == "M1"
     assert r["resumen"]["total"] == pytest.approx(13.0)
     assert [t["n"] for t in r["tramos"]] == [0, 1]
@@ -32,8 +33,8 @@ def test_probar_resuelve_con_m1_y_ordena_por_tramos():
 
 def test_probar_sin_m1_usa_solo_h1():
     h1 = velas([(1.1000,) * 4, (1.1000, 1.1030, 1.0970, 1.1000), (1.1000,) * 4], "2024-01-01 00:00", "1h")
-    r = probar(h1, None, lambda i, ap: Orden(1, 20, 13, 0.1, 10.0) if i == 0 else None, pip=0.0001,
-               spread_pips=0.0, comision_lote=0.0, calentamiento=0, tolerancia_pips=1e-6, tramos=1)
+    r = probar_puntos(h1, None, puntos_h1(a_barras(h1), 0), lambda p: Orden(1, 20, 13, 0.1, 10.0) if p.i_h1 == 0
+                      else None, pip=0.0001, spread_pips=0.0, comision_lote=0.0, tolerancia_pips=1e-6, tramos=1)
     assert r["ops"][0]["resolucion"] == "H1"
 
 
@@ -51,108 +52,31 @@ def test_a_orden_traduce_la_operacion_con_los_bloqueos_del_ea():
 
 
 VENTANA = 100
+H1, H4 = TEMPORALIDADES["H1"], TEMPORALIDADES["H4"]
+SALIDA_ARGS = (12.0, 0.75, 3.3, 0.25, 15.0)
 
 
-def serie_h1(cierres):
-    indice = pd.date_range("2026-01-05 00:00", periods=len(cierres), freq="1h")
-    c = pd.Series(cierres, index=indice, dtype=float)
-    return pd.DataFrame({"open": c.shift(1).fillna(c.iloc[0]), "high": c + 0.0005, "low": c - 0.0005, "close": c})
-
-
-def decisor(h1, cambio=1.10, adx=0.5, conf=None, equity=1000.0):
-    from falsos import ONDAS  # noqa: F401  (tests/ está en el path)
-    from src.application.probador import DecisorHistorico
-    from src.domain.salidas import ParametrosSalida
-    from falsos import configuracion
-
-    return DecisorHistorico(h1, pd.Series(adx, index=h1.index), pd.Series(cambio, index=h1.index),
-                            conf or configuracion(), ParametrosSalida(12.0, 0.75, 3.3, 0.25, 15.0),
-                            velas_h1=VENTANA, spread_pips=0.5, equity_eur=equity)
-
-
-def primera_orden(d, h1):
-    for i in range(VENTANA - 1, len(h1) - 1):
-        o = d(i, float(h1["open"].iloc[i + 1]))
-        if o is not None:
-            return i, o
-    pytest.fail("ninguna vela de la serie produjo una orden")
-
-
-def test_el_decisor_usa_solo_las_ultimas_velas_h1_de_la_operativa():
+def mundo(regla="1h", base=None):
+    """M1 interpoladas entre los cierres de ONDAS (uno por vela de `regla`) y las velas hechas con ellas."""
     from falsos import ONDAS
-    h1 = serie_h1(ONDAS)
-    i, orden = primera_orden(decisor(h1), h1)
-    recortado = h1.iloc[i - VENTANA + 1:]  # lo que vería la operativa con velas_h1 = VENTANA
-    mismo = decisor(recortado)(VENTANA - 1, float(recortado["open"].iloc[VENTANA]))
-    assert mismo == orden and orden.direccion in (1, -1) and orden.lotes >= 0.01
-
-
-def test_el_decisor_entra_con_el_spread_en_compra_y_a_bid_en_venta():
-    from falsos import ONDAS
-    h1 = serie_h1(ONDAS)
-    i, orden = primera_orden(decisor(h1), h1)
-    # la misma señal con spread mayor mueve el precio de entrada y, con él, el stop/lote: la orden cambia
-    from src.application.probador import DecisorHistorico
-    from src.domain.salidas import ParametrosSalida
-    from falsos import configuracion
-    ancho = DecisorHistorico(h1, pd.Series(0.5, index=h1.index), pd.Series(1.10, index=h1.index), configuracion(),
-                             ParametrosSalida(12.0, 0.75, 3.3, 0.25, 15.0), velas_h1=VENTANA, spread_pips=40.0,
-                             equity_eur=1000.0)
-    assert ancho(i, float(h1["open"].iloc[i + 1])) != orden
-
-
-def test_la_hora_es_la_de_la_vela_donde_se_entra():
-    from dataclasses import replace
-    from falsos import ONDAS, ABIERTO, configuracion
-    h1 = serie_h1(ONDAS)
-    i, _ = primera_orden(decisor(h1), h1)
-    hora = h1.index[i + 1].hour
-    cerrada = replace(configuracion(), filtros=replace(ABIERTO, hora_desde=0, hora_hasta=hora))  # excluye `hora`
-    assert decisor(h1, conf=cerrada)(i, float(h1["open"].iloc[i + 1])) is None
-
-
-def test_sin_tipo_eur_en_la_vela_no_abre_y_se_cuenta():
-    from falsos import ONDAS
-    h1 = serie_h1(ONDAS)
-    i, _ = primera_orden(decisor(h1), h1)
-    sin_cambio = decisor(h1, cambio=float("nan"))
-    assert sin_cambio(i, float(h1["open"].iloc[i + 1])) is None
-    assert sin_cambio.sin_dato["tipo_eur"] == 1
-
-
-def test_sin_adx_h4_no_abre_porque_lateral_no_se_puede_decidir():
-    from falsos import ONDAS
-    h1 = serie_h1(ONDAS)
-    i, _ = primera_orden(decisor(h1), h1)
-    assert decisor(h1, adx=float("nan"))(i, float(h1["open"].iloc[i + 1])) is None
-
-
-def test_el_decisor_no_acepta_velas_anteriores_a_su_ventana():
-    from falsos import ONDAS
-    h1 = serie_h1(ONDAS)
-    with pytest.raises(ValueError, match="ventana"):
-        decisor(h1)(VENTANA - 2, 1.1)
-
-
-def mundo_intra():
-    """M1 de 160 horas y la H1 hecha con ellas. Devuelve (h1, m1)."""
-    from falsos import ONDAS
-    minutos = pd.date_range("2026-01-05 00:00", periods=len(ONDAS) * 60, freq="1min")
-    c = np.interp(np.arange(len(minutos)) / 60, np.arange(len(ONDAS)), ONDAS)
+    cierres = ONDAS if base is None else base
+    por_vela = int(pd.Timedelta(regla) / pd.Timedelta("1min"))
+    minutos = pd.date_range("2026-01-05 00:00", periods=len(cierres) * por_vela, freq="1min")
+    c = np.interp(np.arange(len(minutos)) / por_vela, np.arange(len(cierres)), cierres)
     m1 = pd.DataFrame({"open": c, "high": c + 0.00005, "low": c - 0.00005, "close": c}, index=minutos)
-    h1 = m1.resample("1h").agg({"open": "first", "high": "max", "low": "min", "close": "last"})
-    return h1, m1
+    v = m1.resample(regla).agg({"open": "first", "high": "max", "low": "min", "close": "last"})
+    return v, m1
 
 
-def decisor_intra(h1, m1, variante):
+def decisor(v, m1, cambio=1.10, adx=0.5, conf=None, spread=0.5, temporalidad=H1):
     from dataclasses import replace
     from falsos import configuracion
     from src.application.probador import DecisorHistorico
     from src.domain.salidas import ParametrosSalida
-    conf = replace(configuracion(), filtros=rsi_hasta(0.9))
-    return DecisorHistorico(h1, pd.Series(0.5, index=h1.index), pd.Series(1.10, index=h1.index), conf,
-                            ParametrosSalida(12.0, 0.75, 3.3, 0.25, 15.0), velas_h1=VENTANA, spread_pips=0.5,
-                            equity_eur=1000.0, variante=variante, m1=m1)
+    conf = conf or replace(configuracion(), filtros=rsi_hasta(0.9))
+    return DecisorHistorico(v, pd.Series(adx, index=v.index), pd.Series(cambio, index=v.index), conf,
+                            ParametrosSalida(*SALIDA_ARGS), n_velas=VENTANA, temporalidad=temporalidad,
+                            spread_pips=spread, equity_eur=1000.0, m1=m1)
 
 
 def rsi_hasta(maximo):
@@ -161,100 +85,147 @@ def rsi_hasta(maximo):
     return replace(ABIERTO, rsi_max_compra=maximo)
 
 
-def punto_h1(h1, i, minuto, m1):
-    """Punto dentro de la hora i + 1: en el minuto :00 se decide al cierre y se entra en la apertura H1."""
-    t = h1.index[i + 1] + pd.Timedelta(minutes=minuto)
+def punto(v, i, minuto, m1):
+    """Punto `minuto` minutos después de abrir la vela i + 1."""
+    t = v.index[i + 1] + pd.Timedelta(minutes=minuto)
     segundos = float(t.timestamp())
-    apertura = float(h1["open"].iloc[i + 1] if minuto == 0 else m1.loc[t, "open"])
+    apertura = float(v["open"].iloc[i + 1] if minuto == 0 else m1.loc[t, "open"])
     return Punto(segundos, segundos, apertura, i)
 
 
-def con_orden_en_a(h1, m1):
-    a = decisor_intra(h1, m1, "A")
-    for i in range(VENTANA - 1, len(h1) - 1):
-        orden = a(i, float(h1["open"].iloc[i + 1]))
+def primera_orden(d, v, m1, minuto=15, filtro=lambda i: True):
+    for i in range(VENTANA - 1, len(v) - 1):
+        if not filtro(i):
+            continue
+        orden = d(punto(v, i, minuto, m1))
         if orden is not None:
             return i, orden
-    pytest.fail("ninguna vela de la serie produjo una orden")
+    pytest.fail("ningún punto de la serie produjo una orden")
 
 
-def test_una_variante_desconocida_o_sin_m1_no_se_construye():
-    h1, m1 = mundo_intra()
-    with pytest.raises(ValueError, match="variante"):
-        decisor_intra(h1, m1, "D")
-    with pytest.raises(ValueError, match="M1"):
-        decisor_intra(h1, None, "B")
+def test_el_decisor_decide_con_las_ultimas_n_velas_y_la_vela_en_formacion():
+    from dataclasses import replace
+    from falsos import configuracion
+    from src.application.decision import Mercado, decidir
+    from src.application.probador import a_orden
+    from src.domain.cuenta import EstadoCuenta
+    from src.domain.riesgo import valor_pip_eur
+    from src.domain.salidas import ParametrosSalida
+    from src.domain.vela_parcial import con_vela_en_formacion
+    v, m1 = mundo()
+    i, orden = primera_orden(decisor(v, m1), v, m1)
+    p = punto(v, i, 15, m1)
+    t = pd.Timestamp(p.t_decision, unit="s")
+    velas = con_vela_en_formacion(v.iloc[i - VENTANA + 1:i + 1], m1, t, H1.duracion).iloc[-VENTANA:]
+    conf = replace(configuracion(), filtros=rsi_hasta(0.9))
+    precio = p.precio_apertura + (0.5 * conf.par.pip_size if orden.direccion == 1 else 0.0)
+    m = Mercado(velas, 0.5, t.hour, 0.5, precio, 1.10, EstadoCuenta(1000.0, 1000.0, 1000.0, 0, 0, 0, 0.0))
+    d = decidir(m, conf)
+    assert len(velas) == VENTANA and velas.index[-1] == v.index[i + 1]
+    assert orden == a_orden(d.direccion, d.operacion, ppl_eur=valor_pip_eur(conf.par, 1.10),
+                            salida=ParametrosSalida(*SALIDA_ARGS), bloqueo_eur=conf.par.bloqueo_min_eur)
 
 
-def test_en_el_minuto_cero_b_y_c_deciden_como_a():
-    h1, m1 = mundo_intra()
-    i, orden = con_orden_en_a(h1, m1)
-    p = punto_h1(h1, i, 0, m1)
-    assert decisor_intra(h1, m1, "B").en_punto(p) == orden == decisor_intra(h1, m1, "C").en_punto(p)
+def test_el_decisor_entra_con_el_spread_en_compra_y_a_bid_en_venta():
+    v, m1 = mundo()
+    i, orden = primera_orden(decisor(v, m1), v, m1)
+    assert decisor(v, m1, spread=40.0)(punto(v, i, 15, m1)) != orden
 
 
-def test_un_salto_dentro_de_la_hora_lo_ven_b_y_c_y_no_a():
-    h1, m1 = mundo_intra()
-    i, orden = con_orden_en_a(h1, m1)
-    hora = m1.index[(m1.index >= h1.index[i + 1]) & (m1.index < h1.index[i + 1] + pd.Timedelta(hours=1))]
+def test_la_hora_del_broker_es_la_del_punto():
+    from dataclasses import replace
+    from falsos import configuracion
+    v, m1 = mundo("4h")
+    # vela H4 que empieza a las 12:00; el punto es a las 14:30
+    abre_14 = replace(configuracion(), filtros=replace(rsi_hasta(0.9), hora_desde=14, hora_hasta=15))
+    abre_13 = replace(configuracion(), filtros=replace(rsi_hasta(0.9), hora_desde=13, hora_hasta=14))
+    a_las_12 = lambda i: v.index[i + 1].hour == 12
+    i, _ = primera_orden(decisor(v, m1, conf=abre_14, temporalidad=H4), v, m1, minuto=150, filtro=a_las_12)
+    assert decisor(v, m1, conf=abre_13, temporalidad=H4)(punto(v, i, 150, m1)) is None
+
+
+def test_sin_tipo_eur_en_la_vela_no_abre_y_se_cuenta():
+    v, m1 = mundo()
+    i, _ = primera_orden(decisor(v, m1), v, m1)
+    sin_cambio = decisor(v, m1, cambio=float("nan"))
+    assert sin_cambio(punto(v, i, 15, m1)) is None and sin_cambio.sin_dato["tipo_eur"] == 1
+
+
+def test_sin_adx_superior_no_abre_porque_lateral_no_se_puede_decidir():
+    v, m1 = mundo()
+    i, _ = primera_orden(decisor(v, m1), v, m1)
+    assert decisor(v, m1, adx=float("nan"))(punto(v, i, 15, m1)) is None
+
+
+def test_el_decisor_no_acepta_velas_anteriores_a_su_ventana():
+    v, m1 = mundo()
+    with pytest.raises(ValueError, match="ventana"):
+        decisor(v, m1)(punto(v, VENTANA - 2, 15, m1))
+
+
+def test_un_salto_dentro_de_la_vela_cambia_la_decision():
+    v, m1 = mundo()
+    i, orden = primera_orden(decisor(v, m1), v, m1, minuto=0)
+    vela = (m1.index >= v.index[i + 1]) & (m1.index < v.index[i + 1] + pd.Timedelta(hours=1))
     saltado = m1.copy()
-    saltado.loc[hora, ["open", "high", "low", "close"]] += 0.5  # la vela en formación se dispara desde :00
-    p = punto_h1(h1, i, 15, saltado)
-    assert decisor_intra(h1, saltado, "A")(i, float(h1["open"].iloc[i + 1])) == orden  # A ignora la hora en curso
-    assert decisor_intra(h1, saltado, "B").en_punto(p) is None
-    assert decisor_intra(h1, saltado, "C").en_punto(p) is None
+    saltado.loc[vela, ["open", "high", "low", "close"]] += 0.5
+    assert decisor(v, saltado)(punto(v, i, 0, saltado)) == orden  # en :00 aún no hay vela en formación
+    assert decisor(v, saltado)(punto(v, i, 15, saltado)) is None
 
 
-def test_sin_m1_en_la_hora_b_y_c_no_abren_y_lo_cuentan():
-    h1, m1 = mundo_intra()
-    i, _ = con_orden_en_a(h1, m1)
-    hueco = m1.drop(m1.index[(m1.index >= h1.index[i + 1]) & (m1.index < h1.index[i + 1] + pd.Timedelta(minutes=15))])
-    p = punto_h1(h1, i, 15, m1)
-    for variante in ("B", "C"):
-        d = decisor_intra(h1, hueco, variante)
-        assert d.en_punto(p) is None and d.sin_dato["vela_parcial"] == 1
+def test_sin_m1_en_la_vela_no_abre_y_lo_cuenta():
+    v, m1 = mundo()
+    i, _ = primera_orden(decisor(v, m1), v, m1)
+    hueco = m1.drop(m1.index[(m1.index >= v.index[i + 1]) & (m1.index < v.index[i + 1] + pd.Timedelta(minutes=15))])
+    d = decisor(v, hueco)
+    assert d(punto(v, i, 15, m1)) is None and d.sin_dato["vela_parcial"] == 1
 
 
-def test_probar_puntos_con_puntos_h1_da_lo_mismo_que_probar():
-    from src.application.probador import probar_puntos
-    from src.domain.simulador import puntos_h1
-    h1 = velas([(1.1000,) * 4, (1.1000, 1.1030, 1.0970, 1.1000), (1.1000,) * 4], "2024-01-01 00:00", "1h")
-    m1 = velas([(1.1000,) * 4, (1.1000, 1.1030, 1.1000, 1.1030), (1.1030, 1.1030, 1.0970, 1.0970)],
-               "2024-01-01 01:00", "1min")
-    orden = Orden(1, sl_pips=20, tp_pips=13, lotes=0.1, ppl_eur=10.0)
-    args = dict(pip=0.0001, spread_pips=0.0, comision_lote=0.0, tolerancia_pips=1e-6, tramos=2)
-    a = probar(h1, m1, lambda i, ap: orden if i == 0 else None, calentamiento=0, **args)
-    b = probar_puntos(h1, m1, puntos_h1(a_barras(h1), 0), lambda p: orden if p.i_h1 == 0 else None, **args)
-    assert a["resumen"] == b["resumen"] and a["tramos"] == b["tramos"]
+def test_decisor_en_par_jpy():
+    from dataclasses import replace
+    from falsos import ONDAS, configuracion
+    from src.domain.riesgo import Par
+    jpy = replace(configuracion(Par("USDJPY", 0.01, 100000, 0.01, 0.5, 0.01, 4.0)), filtros=rsi_hasta(0.9))
+    v, m1 = mundo(base=ONDAS * 136.0)
+    _, orden = primera_orden(decisor(v, m1, cambio=160.0, conf=jpy), v, m1)
+    assert 5 <= orden.sl_pips <= 500
 
 
-def h1_con_ondas(horas=300):
+def h1_con_ondas(horas=600):
     indice = pd.date_range("2026-01-05 00:00", periods=horas, freq="1h")
     c = pd.Series(1.1 + 0.0003 * np.arange(horas) + 0.003 * np.sin(np.arange(horas) / 5), index=indice)
     return pd.DataFrame({"open": c, "high": c + 0.0005, "low": c - 0.0005, "close": c})
 
 
-def adx_por_bloque(h1):
-    """ADX de cada bloque H4, indexado por la hora en que el bloque empieza."""
+def adx_por_bloque(velas, regla):
+    """ADX de cada bloque de `regla`, indexado por la hora en que el bloque empieza."""
     from src.domain.indicadores import adx
-    h4 = h1.resample("4h").agg({"high": "max", "low": "min", "close": "last"}).dropna()
-    return pd.Series(adx(h4["high"], h4["low"], h4["close"], 14), index=h4.index)
+    b = velas.resample(regla).agg({"high": "max", "low": "min", "close": "last"}).dropna()
+    return pd.Series(adx(b["high"], b["low"], b["close"], 14), index=b.index)
 
 
-def test_adx_h4_no_usa_la_h4_en_formacion():
-    from src.application.probador import adx_h4_por_barra
+def test_adx_superior_h1_no_usa_la_h4_en_formacion():
+    from src.application.probador import adx_superior_por_barra
     h1 = h1_con_ondas()
-    serie, bloques = adx_h4_por_barra(h1, 14), adx_por_bloque(h1)
+    serie, bloques = adx_superior_por_barra(h1, 14, H1), adx_por_bloque(h1, "4h")
     assert len(serie) == len(h1)
     # la vela de las 06:00 cierra a las 07:00: la H4 de las 04:00 aún se está formando
     assert serie[pd.Timestamp("2026-01-12 06:00")] == bloques[pd.Timestamp("2026-01-12 00:00")]
     assert serie[pd.Timestamp("2026-01-12 04:00")] == serie[pd.Timestamp("2026-01-12 06:00")]
 
 
-def test_adx_h4_cuenta_la_h4_que_cierra_justo_con_la_vela():
-    from src.application.probador import adx_h4_por_barra
+def test_adx_superior_h1_cuenta_la_h4_que_cierra_justo_con_la_vela():
+    from src.application.probador import adx_superior_por_barra
     h1 = h1_con_ondas()
-    serie, bloques = adx_h4_por_barra(h1, 14), adx_por_bloque(h1)
-    # la vela de las 07:00 cierra a las 08:00, a la vez que la H4 de las 04:00: la operativa ya la cuenta
+    serie, bloques = adx_superior_por_barra(h1, 14, H1), adx_por_bloque(h1, "4h")
     assert serie[pd.Timestamp("2026-01-12 07:00")] == bloques[pd.Timestamp("2026-01-12 04:00")]
     assert serie[pd.Timestamp("2026-01-12 07:00")] != serie[pd.Timestamp("2026-01-12 06:00")]
+
+
+def test_adx_superior_h4_es_el_de_d1_cerrado():
+    from src.application.probador import adx_superior_por_barra
+    h4 = h1_con_ondas(24 * 60).resample("4h").agg({"open": "first", "high": "max", "low": "min", "close": "last"})
+    serie, dias = adx_superior_por_barra(h4, 14, H4), adx_por_bloque(h4, "1D")
+    # la H4 de las 16:00 cierra a las 20:00: el día aún se forma; la de las 20:00 cierra con él
+    assert serie[pd.Timestamp("2026-02-20 16:00")] == dias[pd.Timestamp("2026-02-19 00:00")]
+    assert serie[pd.Timestamp("2026-02-20 20:00")] == dias[pd.Timestamp("2026-02-20 00:00")]
