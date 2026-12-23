@@ -32,8 +32,8 @@ def mercado(cierres, **cambios):
 def config(filtros=ABIERTO):
     return Configuracion(par=PAR, riesgo=RIESGO, filtros=filtros, cuenta=CUENTA, lateral=LATERAL,
                          periodo_wilder=14, ema_periodo=20,
-                         gatillo_ventana_velas=1000,   # ventana amplia y sin DI mínimo: estos escenarios
-                         gatillo_di_min=0.0)           # prueban la cadena, no el gatillo
+                         gatillo_ventana_velas=1000,   # ventana amplia y sin separación mínima: estos escenarios
+                         gatillo_di_separacion_min=0.0)           # prueban la cadena, no el gatillo
 
 
 

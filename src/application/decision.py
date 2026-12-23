@@ -22,7 +22,7 @@ class Configuracion:
     periodo_wilder: int
     ema_periodo: int
     gatillo_ventana_velas: int
-    gatillo_di_min: float
+    gatillo_di_separacion_min: float
 
 
 @dataclass(frozen=True)
@@ -45,7 +45,8 @@ class Decision:
 
 def senal(velas: pd.DataFrame, cerradas: int, c: Configuracion) -> int:
     """Gatillo con las velas cerradas: un cruce que solo existe en la vela en formación aún no cuenta."""
-    return direccion_gatillo(velas.iloc[:cerradas], c.periodo_wilder, c.gatillo_ventana_velas, c.gatillo_di_min)
+    return direccion_gatillo(velas.iloc[:cerradas], c.periodo_wilder, c.gatillo_ventana_velas,
+                             c.gatillo_di_separacion_min)
 
 
 def decidir(m: Mercado, c: Configuracion) -> Decision:
