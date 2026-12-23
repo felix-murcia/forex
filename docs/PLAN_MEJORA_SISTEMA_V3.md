@@ -2,6 +2,8 @@
 
 Rama `plan-mejora-sistema-v3`, un commit por fase. Fecha: 2026-12-23. Sigue a `docs/PLAN_MEJORA_SISTEMA_V2.md`.
 
+**Estado:** fases 1 a 4 hechas; desplegado el 2026-12-23.
+
 ## Punto de partida
 
 Decisión completa al cierre de cada H1, 2023 a 2026, con las reglas del v2:

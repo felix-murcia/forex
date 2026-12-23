@@ -305,3 +305,16 @@ Detalle en `docs/PLAN_MEJORA_SISTEMA_V2.md`.
 - Fase 5: desplegado a las 17:03 (`master` en `f4558f7`, `.env` de Félix actualizado, `forex-v3` reiniciado,
   `/docs` 200). Primer ciclo (17:04): GBPCAD pasa los filtros y para en `sin_nivel_objetivo`; el resto «sin señal»
   o «posición abierta».
+
+## Plan de mejora v3 (2026-12-23)
+
+Detalle en `docs/PLAN_MEJORA_SISTEMA_V3.md`.
+- Fase 1: el gatillo exige que el DI dominante supere al contrario en más de `GATILLO_DI_SEPARACION_MIN=0.10` en la
+  última vela cerrada (sustituye a `GATILLO_DI_MIN`: en el cruce los dos DI valen ~0,22 y el nivel absoluto lo
+  cumplía el 84–90 % de los cruces).
+- Fase 2: lateral sin la señal de ADX («ADX < 0,25» se cumplía en el 80 % de los gatillos); «3 de 4». Fuera
+  `LATERAL_ADX_MAX` y `adx()`.
+- Fase 3: horario por par en `PAIRS` (`hora_desde`, `hora_hasta`); USDJPY y AUDNZD de 2 a 21, el resto de 9 a 21.
+  Fuera `HORA_APERTURA_DESDE` y `HORA_APERTURA_HASTA`.
+- Fase 4: desplegado a las 17:19 (`master` en `f7f1d9a`, `.env` de Félix actualizado, `forex-v3` reiniciado,
+  `/docs` 200). Primer ciclo (17:20): «sin señal» en todos menos EURUSD («posición abierta»).
