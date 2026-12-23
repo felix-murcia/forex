@@ -6,13 +6,13 @@ import pandas as pd
 import pytest
 
 from falsos import ABIERTO
-from src.infrastructure.cli.probar import ejecutar
+from src.infrastructure.cli.probar import ejecutar, main
 from src.infrastructure.config import ConfigError, cargar, cargar_probador, leer_env
 from src.infrastructure.velas_csv import a_marco
 from test_config import EJEMPLO, entorno
 
 HORAS = 700
-A = dict(variante="A", cada_min=None)
+A = dict(cada_min=5)
 
 
 def escribir(carpeta, par, marco, velas):
@@ -35,42 +35,41 @@ def mundo(tmp_path):
     return cfg, cargar_probador(entorno(tmp_path)), a_marco(m1, "H1")
 
 
-def test_ejecuta_el_probador_con_la_ventana_de_la_operativa_y_devuelve_json(mundo):
+def test_ejecuta_el_probador_con_la_temporalidad_de_la_operativa_y_devuelve_json(mundo):
     cfg, params, h1 = mundo
     r = ejecutar(cfg, params, "EURUSD", h1.index[cfg.velas_h1 + 50], h1.index[-1], **A)
-    assert set(r) == {"simbolo", "variante", "cada_min", "puntos", "puntos_saltados", "resumen", "tramos", "sin_dato"}
-    assert r["simbolo"] == "EURUSD" and len(r["tramos"]) == params.tramos
-    assert r["resumen"]["n"] == sum(t["n"] for t in r["tramos"])
+    assert set(r) == {"simbolo", "temporalidad", "cada_min", "puntos", "puntos_saltados", "resumen", "tramos",
+                      "sin_dato"}
+    assert (r["simbolo"], r["temporalidad"], r["cada_min"]) == ("EURUSD", "H1", 5)
+    assert len(r["tramos"]) == params.tramos and r["resumen"]["n"] == sum(t["n"] for t in r["tramos"])
     json.dumps(r)
 
 
-def test_b_y_c_con_un_punto_por_hora_son_la_variante_a(mundo):
+def test_decide_en_cada_punto_de_la_vela_y_los_cuenta(mundo):
     cfg, params, h1 = mundo
     desde, hasta = h1.index[cfg.velas_h1 + 50], h1.index[-1]
-    a = ejecutar(cfg, params, "EURUSD", desde, hasta, **A)
-    assert a["resumen"]["n"] > 0, "el escenario debe producir operaciones para que la igualdad signifique algo"
-    for variante in ("B", "C"):
-        r = ejecutar(cfg, params, "EURUSD", desde, hasta, variante=variante, cada_min=60)
-        assert r["resumen"] == a["resumen"] and r["tramos"] == a["tramos"], variante
-        assert r["puntos_saltados"] == 0
+    por_vela = ejecutar(cfg, params, "EURUSD", desde, hasta, cada_min=60)
+    r = ejecutar(cfg, params, "EURUSD", desde, hasta, **A)
+    assert r["puntos"] == 12 * por_vela["puntos"] and r["puntos_saltados"] == 0
 
 
-def test_b_y_c_dentro_de_la_hora_deciden_en_mas_puntos_y_los_cuentan(mundo):
+def test_en_h4_lee_las_velas_h4(mundo, tmp_path):
     cfg, params, h1 = mundo
-    desde, hasta = h1.index[cfg.velas_h1 + 50], h1.index[-1]
-    por_hora = ejecutar(cfg, params, "EURUSD", desde, hasta, variante="B", cada_min=60)
-    for variante in ("B", "C"):
-        r = ejecutar(cfg, params, "EURUSD", desde, hasta, variante=variante, cada_min=15)
-        assert (r["variante"], r["cada_min"]) == (variante, 15)
-        assert r["puntos"] > por_hora["puntos"] and r["puntos_saltados"] == 0
-        json.dumps(r)
+    h4_cfg = replace(cfg, temporalidad="H4", velas_h4=100)
+    desde = h1.index[4 * 120]
+    with pytest.raises(FileNotFoundError, match="EURUSD_H4"):
+        ejecutar(h4_cfg, params, "EURUSD", desde, h1.index[-1], **A)
+    escribir(tmp_path, "EURUSD", "H4", h1.resample("4h").agg({"open": "first", "high": "max", "low": "min",
+                                                               "close": "last"}).dropna())
+    hasta = h1.index[-1].floor("4h")  # la última H4 que las M1 cubren entera
+    r = ejecutar(h4_cfg, params, "EURUSD", desde, hasta, **A)
+    assert r["temporalidad"] == "H4" and r["puntos"] > 0 and r["puntos_saltados"] == 0
+    json.dumps(r)
 
 
-@pytest.mark.parametrize("variante,cada_min,texto", [("A", 15, "no usa"), ("B", None, "necesita"), ("D", None, "variante")])
-def test_variante_y_cada_min_deben_ser_coherentes(mundo, variante, cada_min, texto):
-    cfg, params, h1 = mundo
-    with pytest.raises(ConfigError, match=texto):
-        ejecutar(cfg, params, "EURUSD", h1.index[0], h1.index[-1], variante=variante, cada_min=cada_min)
+def test_cada_min_es_obligatorio(tmp_path):
+    with pytest.raises(SystemExit):
+        main(["EURUSD", "--desde", "2025-01-01", "--hasta", "2025-02-01", str(EJEMPLO)])
 
 
 def test_sin_spread_de_prueba_para_el_par_no_corre_y_lo_dice(mundo):
