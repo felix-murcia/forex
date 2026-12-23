@@ -30,12 +30,9 @@ input string FastAPI_URL    = "";                          // URL del servidor F
 input string InternalToken  = "YOUR_INTERNAL_TOKEN";  // Token de autenticación
 input bool   EnableAI       = true;                    // Habilitar operativa por IA
 input ulong  MagicNumber    = 90001;                   // Identificador de órdenes
-// G2-2 (2026-10-17): escalonado de sondeo por INSTANCIA (mundos separados
-// por par): EURUSD 0 → poll en el 1er tick tras apertura M5 (:00/:05);
-// GBPUSD 120 → :02/:07 ⇒ ≥2 s entre ciclos de los dos EA. La barra NO se
-// consume hasta cumplirse el desfase. Con 0, la condición nunca cumple
-// (TimeCurrent()-barra ≥ 0) ⇒ byte-idéntico al comportamiento previo.
-input int    PollOffsetSeconds = 0;                    // Retardo del sondeo tras apertura M5 (s; 0 = 1er tick)
+// Sondeo: una consulta al servidor en el primer tick de cada vela de este marco.
+// Sin desfase por instancia: todos los pares consultan a la vez (2026-12-23).
+input ENUM_TIMEFRAMES PollTimeframe = PERIOD_M1;       // Cada cuánto se consulta al servidor (una vez por vela)
 
 input group "=== Trailing Stop ==="
 input bool   EnableTrailing  = true;                    // Activar trailing stop
@@ -392,13 +389,9 @@ void OnTick()
    if(EnableBreakeven)
       ManageBreakeven();
 
-   // Ejecutar exclusivamente en la apertura de una nueva barra M5
-   datetime currentBar = iTime(Symbol(), PERIOD_M5, 0);
+   // Ejecutar exclusivamente en la apertura de una nueva vela de PollTimeframe
+   datetime currentBar = iTime(Symbol(), PollTimeframe, 0);
    if(currentBar == lastCheckedBar) return;
-   // G2-2: desfase de sondeo por instancia — la barra NO se consume hasta
-   // cumplirse el offset (con 0 la condición es siempre falsa ⇒ idéntico
-   // al gate clásico de 1er tick tras la apertura).
-   if(TimeCurrent() - currentBar < PollOffsetSeconds) return;
    lastCheckedBar = currentBar;
 
    if(!EnableAI || MQLInfoInteger(MQL_TESTER)) return;
