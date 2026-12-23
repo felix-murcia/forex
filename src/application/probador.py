@@ -10,6 +10,7 @@ import pandas as pd
 from src.application.decision import Configuracion, Mercado, decidir
 from src.domain.cuenta import EstadoCuenta
 from src.domain.gatillo import direccion_gatillo
+from src.domain.indicadores import atr
 from src.domain.riesgo import valor_pip_eur
 from src.domain.salidas import ParametrosSalida, bloqueos_ea
 from src.domain.simulador import Orden, Punto, resumen, simular_puntos
@@ -36,11 +37,11 @@ def probar_puntos(h1, m1, puntos, decidir, *, pip, spread_pips, comision_lote, t
     return {"ops": ops, "resumen": resumen(ops), "tramos": partes}
 
 
-def a_orden(direccion, operacion, *, ppl_eur, salida, bloqueo_eur) -> Orden:
+def a_orden(direccion, operacion, *, ppl_eur, salida, bloqueo_eur, atr_pips) -> Orden:
     """`Operacion` de riesgo + aseguramientos del EA = `Orden` del simulador."""
     return Orden(direccion, operacion.sl_pips, operacion.tp_pips, operacion.lotes, ppl_eur,
                  bloqueos_ea(salida, sl_pips=operacion.sl_pips, euros_por_pip=operacion.lotes * ppl_eur,
-                             bloqueo_eur=bloqueo_eur))
+                             bloqueo_eur=bloqueo_eur, atr_pips=atr_pips))
 
 
 class DecisorHistorico:
@@ -83,5 +84,6 @@ class DecisorHistorico:
         d = decidir(mercado, c)
         if d.operacion is None or not d.operacion.ok:
             return None
+        atr_pips = float(atr(velas["high"], velas["low"], velas["close"], c.periodo_wilder)[-1]) / c.par.pip_size
         return a_orden(d.direccion, d.operacion, ppl_eur=valor_pip_eur(c.par, cambio), salida=self._salida,
-                       bloqueo_eur=c.par.bloqueo_min_eur)
+                       bloqueo_eur=c.par.bloqueo_min_eur, atr_pips=atr_pips)

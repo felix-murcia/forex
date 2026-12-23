@@ -100,6 +100,7 @@ CAMPOS: dict[str, Callable[[str], object]] = {
     "BLOQUEO_TEMPRANO_EUR": float,
     "TRAIL_FRAC": float,
     "TRAIL_MIN_PIPS": float,
+    "TRAIL_ATR_MULT": float,
     "TOLERANCIA_PIPS": float,
     "PERDIDA_DIARIA_MAX_FRAC": float,
     "CAIDA_MAX_FRAC": float,
@@ -273,7 +274,8 @@ def cargar(entorno: Mapping[str, str]) -> Config:
         bloqueo_min_eur=v["BLOQUEO_MIN_EUR"],
         salida=ParametrosSalida(
             disparo_eur=v["BLOQUEO_DISPARO_EUR"], temprano_frac=v["BLOQUEO_TEMPRANO_FRAC"],
-            temprano_eur=v["BLOQUEO_TEMPRANO_EUR"], trail_frac=v["TRAIL_FRAC"], trail_min_pips=v["TRAIL_MIN_PIPS"]),
+            temprano_eur=v["BLOQUEO_TEMPRANO_EUR"], trail_frac=v["TRAIL_FRAC"], trail_min_pips=v["TRAIL_MIN_PIPS"],
+            trail_atr_mult=v["TRAIL_ATR_MULT"]),
         tolerancia_pips=v["TOLERANCIA_PIPS"],
         temporalidad=v["TEMPORALIDAD"], velas_h1=v["VELAS_H1"], velas_h4=v["VELAS_H4"], pares=v["PAIRS"], mt5_puente=v["MT5_PUENTE"], mt5_http_url=v["MT5_HTTP_URL"], mt5_http_timeout_s=v["MT5_HTTP_TIMEOUT_S"],
         api_host=v["API_HOST"], api_puerto=v["API_PORT"],

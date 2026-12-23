@@ -14,7 +14,7 @@ from src.domain.simulador import Punto
 from src.domain.temporalidad import TEMPORALIDADES
 
 N_VELAS = 100
-SALIDA = ParametrosSalida(12.0, 0.75, 3.3, 0.25, 15.0)
+SALIDA = ParametrosSalida(12.0, 0.75, 3.3, 0.25, 15.0, 2.0)
 REGLA = {"H1": "1h", "H4": "4h", "D1": "1D"}
 AGREGA = {"open": "first", "high": "max", "low": "min", "close": "last"}
 

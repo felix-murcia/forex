@@ -43,17 +43,19 @@ def test_a_orden_traduce_la_operacion_con_los_bloqueos_del_ea():
     from src.domain.riesgo import Operacion
     from src.domain.salidas import ParametrosSalida
 
-    p = ParametrosSalida(12.0, 0.75, 3.3, 0.25, 15.0)
+    p = ParametrosSalida(12.0, 0.75, 3.3, 0.25, 15.0, 2.0)
     op = Operacion(True, "", lotes=0.2, sl_pips=20.0, tp_pips=40.0, riesgo_eur=0.0, ganancia_neta_eur=0.0)
-    o = a_orden(1, op, ppl_eur=9.0, salida=p, bloqueo_eur=4.0)
+    o = a_orden(1, op, ppl_eur=9.0, salida=p, bloqueo_eur=4.0, atr_pips=12.0)
     assert (o.direccion, o.sl_pips, o.tp_pips, o.lotes, o.ppl_eur) == (1, 20.0, 40.0, 0.2, 9.0)
     # euros por pip = 0,2 lotes x 9 = 1,8: el bloqueo de 12 EUR llega a 6,67 pips
     assert o.bloqueos[0][0] == pytest.approx(12.0 / 1.8)
+    # trailing al 1R: asegura 2 x ATR (24 pips), más que 15 pips y que el 25 % de 20
+    assert o.bloqueos[-1] == (20.0, 24.0)
 
 
 VENTANA = 100
 H1, H4 = TEMPORALIDADES["H1"], TEMPORALIDADES["H4"]
-SALIDA_ARGS = (12.0, 0.75, 3.3, 0.25, 15.0)
+SALIDA_ARGS = (12.0, 0.75, 3.3, 0.25, 15.0, 2.0)
 
 
 def mundo(regla="1h", base=None):
@@ -122,8 +124,11 @@ def test_el_decisor_decide_con_las_ultimas_n_velas_y_la_vela_en_formacion():
     m = Mercado(velas, t.hour, 0.5, precio, 1.10, EstadoCuenta(1000.0, 1000.0, 1000.0, 0, 0, 0, 0.0))
     d = decidir(m, conf)
     assert len(velas) == VENTANA and velas.index[-1] == v.index[i + 1]
+    from src.domain.indicadores import atr
+    atr_pips = float(atr(velas["high"], velas["low"], velas["close"], conf.periodo_wilder)[-1]) / conf.par.pip_size
     assert orden == a_orden(d.direccion, d.operacion, ppl_eur=valor_pip_eur(conf.par, 1.10),
-                            salida=ParametrosSalida(*SALIDA_ARGS), bloqueo_eur=conf.par.bloqueo_min_eur)
+                            salida=ParametrosSalida(*SALIDA_ARGS), bloqueo_eur=conf.par.bloqueo_min_eur,
+                            atr_pips=atr_pips)
 
 
 def test_el_decisor_entra_con_el_spread_en_compra_y_a_bid_en_venta():
