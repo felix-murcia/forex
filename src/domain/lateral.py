@@ -5,7 +5,7 @@ from typing import Optional
 import numpy as np
 import pandas as pd
 
-from src.domain.indicadores import atr
+from src.domain.indicadores import atr, ema
 
 
 @dataclass(frozen=True)
@@ -34,22 +34,21 @@ def es_lateral(h1: pd.DataFrame, adx_velas: Optional[float], p: ParametrosLatera
     minimo = max(p.bollinger_periodo, p.macd_lenta + p.macd_senal, p.periodo_wilder + 1, p.sma_periodo)
     if adx_velas is None or adx_velas != adx_velas or len(h1) < minimo:
         return None
-    cierre = h1["close"]
-    ultimo, rango = float(cierre.iloc[-1]), float(atr(h1["high"], h1["low"], cierre, p.periodo_wilder)[-1])
-    anterior = cierre[h1.index <= h1.index[-1] - pd.Timedelta(hours=p.ventana_horas)]
-    if anterior.empty or np.isnan(rango) or rango <= 0:
+    c = h1["close"].to_numpy(float)
+    ultimo, rango = float(c[-1]), float(atr(h1["high"].to_numpy(float), h1["low"].to_numpy(float), c, p.periodo_wilder)[-1])
+    # k = velas de hace `ventana_horas` o más; la última de ellas es la referencia del desplazamiento y de la SMA
+    k = int(h1.index.searchsorted(h1.index[-1] - pd.Timedelta(hours=p.ventana_horas), side="right"))
+    if k == 0 or np.isnan(rango) or rango <= 0:
         return None
-    media = cierre.rolling(p.bollinger_periodo).mean()
-    sigma = cierre.rolling(p.bollinger_periodo).std()
-    posicion = (ultimo - media.iloc[-1]) / (p.bollinger_desviaciones * sigma.iloc[-1])
-    macd = cierre.ewm(span=p.macd_rapida, adjust=False).mean() - cierre.ewm(span=p.macd_lenta, adjust=False).mean()
-    histograma = (macd - macd.ewm(span=p.macd_senal, adjust=False).mean()).iloc[-1] / ultimo
-    sma = cierre.rolling(p.sma_periodo).mean()
-    sma_anterior = sma[h1.index <= h1.index[-1] - pd.Timedelta(hours=p.ventana_horas)]
-    if np.isnan(posicion) or sma_anterior.empty or np.isnan(sma_anterior.iloc[-1]):
+    ventana = c[-p.bollinger_periodo:]
+    with np.errstate(invalid="ignore", divide="ignore"):
+        posicion = (ultimo - ventana.mean()) / (p.bollinger_desviaciones * ventana.std(ddof=1))
+    macd = ema(c, p.macd_rapida) - ema(c, p.macd_lenta)
+    histograma = float((macd - ema(macd, p.macd_senal))[-1]) / ultimo
+    if np.isnan(posicion) or k < p.sma_periodo:
         return None
-    pendiente_sma = abs(float(sma.iloc[-1]) - float(sma_anterior.iloc[-1])) / rango
-    desplazamiento = abs(ultimo - float(anterior.iloc[-1])) / rango
+    pendiente_sma = abs(float(c[-p.sma_periodo:].mean()) - float(c[k - p.sma_periodo:k].mean())) / rango
+    desplazamiento = abs(ultimo - float(c[k - 1])) / rango
     senales = (
         adx_velas < p.adx_h4_tendencia_min,
         desplazamiento <= p.desplazamiento_max_atr,

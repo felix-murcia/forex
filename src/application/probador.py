@@ -9,7 +9,7 @@ import pandas as pd
 from src.application.decision import Configuracion, Mercado, decidir
 from src.domain.cuenta import EstadoCuenta
 from src.domain.gatillo import direccion_gatillo
-from src.domain.indicadores import atr
+from src.domain.indicadores import atr, con_memoria
 from src.domain.riesgo import valor_pip_eur
 from src.domain.salidas import ParametrosSalida, bloqueos_ea
 from src.domain.simulador import Orden, Punto, resumen, simular_puntos
@@ -54,18 +54,25 @@ class DecisorHistorico:
     def __init__(self, velas: pd.DataFrame, m1_eur: pd.DataFrame, conf: Configuracion,
                  salida: ParametrosSalida, *, n_velas: int, temporalidad: Temporalidad, spread_pips: float,
                  equity_eur: float, m1: pd.DataFrame):
-        self._velas, self._m1_eur, self._m1 = velas, m1_eur, m1
+        self._velas, self._m1_eur, self._m1 = velas[["high", "low", "close"]], m1_eur, m1
         self._conf, self._salida, self._n, self._spread = conf, salida, n_velas, spread_pips
         self._duracion = temporalidad.duracion
         self._estado = EstadoCuenta(equity_eur, equity_eur, equity_eur, 0, 0, 0, 0.0)
         self.sin_dato = Counter()
+        self._memoria, self._vela_memoria = {}, None
 
     def __call__(self, p: Punto):
+        if p.i_h1 != self._vela_memoria:          # otras velas cerradas: lo recordado ya no sirve
+            self._memoria, self._vela_memoria = {}, p.i_h1
+        with con_memoria(self._memoria):
+            return self._decidir(p)
+
+    def _decidir(self, p: Punto):
         i = p.i_h1
         if i + 1 < self._n:
             raise ValueError(f"la vela {i} no tiene una ventana de {self._n} velas")
         t = pd.Timestamp(p.t_decision, unit="s")
-        cerradas = self._velas.iloc[i - self._n + 1:i + 1][["high", "low", "close"]]
+        cerradas = self._velas.iloc[i - self._n + 1:i + 1]
         velas = con_vela_en_formacion(cerradas, self._m1, t, self._duracion, p.precio_apertura)
         if velas is None:
             self.sin_dato["vela_parcial"] += 1

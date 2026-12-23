@@ -7,10 +7,15 @@ def swings(alto, bajo, lado: int) -> tuple[np.ndarray, np.ndarray]:
     alto, bajo = np.asarray(alto, dtype=float), np.asarray(bajo, dtype=float)
     n = len(alto)
     altos, bajos = np.zeros(n, dtype=bool), np.zeros(n, dtype=bool)
-    for i in range(lado, n - lado):
-        vecinos = np.r_[np.arange(i - lado, i), np.arange(i + 1, i + lado + 1)]
-        altos[i] = bool((alto[i] > alto[vecinos]).all())
-        bajos[i] = bool((bajo[i] < bajo[vecinos]).all())
+    if n <= 2 * lado:
+        return altos, bajos
+    centro_alto, centro_bajo = alto[lado:n - lado], bajo[lado:n - lado]
+    es_alto, es_bajo = np.ones(n - 2 * lado, dtype=bool), np.ones(n - 2 * lado, dtype=bool)
+    for k in range(1, lado + 1):
+        for vecino in (slice(lado - k, n - lado - k), slice(lado + k, n - lado + k)):
+            es_alto &= centro_alto > alto[vecino]
+            es_bajo &= centro_bajo < bajo[vecino]
+    altos[lado:n - lado], bajos[lado:n - lado] = es_alto, es_bajo
     return altos, bajos
 
 

@@ -44,10 +44,10 @@ def decidir(m: Mercado, c: Configuracion) -> Decision:
     direccion = direccion_gatillo(m.velas, c.periodo_wilder)
     if direccion == 0:
         return Decision(0, None, ["sin señal"])
-    alto, bajo, cierre = m.velas["high"], m.velas["low"], m.velas["close"]
+    alto, bajo, cierre = (m.velas[k].to_numpy(float) for k in ("high", "low", "close"))
     rango = float(atr(alto, bajo, cierre, c.periodo_wilder)[-1])
-    media = float(ema(cierre.to_numpy(), c.ema_periodo)[-1])
-    ultimo = float(cierre.iloc[-1])
+    media = float(ema(cierre, c.ema_periodo)[-1])
+    ultimo = float(cierre[-1])
     extension = (ultimo - media) / rango if rango > 0 else None
     if extension is not None:
         extension = extension_en_precio(extension, direccion, ultimo, m.precio, rango)

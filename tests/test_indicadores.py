@@ -62,3 +62,24 @@ def test_adx_esta_entre_cero_y_uno_y_es_alto_en_tendencia():
     sube = serie(np.arange(80, dtype=float))
     valor = adx(sube + 0.5, sube - 0.5, sube, 14)[-1]
     assert 0.9 < valor <= 1.0
+
+
+def test_con_memoria_da_exactamente_lo_mismo_que_calcular_entera():
+    from src.domain.indicadores import con_memoria, ema, wilder
+    rng = np.random.default_rng(7)
+    cerradas = rng.normal(size=300)
+    memoria = {}
+    for ultima in (0.5, -1.25, 3.0):          # varias consultas de la misma vela: solo cambia la última
+        serie = np.append(cerradas, ultima)
+        sin = (wilder(serie, 14), ema(serie, 20))
+        with con_memoria(memoria):
+            con = (wilder(serie, 14), ema(serie, 20))
+        assert all(np.array_equal(a, b, equal_nan=True) for a, b in zip(sin, con))
+    assert memoria                            # se ha usado
+
+
+def test_con_memoria_y_semilla_en_la_ultima_vela():
+    from src.domain.indicadores import con_memoria, wilder
+    serie = np.array([np.nan, 1.0, 2.0, 3.0])  # la semilla de periodo 3 cae justo en la última
+    with con_memoria({}):
+        assert np.array_equal(wilder(serie, 3), np.array([np.nan, np.nan, np.nan, 2.0]), equal_nan=True)

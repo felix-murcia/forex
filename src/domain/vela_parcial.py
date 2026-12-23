@@ -8,6 +8,8 @@ import pandas as pd
 
 from src.domain.simulador import Punto, paso_de
 
+COLUMNAS = ("high", "low", "close")
+
 
 def con_vela_en_formacion(cerradas: pd.DataFrame, m1: pd.DataFrame, t: pd.Timestamp, duracion: pd.Timedelta,
                           precio_t: float) -> Optional[pd.DataFrame]:
@@ -17,7 +19,6 @@ def con_vela_en_formacion(cerradas: pd.DataFrame, m1: pd.DataFrame, t: pd.Timest
     `t` más `precio_t`, el precio conocido en `t` (cierra en él). En su inicio es una vela recién abierta en
     `precio_t`. None si `t` no es el inicio y no hay ninguna M1 entre el inicio de la vela y `t`."""
     inicio = t.floor(duracion)
-    columnas = cerradas[["high", "low", "close"]]
     if len(cerradas) and cerradas.index[-1] + duracion > inicio:
         raise ValueError(f"la vela {cerradas.index[-1]} no está cerrada en {t}")
     alto = bajo = precio_t
@@ -25,10 +26,18 @@ def con_vela_en_formacion(cerradas: pd.DataFrame, m1: pd.DataFrame, t: pd.Timest
         desde, hasta = m1.index.searchsorted(inicio), m1.index.searchsorted(t)
         if desde == hasta:
             return None
-        tramo = m1.iloc[desde:hasta]
-        alto, bajo = max(float(tramo["high"].max()), precio_t), min(float(tramo["low"].min()), precio_t)
-    parcial = pd.DataFrame({"high": [alto], "low": [bajo], "close": [precio_t]}, index=[inicio])
-    return pd.concat([columnas, parcial])
+        alto = max(float(m1["high"].to_numpy()[desde:hasta].max()), precio_t)
+        bajo = min(float(m1["low"].to_numpy()[desde:hasta].min()), precio_t)
+    valores = np.vstack([_columnas(cerradas), [[alto, bajo, precio_t]]])
+    indice = pd.DatetimeIndex(np.append(cerradas.index.to_numpy(), inicio.to_datetime64()))
+    return pd.DataFrame(valores, index=indice, columns=list(COLUMNAS))
+
+
+def _columnas(velas: pd.DataFrame) -> np.ndarray:
+    """high, low y close como matriz; sin copiar columnas si ya vienen solas y en ese orden."""
+    if list(velas.columns) == list(COLUMNAS):
+        return velas.to_numpy(float)
+    return np.column_stack([velas[k].to_numpy(float) for k in COLUMNAS])
 
 
 def precio_en(m1: pd.DataFrame, t: pd.Timestamp) -> Optional[float]:
