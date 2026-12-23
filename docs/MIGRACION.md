@@ -216,3 +216,17 @@ Conclusión sin cambios: el desfase no explicaba nada; ninguna variante es renta
 Decisión del propietario: **se queda la variante A** (decidir con la última vela H1 cerrada, y solo dentro de `VENTANA_ENTRADA_MIN` minutos tras su cierre; fase 2). No hay cambios de código: `ciclo.py` sigue pasando `h1_actual=h1`. B y C no mejoraron a A con la medición de la fase 3 (un año, EURUSD y USDJPY), y el probador solo modela A con fiabilidad. El script `src/infrastructure/cli/probar.py` conserva `--variante B|C` y `DecisorHistorico.en_punto` para repetir la medición con otros años o con cambios de regla; no hay interruptor en la operativa. Plan cerrado: `docs/superpowers/plans/2026-12-22-filtro-y-chequeo-intra-h1.md`.
 
 Pendiente fuera del plan: el servicio `forex-v3` corre desde el reinicio de la fase 2; el código de las fases 3 y 4 no cambia sus decisiones (huella de `decidir` idéntica en los tests), así que se carga solo en el siguiente reinicio.
+
+## Fase 5: decisión con la vela en formación (variante B), H1 o H4 (2026-12-23)
+
+La operativa decide en cada consulta del EA (~cada 5 min por par) con la vela en formación, sin ventana de entrada; `TEMPORALIDAD=H1|H4` en `.env` (el ADX del lateral sale de H4 o de D1). El probador simula solo esto (`--cada-min 5`), con la vela en formación que incluye el precio del instante, como MT5. Paridad probador–operativa comprobada en `tests/test_paridad.py`.
+
+Medición (equity 1000 €, spread fijo, cada 5 min; se cortó antes de terminar USDJPY H4):
+
+| Par | Temp. | 2023 | 2024 | 2025 |
+|---|---|---|---|---|
+| EURUSD | H1 | 539 ops, −53,8 € | 547 ops, −302,0 € | 533 ops, −221,7 € |
+| EURUSD | H4 | 160 ops, +13,7 € | 175 ops, −44,0 € | 196 ops, −5,7 € |
+| USDJPY | H1 | 480 ops, −181,3 € | 444 ops, −227,5 € | 465 ops, −178,4 € |
+
+Referencia 2025 con la operativa anterior (decidir al cierre de H1): EURUSD 112 ops, −95,0 €; USDJPY 119 ops, −22,9 €. Félix despliega con H1. Las tareas 8 (parámetros en H4) y 9 (reentrada) se omiten por decisión suya; la 7 no se volvió a medir.
