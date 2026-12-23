@@ -66,7 +66,7 @@ class DecisorHistorico:
             raise ValueError(f"la vela {i} no tiene una ventana de {self._n} velas")
         t = pd.Timestamp(p.t_decision, unit="s")
         cerradas = self._velas.iloc[i - self._n + 1:i + 1][["high", "low", "close"]]
-        velas = con_vela_en_formacion(cerradas, self._m1, t, self._duracion)
+        velas = con_vela_en_formacion(cerradas, self._m1, t, self._duracion, p.precio_apertura)
         if velas is None:
             self.sin_dato["vela_parcial"] += 1
             return None

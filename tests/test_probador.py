@@ -116,7 +116,7 @@ def test_el_decisor_decide_con_las_ultimas_n_velas_y_la_vela_en_formacion():
     i, orden = primera_orden(decisor(v, m1), v, m1)
     p = punto(v, i, 15, m1)
     t = pd.Timestamp(p.t_decision, unit="s")
-    velas = con_vela_en_formacion(v.iloc[i - VENTANA + 1:i + 1], m1, t, H1.duracion).iloc[-VENTANA:]
+    velas = con_vela_en_formacion(v.iloc[i - VENTANA + 1:i + 1], m1, t, H1.duracion, p.precio_apertura).iloc[-VENTANA:]
     conf = replace(configuracion(), filtros=rsi_hasta(0.9))
     precio = p.precio_apertura + (0.5 * conf.par.pip_size if orden.direccion == 1 else 0.0)
     m = Mercado(velas, 0.5, t.hour, 0.5, precio, 1.10, EstadoCuenta(1000.0, 1000.0, 1000.0, 0, 0, 0, 0.0))
@@ -169,7 +169,7 @@ def test_un_salto_dentro_de_la_vela_cambia_la_decision():
     vela = (m1.index >= v.index[i + 1]) & (m1.index < v.index[i + 1] + pd.Timedelta(hours=1))
     saltado = m1.copy()
     saltado.loc[vela, ["open", "high", "low", "close"]] += 0.5
-    assert decisor(v, saltado)(punto(v, i, 0, saltado)) == orden  # en :00 aún no hay vela en formación
+    assert decisor(v, saltado)(punto(v, i, 0, saltado)) == orden  # en :00 la vela recién abierta no ve el salto
     assert decisor(v, saltado)(punto(v, i, 15, saltado)) is None
 
 

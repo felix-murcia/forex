@@ -9,24 +9,25 @@ import pandas as pd
 from src.domain.simulador import Punto, paso_de
 
 
-def con_vela_en_formacion(cerradas: pd.DataFrame, m1: pd.DataFrame, t: pd.Timestamp,
-                          duracion: pd.Timedelta) -> Optional[pd.DataFrame]:
+def con_vela_en_formacion(cerradas: pd.DataFrame, m1: pd.DataFrame, t: pd.Timestamp, duracion: pd.Timedelta,
+                          precio_t: float) -> Optional[pd.DataFrame]:
     """`cerradas`: velas de `duracion` ya cerradas en `t` (quien llama decide cuántas); `m1`: velas de un minuto.
 
-    Devuelve high, low y close de `cerradas` más la vela en curso en `t` hecha con las M1 anteriores a `t`.
-    En su inicio no hay vela parcial. None si no hay ninguna M1 entre el inicio de la vela y `t`."""
+    Devuelve high, low y close de `cerradas` más la vela en curso en `t`, como la entrega MT5: las M1 anteriores a
+    `t` más `precio_t`, el precio conocido en `t` (cierra en él). En su inicio es una vela recién abierta en
+    `precio_t`. None si `t` no es el inicio y no hay ninguna M1 entre el inicio de la vela y `t`."""
     inicio = t.floor(duracion)
     columnas = cerradas[["high", "low", "close"]]
     if len(cerradas) and cerradas.index[-1] + duracion > inicio:
         raise ValueError(f"la vela {cerradas.index[-1]} no está cerrada en {t}")
-    if t == inicio:
-        return columnas
-    desde, hasta = m1.index.searchsorted(inicio), m1.index.searchsorted(t)
-    if desde == hasta:
-        return None
-    tramo = m1.iloc[desde:hasta]
-    parcial = pd.DataFrame({"high": [tramo["high"].max()], "low": [tramo["low"].min()],
-                            "close": [tramo["close"].iloc[-1]]}, index=[inicio])
+    alto = bajo = precio_t
+    if t > inicio:
+        desde, hasta = m1.index.searchsorted(inicio), m1.index.searchsorted(t)
+        if desde == hasta:
+            return None
+        tramo = m1.iloc[desde:hasta]
+        alto, bajo = max(float(tramo["high"].max()), precio_t), min(float(tramo["low"].min()), precio_t)
+    parcial = pd.DataFrame({"high": [alto], "low": [bajo], "close": [precio_t]}, index=[inicio])
     return pd.concat([columnas, parcial])
 
 

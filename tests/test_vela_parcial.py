@@ -16,42 +16,64 @@ def m1_de(inicio, cierres, ancho=0.0002):
 
 
 H = pd.Timedelta("1h")
+PRECIO_JPY = 160.05
+PRECIO = 1.2001  # precio en el instante de decidir (apertura de la M1 de ese minuto)
 CERRADAS = velas([(1.0, 1.2, 0.9, 1.1), (1.1, 1.3, 1.0, 1.2)], "2026-12-22 13:00", "1h")  # 13:00 y 14:00
 
 
 def test_la_vela_parcial_toma_maximo_minimo_y_ultimo_cierre():
     m1 = m1_de("2026-12-22 15:00", [1.2000 + 0.0001 * k for k in range(30)])  # 15:00 a 15:29
-    r = con_vela_en_formacion(CERRADAS, m1, pd.Timestamp("2026-12-22 15:20"), H)
+    r = con_vela_en_formacion(CERRADAS, m1, pd.Timestamp("2026-12-22 15:20"), H, PRECIO)
     assert list(r.columns) == ["high", "low", "close"] and len(r) == 3
     assert r.index[-1] == pd.Timestamp("2026-12-22 15:00")
     parcial = m1.iloc[:20]  # las M1 15:00 a 15:19: la de 15:20 todavía no existe
     assert r["high"].iloc[-1] == parcial["high"].max() and r["low"].iloc[-1] == parcial["low"].min()
-    assert r["close"].iloc[-1] == parcial["close"].iloc[-1]
+    assert r["close"].iloc[-1] == PRECIO
     assert r.iloc[:2].equals(CERRADAS[["high", "low", "close"]])
 
 
 def test_la_vela_parcial_sirve_igual_en_un_par_jpy():
     m1 = m1_de("2026-12-22 15:00", [160.00 + 0.01 * k for k in range(30)], ancho=0.02)
-    r = con_vela_en_formacion(CERRADAS, m1, pd.Timestamp("2026-12-22 15:10"), H)
-    assert r["close"].iloc[-1] == pytest.approx(160.09) and r["high"].iloc[-1] == pytest.approx(160.11)
+    r = con_vela_en_formacion(CERRADAS, m1, pd.Timestamp("2026-12-22 15:10"), H, PRECIO_JPY)
+    assert r["close"].iloc[-1] == PRECIO_JPY and r["high"].iloc[-1] == pytest.approx(160.11)
 
 
-def test_en_el_minuto_cero_no_hay_vela_parcial():
-    m1 = m1_de("2026-12-22 15:00", [1.2] * 5)
-    r = con_vela_en_formacion(CERRADAS, m1, pd.Timestamp("2026-12-22 15:00"), H)
-    assert r.equals(CERRADAS[["high", "low", "close"]])
+@pytest.mark.parametrize("cerradas,t,duracion", [
+    (None, "2026-12-22 15:00", "1h"), ("h4", "2026-12-22 12:00", "4h")])
+def test_en_el_inicio_de_la_vela_hay_una_vela_recien_abierta(cerradas, t, duracion):
+    base = CERRADAS if cerradas is None else CERRADAS_H4
+    m1 = m1_de(t, [1.2] * 5)
+    r = con_vela_en_formacion(base, m1, pd.Timestamp(t), pd.Timedelta(duracion), PRECIO)
+    assert r.iloc[:-1].equals(base[["high", "low", "close"]]) and r.index[-1] == pd.Timestamp(t)
+    assert list(r.iloc[-1]) == [PRECIO, PRECIO, PRECIO]
+
+
+def test_la_vela_en_formacion_incluye_el_precio_del_instante():
+    m1 = m1_de("2026-12-22 15:00", [1.2000] * 30)  # high 1.2002
+    r = con_vela_en_formacion(CERRADAS, m1, pd.Timestamp("2026-12-22 15:20"), H, 1.2050)
+    assert r["high"].iloc[-1] == 1.2050 and r["close"].iloc[-1] == 1.2050 and r["low"].iloc[-1] == 1.1998
+    r = con_vela_en_formacion(CERRADAS, m1, pd.Timestamp("2026-12-22 15:20"), H, 1.1950)
+    assert r["low"].iloc[-1] == 1.1950 and r["high"].iloc[-1] == 1.2002
+
+
+def test_no_mira_el_futuro():
+    m1 = m1_de("2026-12-22 15:00", [1.2000] * 30)
+    t = pd.Timestamp("2026-12-22 15:20")
+    otro = m1.copy()
+    otro.loc[t:, ["high", "low", "close"]] = [9.0, 0.1, 5.0]
+    assert con_vela_en_formacion(CERRADAS, m1, t, H, PRECIO).equals(con_vela_en_formacion(CERRADAS, otro, t, H, PRECIO))
 
 
 def test_sin_m1_en_la_hora_no_se_inventa_la_vela():
     m1 = m1_de("2026-12-22 14:00", [1.2] * 30)  # nada desde las 15:00
-    assert con_vela_en_formacion(CERRADAS, m1, pd.Timestamp("2026-12-22 15:20"), H) is None
+    assert con_vela_en_formacion(CERRADAS, m1, pd.Timestamp("2026-12-22 15:20"), H, PRECIO) is None
 
 
 def test_las_velas_que_se_pasan_como_cerradas_deben_estarlo():
     m1 = m1_de("2026-12-22 15:00", [1.2] * 30)
     sin_cerrar = velas([(1.0, 1.2, 0.9, 1.1)], "2026-12-22 15:00", "1h")
     with pytest.raises(ValueError, match="cerrada"):
-        con_vela_en_formacion(sin_cerrar, m1, pd.Timestamp("2026-12-22 15:20"), H)
+        con_vela_en_formacion(sin_cerrar, m1, pd.Timestamp("2026-12-22 15:20"), H, PRECIO)
 
 
 def arrays(df):
@@ -118,13 +140,13 @@ CERRADAS_H4 = velas([(1.0, 1.2, 0.9, 1.1), (1.1, 1.3, 1.0, 1.2)], "2026-12-22 04
 
 def test_vela_h4_en_formacion_empieza_en_el_bloque_de_cuatro_horas():
     m1 = m1_de("2026-12-22 12:00", [1.2 + 0.0001 * k for k in range(180)])
-    r = con_vela_en_formacion(CERRADAS_H4, m1, pd.Timestamp("2026-12-22 14:30"), H4)
+    r = con_vela_en_formacion(CERRADAS_H4, m1, pd.Timestamp("2026-12-22 14:30"), H4, PRECIO)
     tramo = m1.iloc[:150]  # 12:00 a 14:29
     assert r.index[-1] == pd.Timestamp("2026-12-22 12:00") and len(r) == 3
-    assert r["high"].iloc[-1] == tramo["high"].max() and r["close"].iloc[-1] == tramo["close"].iloc[-1]
+    assert r["high"].iloc[-1] == tramo["high"].max() and r["close"].iloc[-1] == PRECIO
 
 
 def test_vela_h4_en_formacion_en_un_par_jpy():
     m1 = m1_de("2026-12-22 12:00", [160.0 + 0.01 * k for k in range(180)], ancho=0.02)
-    r = con_vela_en_formacion(CERRADAS_H4, m1, pd.Timestamp("2026-12-22 14:30"), H4)
-    assert r["close"].iloc[-1] == pytest.approx(161.49) and r["low"].iloc[-1] == pytest.approx(159.98)
+    r = con_vela_en_formacion(CERRADAS_H4, m1, pd.Timestamp("2026-12-22 14:30"), H4, PRECIO_JPY)
+    assert r["close"].iloc[-1] == PRECIO_JPY and r["low"].iloc[-1] == pytest.approx(159.98)
