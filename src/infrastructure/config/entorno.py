@@ -9,7 +9,7 @@ class ConfigError(Exception):
 
 def leer_env(ruta: Path) -> dict[str, str]:
     valores = {}
-    for linea in ruta.read_text().splitlines():
+    for linea in ruta.read_text(encoding="utf-8").splitlines():
         linea = linea.strip()
         if not linea or linea.startswith("#"):
             continue

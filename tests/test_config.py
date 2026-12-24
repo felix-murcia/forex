@@ -68,8 +68,14 @@ def test_una_ruta_inexistente_no_es_valida(tmp_path):
 
 def test_leer_env_ignora_comentarios_y_quita_comillas(tmp_path):
     archivo = tmp_path / ".env"
-    archivo.write_text('# comentario\n\nA=1\nB = "dos"\nC=a=b\n')
+    archivo.write_text('# comentario\n\nA=1\nB = "dos"\nC=a=b\n', encoding="utf-8")
     assert leer_env(archivo) == {"A": "1", "B": "dos", "C": "a=b"}
+
+
+def test_leer_env_lee_utf8_aunque_el_sistema_no_lo_sea(tmp_path):
+    archivo = tmp_path / ".env"
+    archivo.write_text("# Índice de pérdidas\nA=1\n", encoding="utf-8")
+    assert leer_env(archivo) == {"A": "1"}
 
 
 def test_env_example_documenta_cada_parametro_con_un_comentario_encima():

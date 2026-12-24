@@ -16,7 +16,7 @@ def numeros_sueltos(carpeta: Path) -> list[str]:
 
 
 def test_el_detector_encuentra_un_numero_suelto(tmp_path):
-    (tmp_path / "a.py").write_text("x = 14\ny = 100\n")
+    (tmp_path / "a.py").write_text("x = 14\ny = 100\n", encoding="utf-8")
     assert numeros_sueltos(tmp_path) == ["a.py:1 14"]
 
 

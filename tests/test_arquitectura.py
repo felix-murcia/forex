@@ -34,12 +34,12 @@ def test_existen_las_tres_capas():
 
 
 def test_el_detector_encuentra_una_importacion_prohibida(tmp_path):
-    (tmp_path / "a.py").write_text("from src.infrastructure import db\n")
+    (tmp_path / "a.py").write_text("from src.infrastructure import db\n", encoding="utf-8")
     assert importaciones_prohibidas("domain", tmp_path) == ["a.py:1 importa src.infrastructure"]
 
 
 def test_el_detector_acepta_una_importacion_permitida(tmp_path):
-    (tmp_path / "a.py").write_text("import math\nfrom src.domain import pip\n")
+    (tmp_path / "a.py").write_text("import math\nfrom src.domain import pip\n", encoding="utf-8")
     assert importaciones_prohibidas("application", tmp_path) == []
 
 

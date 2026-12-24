@@ -7,7 +7,7 @@ CABECERA = "<DATE>\t<TIME>\t<OPEN>\t<HIGH>\t<LOW>\t<CLOSE>\t<TICKVOL>\t<VOL>\t<S
 
 
 def escribir(carpeta, nombre, filas):
-    (carpeta / nombre).write_text(CABECERA + "".join("\t".join(map(str, f)) + "\n" for f in filas))
+    (carpeta / nombre).write_text(CABECERA + "".join("\t".join(map(str, f)) + "\n" for f in filas), encoding="utf-8")
 
 
 def test_lee_un_csv_de_mt5(tmp_path):
