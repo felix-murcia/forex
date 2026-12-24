@@ -465,3 +465,5 @@ bróker en `trade_outcomes`; la única conversión vive en `src/domain/reloj.py`
 - Funcionalidades, fase 9 (2026-12-24): curva de equity (una foto por minuto, `source='v3'`; legacy dejó de hacerlas el
   21-12) y registro diario en `%LOCALAPPDATA%orex-v3egistro_diario.jsonl`, solo añadiendo. Prueba en seco con
   datos reales del 18, 23 y 24-12; el 23 y el 24 salen sin equity ni caída porque no hay fotos esos días.
+- Despliegue (2026-12-24, 14:54 UTC): curva de equity y registro diario. Una foto `v3` por minuto desde las 14:54; el
+  registro escribió al arrancar la línea del 23-12 (sin equity: no había fotos). `/salud` 200; `/predict` 200.

@@ -167,7 +167,7 @@ Hecho:
 
 Commit: `feat: vigilancia del EA, salud y log rotado`.
 
-## Fase 9 — Curva de equity y registro diario · HECHA (pendiente de desplegar)
+## Fase 9 — Curva de equity y registro diario · HECHA (desplegada el 2026-12-24)
 
 Decisiones de Félix (2026-12-24), que corrigen lo de abajo:
 - El registro va fuera del repositorio, sin versionar: `REGISTRO_DIARIO_RUTA` =
