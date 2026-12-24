@@ -73,7 +73,7 @@ def test_leer_env_ignora_comentarios_y_quita_comillas(tmp_path):
 
 
 def test_env_example_documenta_cada_parametro_con_un_comentario_encima():
-    lineas = EJEMPLO.read_text().splitlines()
+    lineas = EJEMPLO.read_text(encoding="utf-8").splitlines()
     for nombre in NOMBRES + NOMBRES_PROBADOR:
         pos = next(i for i, l in enumerate(lineas) if l.startswith(f"{nombre}="))
         assert pos > 0 and lineas[pos - 1].startswith("#"), nombre
