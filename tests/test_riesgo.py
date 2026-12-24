@@ -2,7 +2,7 @@ from dataclasses import replace
 
 import pytest
 
-from src.domain.riesgo import Par, ParametrosRiesgo, preparar, valor_pip_eur
+from src.domain.riesgo import Par, ParametrosRiesgo, preparar, preparar_atr, valor_pip_eur
 
 P = ParametrosRiesgo(nivel_margen_pips=3.0, comision_por_lote_eur=5.0, ganancia_min_eur=3.0,
                      sl_min_pips=10.0, sl_max_pips=50.0, sl_atr_tope=1.5,
@@ -119,3 +119,32 @@ def test_sin_spread_no_se_abre_y_se_nombra():
     import math
     assert operar(1, spread=None).motivo == "sin dato: spread"
     assert operar(1, spread=math.nan).motivo == "sin dato: spread"
+
+
+def atr_fijo(direccion=1, equity=1000.0, atr=0.0020, par=EURUSD, eur=1.10, spread=0.5, precio=1.1000, **cambios):
+    return preparar_atr(par, replace(P, **cambios), direccion, precio, equity, atr, 2.0, 2.0, eur, spread)
+
+
+def test_sl_y_tp_fijos_a_veces_el_atr():
+    op = atr_fijo(atr=0.0030)                                      # 2 ATR = 60 pips: sin topes del SL por pips
+    assert op.ok and op.sl_pips == pytest.approx(60) and op.tp_pips == pytest.approx(60)
+    assert op.precio_sl == pytest.approx(1.0940) and op.precio_tp == pytest.approx(1.1060)
+    assert op.lotes == pytest.approx(0.01 * 1000 / (60 * 10 / 1.10), abs=0.01) and op.riesgo_eur <= 10.0
+
+
+def test_con_sl_y_tp_fijos_la_venta_va_al_reves():
+    op = atr_fijo(direccion=-1)
+    assert op.ok and op.precio_sl == pytest.approx(1.1040) and op.precio_tp == pytest.approx(1.0960)
+
+
+def test_con_sl_y_tp_fijos_siguen_los_invariantes_de_dinero():
+    assert atr_fijo(equity=10.0).motivo == "riesgo_no_cabe"
+    assert atr_fijo(spread=4.5).motivo == "spread_caro"              # 10 % de 40 pips
+    assert atr_fijo(spread=None).motivo == "sin dato: spread"
+    assert atr_fijo(ganancia_min_eur=1000.0).motivo == "tp_no_paga"
+
+
+def test_con_sl_y_tp_fijos_en_un_par_jpy():
+    op = atr_fijo(par=USDJPY, atr=0.25, eur=160.0, precio=150.0)   # 2 ATR = 50 pips de 0,01
+    assert op.ok and op.sl_pips == pytest.approx(50) and op.precio_sl == pytest.approx(149.5)
+    assert op.riesgo_eur == pytest.approx(op.lotes * 50 * 1000 / 160.0)

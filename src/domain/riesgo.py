@@ -73,12 +73,25 @@ def preparar(par: Par, p: ParametrosRiesgo, direccion: int, precio: float, equit
     sl_pips = abs(precio - stop) / par.pip_size + p.nivel_margen_pips
     if not p.sl_min_pips <= sl_pips <= min(p.sl_max_pips, p.sl_atr_tope * atr_pips):
         return Operacion(False, "stop_fuera_de_topes")
+    tp_pips = abs(objetivo - precio) / par.pip_size - p.nivel_margen_pips
+    return _con_dinero(par, p, direccion, precio, equity, sl_pips, tp_pips, divisa_por_eur, spread_pips)
+
+
+def preparar_atr(par: Par, p: ParametrosRiesgo, direccion: int, precio: float, equity: float, atr: float,
+                 sl_atr: float, tp_atr: float, divisa_por_eur: float, spread_pips: Optional[float]) -> Operacion:
+    """Stop y objetivo fijos a `sl_atr` y `tp_atr` veces el ATR, sin topes del SL por pips. Lote por riesgo y los
+    mismos invariantes de dinero y de spread que `preparar`."""
+    sl_pips, tp_pips = sl_atr * atr / par.pip_size, tp_atr * atr / par.pip_size
+    return _con_dinero(par, p, direccion, precio, equity, sl_pips, tp_pips, divisa_por_eur, spread_pips)
+
+
+def _con_dinero(par: Par, p: ParametrosRiesgo, direccion: int, precio: float, equity: float, sl_pips: float,
+                tp_pips: float, divisa_por_eur: float, spread_pips: Optional[float]) -> Operacion:
+    """Spread frente al SL, lote por riesgo y contrato de dinero (I1, I2, I3)."""
     if spread_pips is None or spread_pips != spread_pips:
         return Operacion(False, "sin dato: spread")
     if spread_pips > p.spread_max_frac_sl * sl_pips:
         return Operacion(False, "spread_caro")
-    tp_pips = abs(objetivo - precio) / par.pip_size - p.nivel_margen_pips
-
     ppl = valor_pip_eur(par, divisa_por_eur)
     lotes = _lotes_por_riesgo(equity * par.riesgo_pct, sl_pips, ppl, par)
     if lotes < par.lote_paso:
