@@ -495,3 +495,7 @@ egistro_diario.jsonl`, solo añadiendo. Prueba en seco con
   por debajo de 0,20 el 34–39 % de las velas.
 - Despliegue (2026-12-24, 15:34 UTC): filtro de ADX mínimo con `ADX_MIN=0`. `/salud` 200; 15 `/predict` con 200 de
   15:35 a 15:37, sin motivos de ADX.
+- Filtro recuperado (2026-12-24, petición de Félix): `FiltroRsi`. No se compra con RSI(14) > `RSI_MAX_COMPRA=0.65` ni
+  se vende con RSI < `RSI_MIN_VENTA=0.35` (0 a 1, con la vela en formación). Vuelven `rsi()` (sin movimiento, NaN) y
+  los motivos que quitó `54eea50`; se borra `test_el_rsi_ya_no_se_configura`. Va el último, como en legacy. Sobre
+  velas H1 de 2025–2026 (EURUSD, USDCHF, GBPCAD, EURJPY) bloquea el 21–22 % de las velas con sentido.

@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.domain.indicadores import adx, atr, di, direccion_di, ema, macd_histograma, media_simple, wilder
+from src.domain.indicadores import adx, atr, di, direccion_di, ema, macd_histograma, media_simple, rsi, wilder
 
 
 def serie(valores):
@@ -115,3 +115,16 @@ def test_adx_en_tendencia_limpia_es_1_y_sin_calentamiento_falta():
 def test_adx_sin_movimiento_direccional_es_0():
     plano = serie(np.ones(40))
     assert adx(plano + 0.5, plano - 0.5, plano, 14)[-1] == 0.0
+
+
+def test_rsi_de_wilder_en_0_a_1():
+    c = serie(np.random.default_rng(5).normal(size=80).cumsum())
+    delta = c.diff()
+    ganancia, perdida = wilder(delta.clip(lower=0).to_numpy(), 14), wilder((-delta).clip(lower=0).to_numpy(), 14)
+    assert rsi(c, 14) == pytest.approx(ganancia / (ganancia + perdida), nan_ok=True)
+    assert rsi(serie(np.arange(30.0)), 14)[-1] == 1.0 and rsi(serie(-np.arange(30.0)), 14)[-1] == 0.0
+
+
+def test_rsi_sin_movimiento_o_sin_calentamiento_falta():
+    assert np.isnan(rsi(serie(np.ones(30)), 14)[-1])
+    assert np.isnan(rsi(serie(np.arange(14.0)), 14)[-1]) and not np.isnan(rsi(serie(np.arange(15.0)), 14)[-1])

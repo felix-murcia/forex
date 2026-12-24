@@ -13,7 +13,7 @@ from src.application.silencio import ParametrosSilencio
 from src.application.ordenes import ParametrosCierre, ParametrosOrden
 from src.domain.cuenta import ParametrosCuenta
 from src.domain.filtros import (Filtro, FiltroAdx, FiltroAgotamiento, FiltroCaidaSeparacionDI, FiltroHorario,
-                                FiltroSeparacionDI)
+                                FiltroRsi, FiltroSeparacionDI)
 from src.domain.lateral import FiltroLateral, SenalDesplazamiento, SenalMacdPlano, SenalSmaPlana
 from src.domain.lectura import ParametrosLectura
 from src.domain.riesgo import Par, ParametrosRiesgo
@@ -139,6 +139,8 @@ CAMPOS: dict[str, Callable[[str], object]] = {
     "DI_SEPARACION_MIN": float,
     "DI_SEPARACION_CAIDA_MAX": float,
     "ADX_MIN": float,
+    "RSI_MAX_COMPRA": float,
+    "RSI_MIN_VENTA": float,
     "EMA_PERIODO": int,
     "SPREAD_MAX_FRAC_SL": float,
     "AGOTAMIENTO_MAX_ATR": float,
@@ -264,6 +266,8 @@ class Config:
     di_separacion_min: float
     di_separacion_caida_max: float
     adx_min: float
+    rsi_max_compra: float
+    rsi_min_venta: float
     agotamiento_max_atr: float
     lateral: FiltroLateral
     riesgo: ParametrosRiesgo
@@ -324,7 +328,7 @@ class Config:
         return (self.lateral, FiltroSeparacionDI(self.di_separacion_min),
                 FiltroCaidaSeparacionDI(self.di_separacion_caida_max), FiltroAdx(self.adx_min),
                 FiltroHorario(e.hora_desde, e.hora_hasta),
-                FiltroAgotamiento(self.agotamiento_max_atr))
+                FiltroAgotamiento(self.agotamiento_max_atr), FiltroRsi(self.rsi_max_compra, self.rsi_min_venta))
 
     def parametros_cierre(self) -> ParametrosCierre:
         pips = {s: par.configuracion.par.pip_size for s, par in self.pares_ciclo().items()}
@@ -392,7 +396,7 @@ def cargar(entorno: Mapping[str, str]) -> Config:
             macd_lenta=v["MACD_LENTA"], macd_senal=v["MACD_SENAL"], sma_periodo=v["LATERAL_SMA_PERIODO"],
             ventana_horas=v["LATERAL_VENTANA_HORAS"]),
         di_separacion_min=v["DI_SEPARACION_MIN"], di_separacion_caida_max=v["DI_SEPARACION_CAIDA_MAX"],
-        adx_min=v["ADX_MIN"],
+        adx_min=v["ADX_MIN"], rsi_max_compra=v["RSI_MAX_COMPRA"], rsi_min_venta=v["RSI_MIN_VENTA"],
         agotamiento_max_atr=v["AGOTAMIENTO_MAX_ATR"],
         lateral=FiltroLateral(
             (SenalDesplazamiento(v["LATERAL_DESPLAZAMIENTO_MAX_ATR"]), SenalMacdPlano(v["LATERAL_MACD_HIST_MAX_ATR"]),

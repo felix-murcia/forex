@@ -91,3 +91,19 @@ class FiltroAgotamiento:
         if extension * c.direccion <= self.max_atr:
             return None
         return f"agotamiento: {abs(extension):.1f} ATR de la EMA (máx. {self.max_atr})"
+
+
+@dataclass(frozen=True)
+class FiltroRsi:
+    max_compra: float   # no se compra con el RSI (0 a 1) por encima: sobrecompra
+    min_venta: float    # no se vende con el RSI (0 a 1) por debajo: sobreventa
+
+    def motivo(self, c: Contexto) -> Optional[str]:
+        r = c.lectura.rsi
+        if r is None:
+            return "sin dato: RSI"
+        if c.direccion == 1 and r > self.max_compra:
+            return f"RSI {r:.2f} por encima del máximo {self.max_compra} para compra"
+        if c.direccion == -1 and r < self.min_venta:
+            return f"RSI {r:.2f} por debajo del mínimo {self.min_venta} para venta"
+        return None

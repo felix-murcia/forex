@@ -1,7 +1,7 @@
 import numpy as np
 import pandas as pd
 
-from src.domain.indicadores import adx, atr, di, ema, macd_histograma
+from src.domain.indicadores import adx, atr, di, ema, macd_histograma, rsi
 from src.domain.lectura import ParametrosLectura, leer
 
 P = ParametrosLectura(periodo_wilder=14, ema_periodo=20, macd_rapida=12, macd_lenta=26, macd_senal=9,
@@ -64,3 +64,9 @@ def test_la_lectura_trae_el_adx_de_la_ultima_vela():
     h, l, c = (v[k].to_numpy(float) for k in ("high", "low", "close"))
     assert leer(v, P).adx == float(adx(h, l, c, 14)[-1])
     assert leer(h1(ONDA[:20]), P).adx is None
+
+
+def test_la_lectura_trae_el_rsi_de_la_ultima_vela():
+    v = h1(ONDA)
+    assert leer(v, P).rsi == float(rsi(v["close"].to_numpy(float), 14)[-1])
+    assert leer(h1(ONDA[:10]), P).rsi is None

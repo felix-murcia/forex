@@ -102,6 +102,16 @@ def di(alto, bajo, cierre, periodo: int) -> tuple[np.ndarray, np.ndarray]:
     return wilder(mas, periodo) / media, wilder(menos, periodo) / media
 
 
+def rsi(cierre, periodo: int) -> np.ndarray:
+    """RSI de Wilder en [0, 1]. Sin movimiento (ni subidas ni bajadas) es un dato que falta: NaN."""
+    delta = np.concatenate(([np.nan], np.diff(np.asarray(cierre, dtype=float))))
+    ganancia, perdida = wilder(np.clip(delta, 0, None), periodo), wilder(np.clip(-delta, 0, None), periodo)
+    total = ganancia + perdida
+    salida = np.divide(ganancia, total, out=np.full(len(total), np.nan), where=total > 0)
+    salida[np.isnan(total)] = np.nan
+    return salida
+
+
 def adx(alto, bajo, cierre, periodo: int) -> np.ndarray:
     """ADX de Wilder en [0, 1]: suavizado del DX = |+DI − −DI| / (+DI + −DI). Sin movimiento direccional (los dos DI
     a 0) el DX es 0: no hay tendencia. NaN durante el calentamiento."""

@@ -107,3 +107,9 @@ def test_la_caida_de_la_separacion_llega_a_los_motivos_de_la_decision():
 def test_el_adx_minimo_llega_a_los_motivos_de_la_decision():
     motivos = [m for n in range(60, 160) for m in decidir(mercado(ONDAS[:n]), config(filtros(adx_min=1.0))).motivos]
     assert any(m.startswith("ADX ") for m in motivos)
+
+
+def test_el_rsi_llega_a_los_motivos_de_la_decision():
+    estricto = config(filtros(rsi_max_compra=0.0, rsi_min_venta=1.0))
+    motivos = [m for n in range(60, 160) for m in decidir(mercado(ONDAS[:n]), estricto).motivos]
+    assert any(m.startswith("RSI ") for m in motivos)

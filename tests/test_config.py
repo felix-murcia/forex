@@ -2,7 +2,8 @@ from pathlib import Path
 
 import pytest
 
-from src.domain.filtros import FiltroAdx, FiltroAgotamiento, FiltroCaidaSeparacionDI, FiltroHorario, FiltroSeparacionDI
+from src.domain.filtros import (FiltroAdx, FiltroAgotamiento, FiltroCaidaSeparacionDI, FiltroHorario, FiltroRsi,
+                                FiltroSeparacionDI)
 from src.domain.ruptura import ParametrosRuptura
 from src.application.noticias import ParametrosNoticias
 from src.application.silencio import ParametrosSilencio
@@ -35,7 +36,7 @@ def test_el_ejemplo_es_una_configuracion_valida(tmp_path):
 def test_los_filtros_van_en_el_orden_de_los_motivos(tmp_path):
     cfg = cargar(entorno(tmp_path))
     assert [type(f) for f in cfg.filtros_par("EURUSD")] == [
-        type(cfg.lateral), FiltroSeparacionDI, FiltroCaidaSeparacionDI, FiltroAdx, FiltroHorario, FiltroAgotamiento]
+        type(cfg.lateral), FiltroSeparacionDI, FiltroCaidaSeparacionDI, FiltroAdx, FiltroHorario, FiltroAgotamiento, FiltroRsi]
 
 
 def test_si_falta_un_parametro_no_arranca_y_dice_cual(tmp_path):
@@ -186,13 +187,6 @@ def test_temporalidad_ausente_o_desconocida(tmp_path, valor):
         e["TEMPORALIDAD"] = valor
     with pytest.raises(ConfigError, match="TEMPORALIDAD"):
         cargar(e)
-
-
-def test_el_rsi_ya_no_se_configura(tmp_path):
-    e = entorno(tmp_path)
-    for k in ("RSI_MAX_COMPRA", "RSI_MIN_VENTA"):
-        e.pop(k, None)
-    assert not any(hasattr(f, "rsi_max_compra") for f in cargar(e).filtros_par("EURUSD"))
 
 
 def test_ya_no_hay_ventana_del_gatillo(tmp_path):
@@ -365,4 +359,13 @@ def test_el_adx_minimo_es_obligatorio(tmp_path, valor):
     else:
         e["ADX_MIN"] = valor
     with pytest.raises(ConfigError, match="ADX_MIN"):
+        cargar(e)
+
+
+@pytest.mark.parametrize("nombre", ["RSI_MAX_COMPRA", "RSI_MIN_VENTA"])
+def test_el_rsi_se_configura_y_es_obligatorio(tmp_path, nombre):
+    assert filtro(cargar(entorno(tmp_path)).filtros_par("USDJPY"), FiltroRsi) == FiltroRsi(0.65, 0.35)
+    e = entorno(tmp_path)
+    del e[nombre]
+    with pytest.raises(ConfigError, match=nombre):
         cargar(e)

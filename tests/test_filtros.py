@@ -1,14 +1,14 @@
 from dataclasses import replace
 
 from src.domain.filtros import (Contexto, FiltroAdx, FiltroAgotamiento, FiltroCaidaSeparacionDI, FiltroHorario,
-                                FiltroSeparacionDI,
+                                FiltroRsi, FiltroSeparacionDI,
                                 extension_en_precio,
                                 motivos_bloqueo)
 from src.domain.lectura import Lectura
 
 BASE = Lectura(cierre=1.1, atr=0.001, mas_di=0.30, menos_di=0.10, ema=1.1, macd_hist=0.0, sma=1.1,
                sma_referencia=1.1, cierre_referencia=1.1, mas_di_cerrada=0.30, menos_di_cerrada=0.10,
-               adx=0.25)
+               adx=0.25, rsi=0.50)
 FILTROS = (FiltroSeparacionDI(0.10), FiltroHorario(9, 21), FiltroAgotamiento(1.5))
 
 
@@ -109,3 +109,17 @@ def test_adx_minimo_0_nunca_bloquea_con_dato():
 
 def test_sin_adx_no_se_abre():
     assert FiltroAdx(0.0).motivo(contexto(adx=None)) == "sin dato: ADX"
+
+
+RSI = FiltroRsi(0.65, 0.35)
+
+
+def test_no_se_compra_con_sobrecompra_ni_se_vende_con_sobreventa():
+    assert RSI.motivo(contexto(rsi=0.65)) is None and RSI.motivo(contexto(rsi=0.10)) is None
+    assert RSI.motivo(contexto(rsi=0.66)) == "RSI 0.66 por encima del máximo 0.65 para compra"
+    assert RSI.motivo(contexto(direccion=-1, rsi=0.35)) is None and RSI.motivo(contexto(direccion=-1, rsi=0.90)) is None
+    assert RSI.motivo(contexto(direccion=-1, rsi=0.34)) == "RSI 0.34 por debajo del mínimo 0.35 para venta"
+
+
+def test_sin_rsi_no_se_abre():
+    assert RSI.motivo(contexto(rsi=None)) == "sin dato: RSI"
