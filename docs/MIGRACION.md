@@ -438,3 +438,9 @@ bróker en `trade_outcomes`; la única conversión vive en `src/domain/reloj.py`
   `ERROR`. Funcionalidad nueva: legacy tampoco lo hacía y de ahí salieron las nueve huérfanas.
 - Despliegue (2026-12-24, 13:34:03 UTC): conciliación y rechazo por error del EA. `/docs` 200; los `/predict` de las 13:35
   responden 200 con los motivos de siempre; la primera conciliación no da ningún `cierre_ausente`.
+- Funcionalidades, fase 6 (2026-12-24): deslizamiento. `ai_predict_cycle` audita `bid`, `ask` y `mt5_time`; al cerrar,
+  `cotizacion_orden` los lee de la auditoría del ciclo de la orden (legacy usaba una caché en memoria que se perdía al
+  reiniciar) y se guardan `quote_*` y `slippage_pips` = |entrada − ask (compra) o bid (venta)| / pip
+  (`domain/ejecucion.py`). Sin dato, `NULL` explícito (la columna tiene `DEFAULT 0`, que ya no se usa).
+  - Base real (decisión 4): `UPDATE trade_outcomes SET slippage_pips = NULL WHERE slippage_pips = 0 AND quote_bid IS NULL`
+    → 18 filas (ids 77–94: los 17 ceros de V3 y el cierre manual de la 27). Quedan 5 ceros de legacy con cotización.

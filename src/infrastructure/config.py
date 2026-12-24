@@ -237,7 +237,8 @@ class Config:
                 FiltroAgotamiento(self.agotamiento_max_atr))
 
     def parametros_cierre(self) -> ParametrosCierre:
-        return ParametrosCierre(self.riesgo.comision_por_lote_eur, self.cierre_pnl_max_frac_equity)
+        pips = {s: par.configuracion.par.pip_size for s, par in self.pares_ciclo().items()}
+        return ParametrosCierre(self.riesgo.comision_por_lote_eur, self.cierre_pnl_max_frac_equity, pips)
 
     def parametros_ciclo(self) -> ParametrosCiclo:
         velas = {"H1": self.velas_h1, "H4": self.velas_h4}

@@ -7,6 +7,7 @@ from pathlib import Path
 import asyncpg
 import pytest
 
+from src.application.puertos import Cotizacion
 from src.infrastructure.repositorio_postgres import RepositorioPostgres
 
 URL = os.environ.get("TEST_DATABASE_URL")
@@ -107,4 +108,14 @@ def test_el_cierre_guarda_sl_tp_comision_y_precio_de_entrada():
             f = await c.fetchrow("SELECT sl_hit, tp_hit, fee, entry_price, commission FROM trade_outcomes")
         assert f["sl_hit"] is True and f["tp_hit"] is False
         assert float(f["fee"]) == -0.1 and float(f["entry_price"]) == 1.1 and float(f["commission"]) == -0.7
+    correr(prueba)
+
+
+def test_la_cotizacion_de_una_orden_sale_de_la_auditoria_de_su_ciclo():
+    async def prueba(repo, pool):
+        id_ = await repo.registrar_orden("c1", "EURUSD", "BUY", 1.1, 1.09, 1.12, 0.1)
+        assert await repo.cotizacion_orden(id_) is None
+        await repo.auditar("c1", "ai_predict_cycle", {"symbol": "EURUSD", "bid": 1.1, "ask": 1.1001, "mt5_time": 5.0})
+        assert await repo.cotizacion_orden(id_) == Cotizacion(1.1, 1.1001, 5.0)
+        assert await repo.cotizacion_orden(id_ + 1) is None
     correr(prueba)

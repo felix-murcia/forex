@@ -8,7 +8,7 @@ from src.infrastructure.api.app import crear_app
 
 TOKEN = "token-de-prueba"
 COMISION = 5.0
-CIERRE = ParametrosCierre(COMISION, 0.2)
+CIERRE = ParametrosCierre(COMISION, 0.2, {"EURUSD": 0.0001})
 CABECERA = {"X-Internal-Token": TOKEN}
 
 

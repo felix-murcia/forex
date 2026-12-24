@@ -96,13 +96,17 @@ Commit: `feat: cierre enlazado con MT5 y cuarentena de cierres inverosimiles`.
 
 Commit: `feat: conciliacion de ordenes frente a MT5`.
 
-## Fase 6 — Deslizamiento
+## Fase 6 — Deslizamiento · HECHA (pendiente de desplegar)
 
 - `ai_predict_cycle` audita también `bid`, `ask` y `mt5_time`.
 - Al cerrar, con el `cycle_id` de la orden se guardan `quote_bid`, `quote_ask`, `quote_time` y `slippage_pips`
   = |`entry_price` − ask (compra) o bid (venta)| / pip, como legacy. Se prueba con un par JPY.
 - Sin dato, `NULL` explícito, nunca el 0 por defecto.
 - Los 17 ceros de V3 pasan a `NULL` en la base real (decisión 4), con la consulta anotada en `docs/MIGRACION.md`.
+- Hecho: la cotización se lee de la auditoría del ciclo de la orden (`cotizacion_orden`), no de una caché en memoria
+  como legacy: sobrevive a un reinicio. El pip de cada par llega en `ParametrosCierre.pip_precio`.
+  - En la base: 18 filas a `NULL` (ids 77–94): los 17 ceros de V3 y el cierre manual de la orden 27 guardado hoy.
+    Los 5 ceros de legacy con cotización (ids 23, 32, 49, 61, 74) son deslizamientos medidos y se quedan.
 
 Commit: `feat: deslizamiento de cada cierre frente al precio de la decision`.
 

@@ -7,12 +7,13 @@ from falsos import ONDAS, AlertasFalsas, PuenteFalso, RepoFalso, pares
 from src.application.alertas import Nivel
 from src.application.ordenes import (Cierre, DecisionEa, ParametrosCierre, SolicitudOrden, aprobar_orden,
                                      registrar_cierre, registrar_decision_ea)
-from src.application.puertos import Posicion
+from src.application.puertos import Cotizacion, Posicion
 from src.domain.cuenta import ParametrosCuenta
 
 
 COMISION = 5.0
-CIERRE = ParametrosCierre(comision_por_lote_eur=COMISION, pnl_max_frac_equity=0.2)
+CIERRE = ParametrosCierre(comision_por_lote_eur=COMISION, pnl_max_frac_equity=0.2,
+                          pip_precio={"EURUSD": 0.0001, "USDJPY": 0.01})
 
 
 def pedir(**cambios):
@@ -226,3 +227,49 @@ def test_cualquier_otra_decision_del_ea_solo_se_audita(accion):
     repo.ordenes.append(("c1", "EURUSD", "BUY", 1.1, 1.09, 1.12, 0.1))
     decision_ea(repo, alertas, accion)
     assert repo.rechazadas == [] and alertas.avisos == [] and repo.auditoria[-1][1] == "ea_decision"
+
+
+HORA_COTIZACION = 1_766_577_000.0
+SIN_COTIZACION = {"slippage_pips": None, "quote_bid": None, "quote_ask": None, "quote_time": None}
+
+
+def con_cotizacion(bid, ask):
+    repo = RepoFalso()
+    repo.cotizaciones[1] = Cotizacion(bid, ask, HORA_COTIZACION)
+    return repo
+
+
+def test_el_deslizamiento_de_una_compra_es_contra_el_ask_de_la_decision():
+    repo = con_cotizacion(1.1000, 1.1001)
+    guardar(repo, cierre(precio_entrada=1.10013))
+    g = repo.cierres[0]
+    assert g["slippage_pips"] == pytest.approx(0.3)
+    assert (g["quote_bid"], g["quote_ask"]) == (1.1000, 1.1001)
+    assert g["quote_time"] == datetime.fromtimestamp(HORA_COTIZACION, tz=timezone.utc)     # reloj del bróker en bruto
+
+
+def test_el_deslizamiento_de_una_venta_es_contra_el_bid_y_no_tiene_signo():
+    repo = con_cotizacion(1.1000, 1.1001)
+    guardar(repo, cierre(direccion="SELL", precio_entrada=1.09998))
+    assert repo.cierres[0]["slippage_pips"] == pytest.approx(0.2)
+
+
+def test_par_jpy_el_deslizamiento_va_en_sus_pips():
+    repo = con_cotizacion(150.00, 150.01)
+    guardar(repo, cierre(simbolo="USDJPY", direccion="SELL", precio_entrada=150.02))
+    assert repo.cierres[0]["slippage_pips"] == pytest.approx(2.0)
+
+
+@pytest.mark.parametrize("cambios", [{}, {"order_db_id": None}])
+def test_sin_la_cotizacion_de_la_decision_todo_queda_null_y_no_cero(cambios):
+    repo = RepoFalso()                                   # sin cotización guardada (ciclos de antes de esta fase)
+    guardar(repo, cierre(**cambios))
+    assert {k: repo.cierres[0][k] for k in SIN_COTIZACION} == SIN_COTIZACION
+
+
+def test_sin_precio_de_entrada_o_sin_pip_del_par_no_hay_deslizamiento_pero_si_cotizacion():
+    for cambios in ({"precio_entrada": None}, {"simbolo": "GBPCAD"}):
+        repo = con_cotizacion(1.1000, 1.1001)
+        guardar(repo, cierre(**cambios))
+        g = repo.cierres[0]
+        assert g["slippage_pips"] is None and (g["quote_bid"], g["quote_ask"]) == (1.1000, 1.1001)

@@ -45,6 +45,8 @@ def test_el_ciclo_guarda_estado_y_audita_la_decision_con_el_spread():
     c, evento, datos = repo.auditoria[-1]
     assert (c, evento, datos["decision"], datos["symbol"]) == ("ciclo-1", "ai_predict_cycle", "BUY", "EURUSD")
     assert datos["spread_pips"] == pytest.approx(0.5)
+    s = pedir(n)
+    assert (datos["bid"], datos["ask"], datos["mt5_time"]) == (s.bid, s.ask, s.hora_ts)   # para el deslizamiento
 
 
 def test_la_vela_en_formacion_cuenta():

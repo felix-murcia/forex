@@ -265,6 +265,8 @@ def test_la_tolerancia_del_reloj_es_obligatoria(tmp_path):
 def test_el_limite_de_pnl_de_un_cierre_es_obligatorio_y_llega_al_cierre(tmp_path):
     p = cargar(entorno(tmp_path)).parametros_cierre()
     assert p.pnl_max_frac_equity == 0.2 and p.comision_por_lote_eur == cargar(entorno(tmp_path)).riesgo.comision_por_lote_eur
+    pares = cargar(entorno(tmp_path)).pares_ciclo()
+    assert p.pip_precio == {s: par.configuracion.par.pip_size for s, par in pares.items()}
     e = entorno(tmp_path)
     del e["CIERRE_PNL_MAX_FRAC_EQUITY"]
     with pytest.raises(ConfigError, match="CIERRE_PNL_MAX_FRAC_EQUITY"):

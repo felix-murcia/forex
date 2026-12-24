@@ -90,7 +90,7 @@ async def _responder(repo: Repositorio, id_ciclo: str, s: SolicitudCiclo, spread
                      respuesta: RespuestaCiclo, **extra) -> RespuestaCiclo:
     await repo.auditar(id_ciclo, "ai_predict_cycle", {"symbol": s.simbolo, "decision": respuesta.decision,
                                                       "reasons": respuesta.motivos, "spread_pips": spread_pips,
-                                                      **extra})
+                                                      "bid": s.bid, "ask": s.ask, "mt5_time": s.hora_ts, **extra})
     return respuesta
 
 

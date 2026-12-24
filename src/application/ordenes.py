@@ -5,8 +5,9 @@ from typing import Mapping, Optional
 
 from src.application.ciclo import ParCiclo, estado_cuenta
 from src.application.alertas import Nivel
-from src.application.puertos import Alertas, PuenteMercado, Repositorio
+from src.application.puertos import Alertas, Cotizacion, PuenteMercado, Repositorio
 from src.domain.cuenta import motivos_cuenta, pnl_inverosimil
+from src.domain.ejecucion import deslizamiento_pips
 
 DIRECCION = {"BUY": 1, "SELL": -1}
 TIPOS = tuple(DIRECCION)
@@ -103,6 +104,7 @@ class Cierre:
 class ParametrosCierre:
     comision_por_lote_eur: float   # comisión simulada: el bróker demo no la cobra
     pnl_max_frac_equity: float     # un cierre que mueve más de esta fracción del equity va a cuarentena
+    pip_precio: Mapping[str, float]   # tamaño del pip de cada par, para el deslizamiento
 
 
 def _hora(ts: float) -> datetime:
@@ -134,7 +136,7 @@ async def _registrar(repo: Repositorio, puente: PuenteMercado, alertas: Alertas,
         await _cuarentena(repo, alertas, c, equity)
         estado = "quarantined"
     else:
-        estado = "recorded" if await _guardar(repo, p.comision_por_lote_eur, c, salida) else "duplicate"
+        estado = "recorded" if await _guardar(repo, p, c, salida) else "duplicate"
     await _enlazar_orden(repo, alertas, c)
     return estado
 
@@ -160,20 +162,40 @@ async def _cuarentena(repo: Repositorio, alertas: Alertas, c: Cierre, equity: fl
                    f"cierre en cuarentena, deal {c.deal_ticket} {c.simbolo}: pnl {c.pnl} con equity {equity}")
 
 
-async def _guardar(repo: Repositorio, comision_por_lote_eur: float, c: Cierre, salida: float) -> bool:
+async def _guardar(repo: Repositorio, p: ParametrosCierre, c: Cierre, salida: float) -> bool:
     volumen = await repo.volumen_orden(c.order_db_id) if c.order_db_id is not None else None
-    simulada = (volumen or 0.0) * comision_por_lote_eur
+    simulada = (volumen or 0.0) * p.comision_por_lote_eur
     guardado = await repo.registrar_cierre(
         symbol=c.simbolo, direction=DIRECCIONES[c.direccion.upper()], entry_time=_hora(c.entrada_ts),
         exit_time=_hora(salida), pnl=c.pnl - simulada, pnl_pct=c.pnl_pct, exit_reason=c.motivo_salida,
         deal_ticket=c.deal_ticket, position_id=c.position_id, order_db_id=c.order_db_id,
         commission=c.comision - simulada, fee=c.fee, sl_hit=c.sl_hit, tp_hit=c.tp_hit,
-        entry_price=c.precio_entrada)
+        entry_price=c.precio_entrada, **await _cotizacion(repo, p, c))
     if guardado:
         await repo.auditar(str(c.deal_ticket), "trade_filled",
                            {"symbol": c.simbolo, "direction": c.direccion, "pnl": c.pnl - simulada,
                             "deal_ticket": c.deal_ticket, "position_id": c.position_id})
     return guardado
+
+
+CAMPOS_COTIZACION = ("slippage_pips", "quote_bid", "quote_ask", "quote_time")
+
+
+async def _cotizacion(repo: Repositorio, p: ParametrosCierre, c: Cierre) -> dict:
+    """Bid, ask y hora de la decisión que abrió la orden, y el deslizamiento de la entrada. Sin dato, NULL: nunca 0."""
+    q = await repo.cotizacion_orden(c.order_db_id) if c.order_db_id is not None else None
+    if q is None:
+        return dict.fromkeys(CAMPOS_COTIZACION)
+    return {"slippage_pips": _deslizamiento(p, c, q), "quote_bid": q.bid, "quote_ask": q.ask,
+            "quote_time": _hora(q.hora_s)}
+
+
+def _deslizamiento(p: ParametrosCierre, c: Cierre, q: Cotizacion) -> Optional[float]:
+    pip = p.pip_precio.get(c.simbolo)
+    if c.precio_entrada is None or pip is None:
+        return None
+    referencia = q.ask if DIRECCIONES[c.direccion.upper()] == "LONG" else q.bid
+    return deslizamiento_pips(c.precio_entrada, referencia, pip)
 
 
 async def _enlazar_orden(repo: Repositorio, alertas: Alertas, c: Cierre) -> None:

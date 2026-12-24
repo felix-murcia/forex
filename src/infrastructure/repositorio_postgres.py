@@ -8,7 +8,7 @@ from typing import Optional
 import asyncpg
 
 from src.application.ordenes import DIRECCION
-from src.application.puertos import OrdenViva
+from src.application.puertos import Cotizacion, OrdenViva
 
 CAMPOS_CIERRE = ("symbol", "direction", "entry_time", "exit_time", "pnl", "pnl_pct", "exit_reason", "deal_ticket",
                  "position_id", "order_db_id", "commission", "fee", "sl_hit", "tp_hit", "entry_price")
@@ -43,6 +43,17 @@ class RepositorioPostgres:
         filas = await self._pool.fetch(
             "UPDATE orders SET status='rejected' WHERE cycle_id=$1 AND status='pending' RETURNING id", ciclo)
         return [f["id"] for f in filas]
+
+    async def cotizacion_orden(self, id_orden) -> Optional[Cotizacion]:
+        """La que auditó `/predict` en el ciclo de la orden; None si no la hay (ciclos de antes de guardarla)."""
+        f = await self._pool.fetchrow(
+            "SELECT (a.data->>'bid')::float8 AS bid, (a.data->>'ask')::float8 AS ask, "
+            "(a.data->>'mt5_time')::float8 AS hora FROM orders o JOIN audit_log a "
+            "ON a.cycle_id = o.cycle_id AND a.event = 'ai_predict_cycle' WHERE o.id = $1 "
+            "ORDER BY a.created_at DESC LIMIT 1", id_orden)
+        if f is None or None in (f["bid"], f["ask"], f["hora"]):
+            return None
+        return Cotizacion(f["bid"], f["ask"], f["hora"])
 
     async def ordenes_abiertas(self) -> list[OrdenViva]:
         filas = await self._pool.fetch(
