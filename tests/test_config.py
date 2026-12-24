@@ -172,13 +172,10 @@ def test_adx_min_ya_no_existe(tmp_path):
     assert not hasattr(cargar(e).filtros_par("EURUSD"), "adx_min")
 
 
-def test_la_ventana_del_gatillo_es_obligatoria_y_llega_al_ciclo(tmp_path):
-    cfg = cargar(entorno(tmp_path, GATILLO_VENTANA_VELAS="4"))
-    assert all(p.configuracion.gatillo_ventana_velas == 4 for p in cfg.pares_ciclo().values())
+def test_ya_no_hay_ventana_del_gatillo(tmp_path):
     e = entorno(tmp_path)
-    del e["GATILLO_VENTANA_VELAS"]
-    with pytest.raises(ConfigError, match="GATILLO_VENTANA_VELAS"):
-        cargar(e)
+    e.pop("GATILLO_VENTANA_VELAS", None)
+    assert not hasattr(cargar(e).pares_ciclo()["EURUSD"].configuracion, "gatillo_ventana_velas")
 
 
 def test_la_separacion_de_los_di_es_un_filtro_obligatorio_y_llega_al_ciclo(tmp_path):

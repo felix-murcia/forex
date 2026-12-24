@@ -6,7 +6,7 @@ from collections import Counter
 
 import pandas as pd
 
-from src.application.decision import Configuracion, Mercado, decidir, senal
+from src.application.decision import Configuracion, Mercado, decidir, sentido
 from src.domain.cuenta import EstadoCuenta
 from src.domain.indicadores import atr, con_memoria
 from src.domain.riesgo import valor_pip_eur
@@ -78,8 +78,7 @@ class DecisorHistorico:
             return None
         velas = velas.iloc[-self._n:]
         c = self._conf
-        cerradas = len(velas) - 1                 # la última es siempre la vela en formación
-        direccion = senal(velas, cerradas, c)
+        direccion = sentido(velas, c)
         if direccion == 0:
             return None
         cambio = precio_en(self._m1_eur, t)
@@ -87,7 +86,7 @@ class DecisorHistorico:
             self.sin_dato["tipo_eur"] += 1
             return None
         precio = p.precio_apertura + (self._spread * c.par.pip_size if direccion == 1 else 0.0)
-        mercado = Mercado(velas, cerradas, t.hour, self._spread, precio, cambio, self._estado)
+        mercado = Mercado(velas, t.hour, self._spread, precio, cambio, self._estado)
         d = decidir(mercado, c)
         if d.operacion is None or not d.operacion.ok:
             return None

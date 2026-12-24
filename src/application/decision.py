@@ -1,4 +1,5 @@
-"""Decisión común: gatillo + filtros + cuenta + riesgo. La usan por igual el probador y la operativa."""
+"""Decisión común: sentido (DI dominante) + filtros + cuenta + riesgo. La usan por igual el probador y la operativa.
+No hay gatillo: cada consulta decide y solo los filtros dicen si se abre."""
 from dataclasses import dataclass
 from typing import Optional
 
@@ -6,8 +7,7 @@ import pandas as pd
 
 from src.domain.cuenta import EstadoCuenta, ParametrosCuenta, motivos_cuenta
 from src.domain.filtros import ParametrosFiltros, extension_en_precio, motivos_bloqueo
-from src.domain.gatillo import direccion_gatillo
-from src.domain.indicadores import atr, di, ema
+from src.domain.indicadores import atr, di, direccion_di, ema
 from src.domain.lateral import ParametrosLateral, es_lateral
 from src.domain.riesgo import Operacion, ParametrosRiesgo, Par, preparar
 
@@ -21,13 +21,11 @@ class Configuracion:
     lateral: ParametrosLateral
     periodo_wilder: int
     ema_periodo: int
-    gatillo_ventana_velas: int
 
 
 @dataclass(frozen=True)
 class Mercado:
     velas: pd.DataFrame         # high, low, close de la temporalidad de operar; la última puede estar en formación
-    cerradas: int               # cuántas de `velas`, desde el principio, están cerradas: el gatillo solo mira esas
     hora_broker: int
     spread_pips: Optional[float]
     precio: float               # precio de entrada (ask si compra, bid si vende)
@@ -42,15 +40,17 @@ class Decision:
     motivos: list
 
 
-def senal(velas: pd.DataFrame, cerradas: int, c: Configuracion) -> int:
-    """Gatillo con las velas cerradas: un cruce que solo existe en la vela en formación aún no cuenta."""
-    return direccion_gatillo(velas.iloc[:cerradas], c.periodo_wilder, c.gatillo_ventana_velas)
+def sentido(velas: pd.DataFrame, c: Configuracion) -> int:
+    """1 compra si +DI > −DI en la última vela (la de formación), -1 venta si −DI > +DI, 0 si empatan o falta
+    calentamiento."""
+    return int(direccion_di(velas["high"].to_numpy(float), velas["low"].to_numpy(float),
+                            velas["close"].to_numpy(float), c.periodo_wilder)[-1])
 
 
 def decidir(m: Mercado, c: Configuracion) -> Decision:
-    direccion = senal(m.velas, m.cerradas, c)
+    direccion = sentido(m.velas, c)
     if direccion == 0:
-        return Decision(0, None, ["sin señal"])
+        return Decision(0, None, ["sin dirección"])
     alto, bajo, cierre = (m.velas[k].to_numpy(float) for k in ("high", "low", "close"))
     rango = float(atr(alto, bajo, cierre, c.periodo_wilder)[-1])
     media = float(ema(cierre, c.ema_periodo)[-1])

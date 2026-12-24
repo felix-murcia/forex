@@ -75,7 +75,6 @@ def _pares(texto: str) -> dict[str, EntradaPar]:
 CAMPOS: dict[str, Callable[[str], object]] = {
     "HISTORICOS_DIR": _carpeta,
     "PERIODO_WILDER": int,
-    "GATILLO_VENTANA_VELAS": int,
     "DI_SEPARACION_MIN": float,
     "EMA_PERIODO": int,
     "SPREAD_MAX_PIPS": float,
@@ -173,7 +172,6 @@ class ParametrosProbador:
 class Config:
     historicos_dir: Path
     periodo_wilder: int
-    gatillo_ventana_velas: int
     di_separacion_min: float
     ema_periodo: int
     spread_max_pips: float
@@ -219,7 +217,7 @@ class Config:
     def pares_ciclo(self) -> dict[str, ParCiclo]:
         """Cada par del ciclo de decisión: sus parámetros de decisión, su símbolo de conversión y si está habilitado."""
         return {s: ParCiclo(Configuracion(self.par(s), self.riesgo, self.filtros_par(s), self.cuenta, self.lateral,
-                                          self.periodo_wilder, self.ema_periodo, self.gatillo_ventana_velas),
+                                          self.periodo_wilder, self.ema_periodo),
                           e.simbolo_eur, e.habilitado)
                 for s, e in self.pares.items()}
 
@@ -260,7 +258,7 @@ def cargar(entorno: Mapping[str, str]) -> Config:
     v = _leer_campos(CAMPOS, entorno)
     return Config(
         historicos_dir=v["HISTORICOS_DIR"],
-        periodo_wilder=v["PERIODO_WILDER"], gatillo_ventana_velas=v["GATILLO_VENTANA_VELAS"],
+        periodo_wilder=v["PERIODO_WILDER"],
         di_separacion_min=v["DI_SEPARACION_MIN"],
         ema_periodo=v["EMA_PERIODO"],
         spread_max_pips=v["SPREAD_MAX_PIPS"], agotamiento_max_atr=v["AGOTAMIENTO_MAX_ATR"],
