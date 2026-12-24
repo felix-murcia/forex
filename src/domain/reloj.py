@@ -27,6 +27,11 @@ def hora_broker(ahora_utc_s: float, desfase_h: int) -> pd.Timestamp:
     return pd.Timestamp(ahora_utc_s + desfase_h * HORA_S, unit="s")
 
 
+def utc_de_broker(hora_broker_ts: pd.Timestamp, desfase_h: int) -> float:
+    """Los segundos UTC de una hora del bróker (sin zona): lo inverso de `hora_broker`."""
+    return hora_broker_ts.tz_localize("UTC").timestamp() - desfase_h * HORA_S
+
+
 def _hora_semana(dia: int, hora: float) -> float:
     return dia * HORAS_DIA + hora
 

@@ -167,7 +167,20 @@ Hecho:
 
 Commit: `feat: vigilancia del EA, salud y log rotado`.
 
-## Fase 9 — Curva de equity y registro diario
+## Fase 9 — Curva de equity y registro diario · HECHA (pendiente de desplegar)
+
+Decisiones de Félix (2026-12-24), que corrigen lo de abajo:
+- El registro va fuera del repositorio, sin versionar: `REGISTRO_DIARIO_RUTA` =
+  `%LOCALAPPDATA%orex-v3egistro_diario.jsonl` (`ops/` está en `.gitignore` y V3 corre desde el checkout).
+- Una foto por minuto, como legacy: `EQUITY_FOTO_CADA_MIN=1`.
+
+Hecho:
+- Una tarea `equity` cada `EQUITY_FOTO_CADA_MIN`: `foto_equity` (fuente `v3`) y `RegistroDiario`. Al cambiar el día del
+  bróker escribe la línea de ayer si no está; los días de mercado cerrado no tienen línea; sin desfase del reloj,
+  alerta y nada. Solo ayer: un día perdido con V3 parado no se rellena.
+- Estrategia de cada cierre: `estrategia` de la auditoría del ciclo de su orden; legacy y ciclos antiguos, «sin dato».
+- Caída: (máximo de `equity_snapshots` hasta el final del día − peor foto del día) / máximo, en %.
+- Importes en céntimos y caída en centésimas.
 
 - **Curva:** tarea cada `EQUITY_FOTO_CADA_MIN` → `foto_equity(equity, balance, flotante)`, con fuente `v3`. Su
   consumidor es la caída a precio de mercado del registro diario.

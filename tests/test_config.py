@@ -12,7 +12,8 @@ EJEMPLO = Path(__file__).resolve().parent.parent / ".env.example"
 
 
 def entorno(tmp_path, **cambios):
-    return {**leer_env(EJEMPLO), "HISTORICOS_DIR": str(tmp_path), "LOG_RUTA": str(tmp_path / "v3.log"), **cambios}
+    return {**leer_env(EJEMPLO), "HISTORICOS_DIR": str(tmp_path), "LOG_RUTA": str(tmp_path / "v3.log"),
+            "REGISTRO_DIARIO_RUTA": str(tmp_path / "registro_diario.jsonl"), **cambios}
 
 
 def filtro(filtros, tipo):
@@ -331,3 +332,13 @@ def test_el_cierre_del_mercado_es_dia_y_hora_del_broker(tmp_path, valor):
 def test_la_carpeta_del_log_debe_existir(tmp_path):
     with pytest.raises(ConfigError, match="LOG_RUTA"):
         cargar(entorno(tmp_path, LOG_RUTA=str(tmp_path / "no" / "v3.log")))
+
+
+@pytest.mark.parametrize("nombre", ["EQUITY_FOTO_CADA_MIN", "REGISTRO_DIARIO_RUTA"])
+def test_la_curva_y_el_registro_diario_se_configuran(tmp_path, nombre):
+    cfg = cargar(entorno(tmp_path))
+    assert cfg.equity_foto_cada_min == 1.0 and cfg.registro_diario_ruta == tmp_path / "registro_diario.jsonl"
+    e = entorno(tmp_path)
+    del e[nombre]
+    with pytest.raises(ConfigError, match=nombre):
+        cargar(e)

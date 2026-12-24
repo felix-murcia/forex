@@ -57,8 +57,9 @@ def agrupar(df, regla):
 
 
 class PuenteFalso:
-    def __init__(self, cierres, equity=1000.0, posiciones=()):
+    def __init__(self, cierres, equity=1000.0, posiciones=(), balance=None):
         self.h1, self.equity, self.pos, self.llamadas = h1(cierres), equity, list(posiciones), []
+        self.balance = equity if balance is None else balance
 
     async def velas(self, simbolo, timeframe, cantidad):
         self.llamadas.append(("velas", simbolo, timeframe))
@@ -67,7 +68,7 @@ class PuenteFalso:
 
     async def cuenta(self):
         self.llamadas.append(("cuenta",))
-        return self.equity, self.equity
+        return self.equity, self.balance
 
     async def posiciones(self):
         self.llamadas.append(("posiciones",))
@@ -79,7 +80,8 @@ class RepoFalso:
         self.estado, self.auditoria = estado, []
         self.offset, self.offsets = offset, []
         self.confirmadas, self.vivas, self.rechazadas, self.cotizaciones = [], [], [], {}
-        self.ultimo_ciclo = None
+        self.ultimo_ciclo, self.fotos, self.consultas_equity = None, [], []
+        self.cierres_del_dia, self.equity_del_dia = {}, None
         self.ordenes, self.cierres, self.cerradas, self.volumenes, self.deals = [], [], [], {}, set()
 
     async def leer_estado_cuenta(self):
@@ -119,6 +121,16 @@ class RepoFalso:
 
     async def ping(self):
         return None
+
+    async def foto_equity(self, equity, balance, flotante):
+        self.fotos.append((equity, balance, flotante))
+
+    async def cierres_dia(self, dia):
+        return self.cierres_del_dia.get(dia, [])
+
+    async def equity_dia(self, desde_utc_s, hasta_utc_s):
+        self.consultas_equity.append((desde_utc_s, hasta_utc_s))
+        return self.equity_del_dia
 
     async def cotizacion_orden(self, id_orden):
         return self.cotizaciones.get(id_orden)

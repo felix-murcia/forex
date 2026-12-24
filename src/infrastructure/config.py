@@ -206,6 +206,8 @@ CAMPOS: dict[str, Callable[[str], object]] = {
     "LOG_RUTA": _archivo,
     "LOG_MAX_BYTES": int,
     "LOG_COPIAS": int,
+    "EQUITY_FOTO_CADA_MIN": float,
+    "REGISTRO_DIARIO_RUTA": _archivo,
     "API_HOST": str,
     "API_PORT": int,
     "INTERNAL_TOKEN": str,
@@ -291,6 +293,8 @@ class Config:
     log_ruta: Path
     log_max_bytes: int
     log_copias: int
+    equity_foto_cada_min: float
+    registro_diario_ruta: Path
     api_host: str
     api_puerto: int
     internal_token: str
@@ -409,6 +413,7 @@ def cargar(entorno: Mapping[str, str]) -> Config:
         silencio_cada_min=v["SILENCIO_CADA_MIN"], silencio_max_min=v["SILENCIO_MAX_MIN"],
         mercado_cierre=v["MERCADO_CIERRE"], mercado_apertura=v["MERCADO_APERTURA"], salud_timeout_s=v["SALUD_TIMEOUT_S"],
         log_ruta=v["LOG_RUTA"], log_max_bytes=v["LOG_MAX_BYTES"], log_copias=v["LOG_COPIAS"],
+        equity_foto_cada_min=v["EQUITY_FOTO_CADA_MIN"], registro_diario_ruta=v["REGISTRO_DIARIO_RUTA"],
         api_host=v["API_HOST"], api_puerto=v["API_PORT"],
         internal_token=v["INTERNAL_TOKEN"], database_url=v["DATABASE_URL"],
     )

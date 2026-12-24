@@ -462,3 +462,6 @@ bróker en `trade_outcomes`; la única conversión vive en `src/domain/reloj.py`
 - Despliegue (2026-12-24, 14:44 UTC): vigilancia. La acción de la tarea `forex-v3` lleva ahora la salida suelta a
   `v3.salida.log` (antes `v3.log`; disparador y `IgnoreNew` intactos). `/salud` da 200 con las cuatro comprobaciones
   en `ok`; `v3.log` lo escribe V3 en UTC con el nombre del registro; los `/predict` responden 200.
+- Funcionalidades, fase 9 (2026-12-24): curva de equity (una foto por minuto, `source='v3'`; legacy dejó de hacerlas el
+  21-12) y registro diario en `%LOCALAPPDATA%orex-v3egistro_diario.jsonl`, solo añadiendo. Prueba en seco con
+  datos reales del 18, 23 y 24-12; el 23 y el 24 salen sin equity ni caída porque no hay fotos esos días.

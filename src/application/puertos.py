@@ -6,6 +6,7 @@ from typing import Optional, Protocol
 import pandas as pd
 
 from src.domain.noticias import Evento
+from src.domain.registro_diario import CierreDia, ResumenEquity
 
 
 class Repositorio(Protocol):
@@ -27,6 +28,8 @@ class Repositorio(Protocol):
     async def ultimo_ciclo_s(self) -> Optional[float]: ...     # created_at (UTC) del último ai_predict_cycle
     async def ping(self) -> None: ...
     async def foto_equity(self, equity: float, balance: float, flotante: float) -> None: ...
+    async def cierres_dia(self, dia: date) -> list[CierreDia]: ...                # por exit_time, hora del bróker
+    async def equity_dia(self, desde_utc_s: float, hasta_utc_s: float) -> Optional[ResumenEquity]: ...
 
 
 class CalendarioNoDisponible(Exception):

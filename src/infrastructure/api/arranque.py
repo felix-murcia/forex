@@ -5,7 +5,7 @@ import sys
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable
+from typing import Awaitable, Callable
 from uuid import uuid4
 
 import asyncpg
@@ -16,6 +16,7 @@ from fastapi import FastAPI
 from src.application.alertas import AlertasLimitadas
 from src.application.conciliacion import Conciliador
 from src.application.noticias import VigiaNoticias
+from src.application.registro_diario import RegistroDiario, foto_equity
 from src.application.reloj import VigiaReloj
 from src.application.silencio import VigiaSilencio
 from src.infrastructure.alertas_log import AlertasLog
@@ -26,6 +27,7 @@ from src.infrastructure.config import Config, cargar, leer_env
 from src.infrastructure.mt5_directo import PuenteMt5Directo
 from src.infrastructure.mt5_http import PuenteMt5Http
 from src.infrastructure.registro import configurar_log
+from src.infrastructure.registro_jsonl import RegistroJsonl
 from src.infrastructure.repositorio_postgres import RepositorioPostgres
 from src.infrastructure.tareas import avisar_si_para, repetir
 
@@ -59,6 +61,7 @@ class Montaje:
     conciliar: Conciliador
     noticias: VigiaNoticias
     silencio: VigiaSilencio
+    equity: Callable[[], Awaitable[None]]      # foto de equity y, si toca, la línea del registro diario
     puente: object
     alertas: AlertasLimitadas
 
@@ -74,7 +77,13 @@ def montar(cfg: Config, pool: asyncpg.Pool) -> Montaje:
     conciliar = Conciliador(repo, puente, alertas, cfg.conciliacion_gracia_min, time.time)
     silencio = VigiaSilencio(repo, alertas, cfg.parametros_silencio(), time.time)
     anadir_salud(app, comprobaciones_salud(repo, puente, silencio), cfg.salud_timeout_s)
-    return Montaje(app, conciliar, noticias, silencio, puente, alertas)
+    registro = RegistroDiario(repo, RegistroJsonl(cfg.registro_diario_ruta), alertas,
+                              (cfg.mercado_cierre, cfg.mercado_apertura), time.time)
+
+    async def equity() -> None:
+        await foto_equity(puente, repo)
+        await registro()
+    return Montaje(app, conciliar, noticias, silencio, equity, puente, alertas)
 
 
 def app_desde_config(cfg: Config, pool: asyncpg.Pool) -> FastAPI:
@@ -93,7 +102,8 @@ async def servir(cfg: Config) -> None:
     pool = await asyncpg.create_pool(cfg.database_url)
     m = montar(cfg, pool)
     tareas = [_tarea(cfg.conciliacion_cada_min, m.conciliar, m.alertas, "conciliacion"),
-              _tarea(cfg.silencio_cada_min, m.silencio, m.alertas, "silencio")]
+              _tarea(cfg.silencio_cada_min, m.silencio, m.alertas, "silencio"),
+              _tarea(cfg.equity_foto_cada_min, m.equity, m.alertas, "equity")]
     try:
         config = uvicorn.Config(m.app, host=cfg.api_host, port=cfg.api_puerto, log_config=None)  # todo al log rotado
         await uvicorn.Server(config).serve()

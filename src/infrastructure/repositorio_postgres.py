@@ -2,13 +2,14 @@
 
 `orders.status`: `pending` = abierta en MT5, `filled` = cerrada (el resultado vive en `trade_outcomes`)."""
 import json
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from typing import Optional
 
 import asyncpg
 
 from src.application.ordenes import DIRECCION
 from src.application.puertos import Cotizacion, OrdenViva
+from src.domain.registro_diario import CierreDia, ResumenEquity
 
 CAMPOS_CIERRE = ("symbol", "direction", "entry_time", "exit_time", "pnl", "pnl_pct", "exit_reason", "deal_ticket",
                  "position_id", "order_db_id", "commission", "fee", "sl_hit", "tp_hit", "entry_price",
@@ -104,5 +105,27 @@ class RepositorioPostgres:
         await self._pool.fetchval("SELECT 1")
 
     async def foto_equity(self, equity, balance, flotante) -> None:
-        await self._pool.execute("INSERT INTO equity_snapshots (equity, balance, floating) VALUES ($1,$2,$3)",
-                                 equity, balance, flotante)
+        await self._pool.execute(
+            "INSERT INTO equity_snapshots (equity, balance, floating, source) VALUES ($1,$2,$3,'v3')",
+            equity, balance, flotante)
+
+    async def cierres_dia(self, dia) -> list[CierreDia]:
+        """`exit_time` lleva la hora del bróker en bruto: el día del bróker es su fecha tal cual."""
+        inicio = datetime(dia.year, dia.month, dia.day, tzinfo=timezone.utc)
+        filas = await self._pool.fetch(
+            "SELECT t.symbol, t.pnl, a.data->>'estrategia' AS estrategia FROM trade_outcomes t "
+            "LEFT JOIN orders o ON o.id = t.order_db_id "
+            "LEFT JOIN audit_log a ON a.cycle_id = o.cycle_id AND a.event = 'ai_predict_cycle' "
+            "WHERE t.exit_time >= $1 AND t.exit_time < $2 ORDER BY t.exit_time", inicio, inicio + timedelta(days=1))
+        return [CierreDia(f["symbol"], float(f["pnl"]), f["estrategia"]) for f in filas]
+
+    async def equity_dia(self, desde_utc_s, hasta_utc_s) -> Optional[ResumenEquity]:
+        desde = datetime.fromtimestamp(desde_utc_s, tz=timezone.utc)
+        hasta = datetime.fromtimestamp(hasta_utc_s, tz=timezone.utc)
+        f = await self._pool.fetchrow(
+            "SELECT (SELECT equity FROM equity_snapshots WHERE ts >= $1 AND ts < $2 ORDER BY ts DESC LIMIT 1) AS final, "
+            "(SELECT min(equity) FROM equity_snapshots WHERE ts >= $1 AND ts < $2) AS minima, "
+            "(SELECT max(equity) FROM equity_snapshots WHERE ts < $2) AS maxima", desde, hasta)
+        if f["final"] is None:
+            return None
+        return ResumenEquity(float(f["final"]), float(f["minima"]), float(f["maxima"]))

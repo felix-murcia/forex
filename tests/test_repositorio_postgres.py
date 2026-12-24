@@ -74,6 +74,7 @@ def test_auditoria_y_foto_de_equity():
         async with pool.acquire() as c:
             assert await c.fetchval("SELECT data->>'symbol' FROM audit_log WHERE cycle_id='c1'") == "EURUSD"
             assert float(await c.fetchval("SELECT equity FROM equity_snapshots")) == 1000.0
+            assert await c.fetchval("SELECT source FROM equity_snapshots") == "v3"
     correr(prueba)
 
 

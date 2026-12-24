@@ -85,3 +85,8 @@ def test_el_montaje_da_la_vigilancia_del_silencio_y_la_ruta_de_salud(tmp_path):
     from src.infrastructure.api.arranque import montar
     m = montar(cargar(entorno(tmp_path)), pool=None)
     assert isinstance(m.silencio, VigiaSilencio) and "/salud" in {getattr(r, "path", None) for r in m.app.routes}
+
+
+def test_el_montaje_da_la_tarea_de_equity_y_registro(tmp_path):
+    from src.infrastructure.api.arranque import montar
+    assert callable(montar(cargar(entorno(tmp_path)), pool=None).equity)
