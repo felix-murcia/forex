@@ -520,3 +520,6 @@ egistro_diario.jsonl`, solo añadiendo. Prueba en seco con
   `crear_app`. Solo quedan en `test_complejidad` las excepciones de `config.py` (fase 6).
 - Refactor, fase 6 (2026-12-24): `src/infrastructure/config/` con `entorno`, `campos` y `montaje`; sin excepciones en
   `test_complejidad`.
+- Despliegue (2026-12-24, 16:19 UTC): refactor fases 4, 5 y 6 juntas. `/salud` 200; 15 `/predict` con 200 de 16:20 a
+  16:22, sin respuestas distintas de 200; motivos de HOLD como antes. Sigue sin `/v1/orders/prepare` con el código
+  nuevo: se comprueba con la próxima orden.

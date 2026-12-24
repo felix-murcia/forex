@@ -121,7 +121,7 @@ Hecho como abajo, con estos cambios para cumplir el límite de 5 argumentos (las
 
 Commit: `refactor: objetos de parametros en riesgo, simulador, probador y repositorio`.
 
-## Fase 4 — Ciclo dividido y puertos segregados · HECHA (pendiente de desplegar)
+## Fase 4 — Ciclo dividido y puertos segregados · HECHA (desplegada el 2026-12-24)
 
 Hecho como abajo, con estos detalles:
 - `Ciclo(repo, puente, noticias, pares, p)`: las noticias también van al constructor. Una `_Consulta(id_ciclo, s,
@@ -153,7 +153,7 @@ Hecho como abajo, con estos detalles:
 
 Commit: `refactor: ciclo en pasos de una tarea y puertos segregados`.
 
-## Fase 5 — Bajar la complejidad · HECHA (pendiente de desplegar)
+## Fase 5 — Bajar la complejidad · HECHA (desplegada el 2026-12-24)
 
 Hecho como abajo, con estos detalles:
 - Simulador: `_resolver(barras, k, _Abierta(orden, entrada), costes)` con `_extremos` y `_parada_asegurada`;
@@ -177,7 +177,7 @@ Hecho como abajo, con estos detalles:
 
 Commit: `refactor: menos complejidad en simulador, cierres, api y cuenta`.
 
-## Fase 6 — Configuración separada y despliegue · HECHA
+## Fase 6 — Configuración separada y despliegue · HECHA (desplegada el 2026-12-24)
 
 Hecho como abajo, con estos detalles:
 - `leer_campos` pasa a pública: la usa `montaje`.
