@@ -141,13 +141,18 @@ Commit: `refactor: menos complejidad en simulador, cierres, api y cuenta`.
 
 Commit: `refactor: configuracion separada en lectura, campos y montaje`.
 
-## Decisiones pendientes de Félix
+## Fase 0 — Quitar lo que no debe usarse
 
-Hay código sin consumidor, que choca con la regla «nada se migra sin consumidor». No entra en las fases hasta que
-Félix decida:
-- Métodos del repositorio que solo usan su adaptador y sus tests: `confirmar_orden`, `ordenes_abiertas`,
-  `leer_offset_reloj`, `guardar_offset_reloj` y `foto_equity`.
-- `simulador.simular`: solo lo usan los tests; el probador usa `simular_puntos`.
+- `Repositorio.foto_equity` y su adaptador: ninguna regla de V3 lee `equity_snapshots`. La caída usa
+  `risk_account_state` y la curva sale de `trade_outcomes`. La tabla y sus filas no se tocan.
+- `simulador.simular` y `simulador.puntos_h1`: deciden solo al cierre de cada H1, el modelo de antes. El probador decide
+  en cada minuto con `simular_puntos`. Sus tests pasan a usar `simular_puntos`.
+
+Commit: `refactor: fuera foto_equity, simular y puntos_h1 (sin consumidor)`.
+
+`confirmar_orden`, `ordenes_abiertas`, `leer_offset_reloj` y `guardar_offset_reloj` **sí deberían usarse**: son la
+conciliación de órdenes y la conversión de la hora del bróker que exige `CLAUDE.md`. Van en su propio plan, porque
+cambian el comportamiento y este plan no lo cambia. Hasta entonces se quedan.
 
 ## Fuera de alcance
 
