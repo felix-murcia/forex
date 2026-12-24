@@ -90,7 +90,7 @@ def test_la_caida_desde_el_maximo_guardado_rechaza_sin_cambiar_el_estado():
 def cierre(**cambios):
     base = dict(simbolo="EURUSD", direccion="BUY", entrada_ts=1000.0, salida_ts=2000.0, pnl=10.0, pnl_pct=1.0,
                 motivo_salida="tp", sl_hit=False, tp_hit=True, deal_ticket=5, position_id=6, order_db_id=1,
-                precio_entrada=1.1, comision=-0.5, fee=0.0, orden_mt5=None)
+                precio_entrada=1.1, comision=-0.5, fee=0.0, orden_mt5=None, magic_match=True, magic_apertura=90001)
     return Cierre(**{**base, **cambios})
 
 
@@ -333,3 +333,37 @@ def test_una_orden_ya_cerrada_no_cuenta_como_duplicada():
     assert aprobar(repo, pedir(ciclo="c0")).aprobada
     repo.cerradas.append(1)
     assert aprobar(repo, pedir(ciclo="c1")).aprobada
+
+
+def manuales(repo):
+    return [(ciclo, datos) for ciclo, evento, datos in repo.auditoria if evento == "cierre_manual"]
+
+
+def test_una_posicion_que_no_abrio_el_ea_se_guarda_y_queda_marcada_como_manual():
+    repo = RepoFalso()
+    assert guardar(repo, cierre(magic_match=False, magic_apertura=0, order_db_id=None)) == "recorded"
+    assert len(repo.cierres) == 1                                               # decisión 3: se registra
+    (ciclo, datos), = manuales(repo)
+    assert ciclo == "5" and datos["deal_ticket"] == 5 and datos["motivos"] == ["apertura ajena"]
+    assert (datos["magic_match"], datos["opening_magic"]) == (False, 0)
+
+
+def test_una_posicion_del_ea_cerrada_a_mano_tambien_queda_marcada():
+    repo = RepoFalso()
+    guardar(repo, cierre(motivo_salida="manual", tp_hit=False))
+    (_, datos), = manuales(repo)
+    assert datos["motivos"] == ["cerrada a mano"] and datos["order_db_id"] == 1
+
+
+def test_un_cierre_normal_o_sin_magic_informado_no_se_marca():
+    for cambios in ({}, {"magic_match": None, "magic_apertura": None}):
+        repo = RepoFalso()
+        guardar(repo, cierre(**cambios))
+        assert manuales(repo) == []
+
+
+def test_el_reintento_del_ea_no_marca_dos_veces():
+    repo = RepoFalso()
+    guardar(repo, cierre(magic_match=False))
+    assert guardar(repo, cierre(magic_match=False)) == "duplicate"
+    assert len(manuales(repo)) == 1

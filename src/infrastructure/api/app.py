@@ -47,6 +47,8 @@ class PeticionCierre(BaseModel):
     commission: Optional[float] = None
     fee: Optional[float] = None
     opening_order_ticket: Optional[int] = None
+    magic_match: Optional[bool] = None
+    opening_magic: Optional[int] = None
 
 
 class PeticionDecisionEa(BaseModel):
@@ -88,7 +90,7 @@ def crear_app(repo: Repositorio, puente: PuenteMercado, alertas: Alertas, vigia_
     async def filled(q: PeticionCierre) -> dict:
         cierre = Cierre(q.symbol, q.direction, q.entry_time, q.exit_time, q.pnl, q.pnl_pct, q.exit_reason,
                         q.sl_hit, q.tp_hit, q.deal_ticket, q.position_id, q.order_db_id, q.entry_price,
-                        q.commission or 0.0, q.fee or 0.0, q.opening_order_ticket)
+                        q.commission or 0.0, q.fee or 0.0, q.opening_order_ticket, q.magic_match, q.opening_magic)
         try:
             return {"status": await registrar_cierre(repo, puente, alertas, p_cierre, cierre)}
         except ValueError as error:

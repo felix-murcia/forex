@@ -185,3 +185,10 @@ def test_con_la_base_caida_el_cierre_no_responde_200_y_el_ea_lo_conserva():
     cuerpo = {"symbol": "EURUSD", "entry_time": 1000, "exit_time": 2000, "pnl": 1.0, "pnl_pct": 0.1,
               "direction": "BUY", "sl_hit": False, "tp_hit": True, "exit_reason": "tp", "deal_ticket": 9}
     assert c.post("/api/v1/ai/trade/filled", json=cuerpo, headers=CABECERA).status_code == 500
+
+
+def test_el_cierre_acepta_el_magic_y_marca_el_manual():
+    c, repo = cliente()
+    cuerpo = {**FILLED, "deal_ticket": 31, "magic_match": False, "opening_magic": 0}
+    assert c.post("/api/v1/ai/trade/filled", json=cuerpo, headers=CABECERA).status_code == 200
+    assert [d["deal_ticket"] for _, e, d in repo.auditoria if e == "cierre_manual"] == [31]

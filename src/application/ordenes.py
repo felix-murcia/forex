@@ -121,6 +121,8 @@ class Cierre:
     comision: float
     fee: float
     orden_mt5: Optional[int]   # ticket de MT5 de la orden de apertura
+    magic_match: Optional[bool]       # el EA dice si la apertura lleva su magic; None si no lo informa
+    magic_apertura: Optional[int]     # magic del deal de apertura, tal cual
 
 
 @dataclass(frozen=True)
@@ -161,7 +163,23 @@ async def _registrar(repo: Repositorio, puente: PuenteMercado, alertas: Alertas,
     else:
         estado = "recorded" if await _guardar(repo, p, c, salida) else "duplicate"
     await _enlazar_orden(repo, alertas, c)
+    await _marcar_manual(repo, c, estado)
     return estado
+
+
+def motivos_manual(c: Cierre) -> list[str]:
+    """Por qué un cierre es manual: la posición no la abrió el EA, o el EA la abrió y se cerró a mano."""
+    return [m for m, si in (("apertura ajena", c.magic_match is False), ("cerrada a mano", c.motivo_salida == "manual"))
+            if si]
+
+
+async def _marcar_manual(repo: Repositorio, c: Cierre, estado: str) -> None:
+    """Decisión 3: se guarda como cualquier cierre y queda marcado con `cierre_manual`, una vez (no en el reintento)."""
+    motivos = motivos_manual(c)
+    if estado == "recorded" and motivos:
+        await repo.auditar(str(c.deal_ticket), "cierre_manual",
+                           {"symbol": c.simbolo, "deal_ticket": c.deal_ticket, "order_db_id": c.order_db_id,
+                            "motivos": motivos, "magic_match": c.magic_match, "opening_magic": c.magic_apertura})
 
 
 def _salida_valida(c: Cierre) -> float:

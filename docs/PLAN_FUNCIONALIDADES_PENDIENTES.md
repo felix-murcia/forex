@@ -213,7 +213,16 @@ Hecho, con dos cambios sobre lo de abajo:
 
 Commit: `feat: validaciones de precio y duplicado al aprobar la orden`.
 
-## Fase 11 — Cierres manuales
+## Fase 11 — Cierres manuales · HECHA (pendiente de desplegar)
+
+Hecho, con un cambio sobre lo de abajo:
+- Se usa el `magic_match` que ya calcula el EA contra su `MagicNumber`, no el magic copiado al `.env`: el número
+  vive en un solo sitio. `opening_magic` se guarda tal cual en el evento.
+- Dos motivos, que pueden ir juntos: «apertura ajena» (`magic_match` false) y «cerrada a mano» (`exit_reason`
+  `manual`: posición del EA cerrada desde el terminal). Sin `magic_match` informado no se presupone nada.
+- El evento se escribe solo si el cierre se guarda de verdad; el reintento del EA (duplicado) no lo repite.
+- Fuera de alcance: `exit_reason` `manual` es lo que pone el EA para todo lo que no es SL, TP ni experto (también
+  un stop-out); y `Posicion` no trae el magic, así que una posición ajena abierta cuenta en la conciliación.
 
 - `PeticionCierre` acepta `magic_match` y `opening_magic`.
 - Un cierre manual (`opening_magic` distinto del magic del EA) se registra en `trade_outcomes` como cualquier otro
