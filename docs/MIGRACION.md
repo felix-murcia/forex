@@ -321,3 +321,24 @@ Detalle en `docs/PLAN_MEJORA_SISTEMA_V3.md`.
 - Tras el v3 (2026-12-23): `AGOTAMIENTO_MAX_ATR` de 1,5 a 2,5. Con el gatillo por separación de los DI, la
   distancia a favor a la EMA20 en el gatillo tiene mediana ~1,7 ATR: con 1,5 el agotamiento bloqueaba el 58–64 % de
   los gatillos (47–58 % como único motivo); con 2,5 bloquea el ~18 % más extendido.
+
+## Plan sin gatillo (2026-12-24)
+
+Detalle en `docs/PLAN_SIN_GATILLO.md`. El cruce de DI acertaba un 49,6 % (+1 ATR antes que −1 ATR, 2015–2026) frente
+a un 49,3 % al azar, y ningún otro gatillo probado cubría los costes con varias operaciones al día. Decisión de Félix
+(cuenta demo): sin gatillo; cada consulta del EA decide y solo los filtros dicen si se abre. Sin medir con el
+probador.
+- Fase 1: la separación de los DI pasa a filtro, con la vela en formación (`GATILLO_DI_SEPARACION_MIN` →
+  `DI_SEPARACION_MIN`).
+- Fase 2: fuera el gatillo; el sentido es el DI dominante en la vela en formación. Fuera `GATILLO_VENTANA_VELAS`,
+  `Mercado.cerradas` y `velas_cerradas`. Motivo sin sentido: «sin dirección».
+- Fase 3: lateral sin Bollinger (se cumplía en el 76–77 % de las velas), «2 de 3». Fuera `BOLLINGER_PERIODO`,
+  `BOLLINGER_DESVIACIONES` y `LATERAL_BB_POS_MAX`.
+- Fase 4: histograma del MACD del lateral en ATR (`LATERAL_MACD_HIST_MAX_ATR=0.15`; sobre el precio la señal iba del
+  52 % al 68 % según el par).
+- Fase 5: `DI_SEPARACION_MIN=0.05` (con 0,10 bloqueaba el 53–57 % de las velas; con 0,05, el 28–31 %).
+- Fase 6: spread máximo como fracción del SL (`SPREAD_MAX_FRAC_SL=0.10`, sustituye a `SPREAD_MAX_PIPS`); se comprueba
+  en `preparar`, tras el SL (motivo `spread_caro`).
+- Fase 7: desplegado a las 12:12 (`master` en `089d70c`, `.env` actualizado por Claude con permiso de Félix,
+  `forex-v3` reiniciado, `/docs` 200). Primer ciclo (12:13): GBPCAD BUY; EURUSD y USDCHF «mercado lateral»,
+  USDJPY «separación DI 0.04 <= 0.05», AUDNZD lateral, separación y fuera de horario.

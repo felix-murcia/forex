@@ -2,7 +2,7 @@
 
 Rama `plan-sin-gatillo`, un commit por fase. Fecha: 2026-12-24. Sigue a `docs/PLAN_MEJORA_SISTEMA_V3.md`.
 
-**Estado:** pendiente.
+**Estado:** fases 1 a 7 hechas; desplegado el 2026-12-24.
 
 ## Punto de partida
 
