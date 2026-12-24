@@ -7,6 +7,9 @@ from typing import Optional
 
 import asyncpg
 
+from src.application.ordenes import DIRECCION
+from src.application.puertos import OrdenViva
+
 CAMPOS_CIERRE = ("symbol", "direction", "entry_time", "exit_time", "pnl", "pnl_pct", "exit_reason", "deal_ticket",
                  "position_id", "order_db_id", "commission", "fee", "sl_hit", "tp_hit", "entry_price")
 
@@ -36,9 +39,11 @@ class RepositorioPostgres:
     async def cerrar_orden(self, id_orden) -> None:
         await self._pool.execute("UPDATE orders SET status='filled' WHERE id=$1", id_orden)
 
-    async def ordenes_abiertas(self) -> list[dict]:
-        filas = await self._pool.fetch("SELECT * FROM orders WHERE status='pending' ORDER BY id")
-        return [dict(f) for f in filas]
+    async def ordenes_abiertas(self) -> list[OrdenViva]:
+        filas = await self._pool.fetch(
+            "SELECT id, cycle_id, symbol, type, created_at FROM orders WHERE status='pending' ORDER BY id")
+        return [OrdenViva(f["id"], f["cycle_id"], f["symbol"], DIRECCION[f["type"]], f["created_at"].timestamp())
+                for f in filas]
 
     async def registrar_cierre(self, **cierre) -> bool:
         """True si se guardó; False si ese `deal_ticket` ya estaba (el EA reintenta)."""

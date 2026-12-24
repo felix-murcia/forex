@@ -427,3 +427,7 @@ bróker en `trade_outcomes`; la única conversión vive en `src/domain/reloj.py`
 - Despliegue (2026-12-24, 13:22:40 UTC): funcionalidades fase 4. `/docs` 200; los 5 `/predict` de las 13:23 responden 200
   sin alertas y con los motivos de siempre. El enlace del cierre se comprueba con el próximo cierre real (EURUSD, USDCHF
   y GBPCAD siguen abiertas): `orders.mt5_order_id` y `mt5_position_id` deben quedar rellenos.
+- Funcionalidades, fase 5 (2026-12-24): conciliación (nueva; legacy no la tenía). `Conciliador` cada
+  `CONCILIACION_CADA_MIN` = 5 con gracia `CONCILIACION_GRACIA_MIN` = 10; cuenta por par y sentido y señala las órdenes
+  `pending` más antiguas que sobran como `cierre_ausente` (audit_log y alerta `CRITICO`), sin cerrarlas.
+  `ordenes_abiertas` devuelve `OrdenViva`. Prueba en seco con datos reales: las 10 huérfanas del 1 de diciembre.

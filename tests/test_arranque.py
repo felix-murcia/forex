@@ -65,3 +65,10 @@ def test_las_alertas_van_al_log_de_alertas_y_limitadas(tmp_path, caplog):
         alertas.avisar(Nivel.ERROR, "ciclo", "x")
         alertas.avisar(Nivel.ERROR, "ciclo", "x")
     assert [r.getMessage() for r in caplog.records if r.name == "alertas"] == ["ciclo: x"]
+
+
+def test_el_montaje_da_la_app_y_la_conciliacion_con_el_mismo_puente(tmp_path):
+    from src.application.conciliacion import Conciliador
+    from src.infrastructure.api.arranque import montar
+    m = montar(cargar(entorno(tmp_path)), pool=None)
+    assert isinstance(m.conciliar, Conciliador) and m.conciliar._puente is m.puente

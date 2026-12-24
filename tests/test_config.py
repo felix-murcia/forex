@@ -269,3 +269,13 @@ def test_el_limite_de_pnl_de_un_cierre_es_obligatorio_y_llega_al_cierre(tmp_path
     del e["CIERRE_PNL_MAX_FRAC_EQUITY"]
     with pytest.raises(ConfigError, match="CIERRE_PNL_MAX_FRAC_EQUITY"):
         cargar(e)
+
+
+@pytest.mark.parametrize("nombre", ["CONCILIACION_CADA_MIN", "CONCILIACION_GRACIA_MIN"])
+def test_la_conciliacion_se_configura_entera(tmp_path, nombre):
+    cfg = cargar(entorno(tmp_path))
+    assert (cfg.conciliacion_cada_min, cfg.conciliacion_gracia_min) == (5.0, 10.0)
+    e = entorno(tmp_path)
+    del e[nombre]
+    with pytest.raises(ConfigError, match=nombre):
+        cargar(e)

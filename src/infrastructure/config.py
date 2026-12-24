@@ -145,6 +145,8 @@ CAMPOS: dict[str, Callable[[str], object]] = {
     "ALERTA_VENTANA_S": float,
     "RELOJ_TOLERANCIA_MIN": float,
     "CIERRE_PNL_MAX_FRAC_EQUITY": float,
+    "CONCILIACION_CADA_MIN": float,
+    "CONCILIACION_GRACIA_MIN": float,
     "API_HOST": str,
     "API_PORT": int,
     "INTERNAL_TOKEN": str,
@@ -214,6 +216,8 @@ class Config:
     alerta_ventana_s: float
     reloj_tolerancia_min: float
     cierre_pnl_max_frac_equity: float
+    conciliacion_cada_min: float
+    conciliacion_gracia_min: float
     api_host: str
     api_puerto: int
     internal_token: str
@@ -317,6 +321,7 @@ def cargar(entorno: Mapping[str, str]) -> Config:
         pares=v["PAIRS"], mt5_puente=v["MT5_PUENTE"], mt5_http_url=v["MT5_HTTP_URL"], mt5_http_timeout_s=v["MT5_HTTP_TIMEOUT_S"],
         alerta_ventana_s=v["ALERTA_VENTANA_S"], reloj_tolerancia_min=v["RELOJ_TOLERANCIA_MIN"],
         cierre_pnl_max_frac_equity=v["CIERRE_PNL_MAX_FRAC_EQUITY"],
+        conciliacion_cada_min=v["CONCILIACION_CADA_MIN"], conciliacion_gracia_min=v["CONCILIACION_GRACIA_MIN"],
         api_host=v["API_HOST"], api_puerto=v["API_PORT"],
         internal_token=v["INTERNAL_TOKEN"], database_url=v["DATABASE_URL"],
     )

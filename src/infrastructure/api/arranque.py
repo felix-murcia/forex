@@ -3,15 +3,18 @@ import asyncio
 import logging
 import sys
 import time
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 from uuid import uuid4
 
 import asyncpg
+import pandas as pd
 import uvicorn
 from fastapi import FastAPI
 
 from src.application.alertas import AlertasLimitadas
+from src.application.conciliacion import Conciliador
 from src.application.reloj import VigiaReloj
 from src.infrastructure.alertas_log import AlertasLog
 from src.infrastructure.api.app import crear_app
@@ -19,6 +22,7 @@ from src.infrastructure.config import Config, cargar, leer_env
 from src.infrastructure.mt5_directo import PuenteMt5Directo
 from src.infrastructure.mt5_http import PuenteMt5Http
 from src.infrastructure.repositorio_postgres import RepositorioPostgres
+from src.infrastructure.tareas import avisar_si_para, repetir
 
 
 def _importar_mt5():
@@ -50,19 +54,38 @@ def crear_alertas(cfg: Config) -> AlertasLimitadas:
     return AlertasLimitadas(AlertasLog(logger), cfg.alerta_ventana_s, time.monotonic)
 
 
+@dataclass(frozen=True)
+class Montaje:
+    app: FastAPI
+    conciliar: Conciliador
+    puente: object
+    alertas: AlertasLimitadas
+
+
+def montar(cfg: Config, pool: asyncpg.Pool) -> Montaje:
+    """Un solo repositorio, un solo puente y unas solas alertas para la API y las tareas periódicas."""
+    repo, alertas, puente = RepositorioPostgres(pool), crear_alertas(cfg), crear_puente(cfg)
+    app = crear_app(repo, puente, alertas, VigiaReloj(repo, alertas, cfg.reloj_tolerancia_min, time.time),
+                    cfg.pares_ciclo(), cfg.parametros_ciclo(), cfg.parametros_cierre(),
+                    cfg.internal_token, lambda: uuid4().hex)
+    return Montaje(app, Conciliador(repo, puente, alertas, cfg.conciliacion_gracia_min, time.time), puente, alertas)
+
+
 def app_desde_config(cfg: Config, pool: asyncpg.Pool) -> FastAPI:
-    repo, alertas = RepositorioPostgres(pool), crear_alertas(cfg)
-    return crear_app(repo, crear_puente(cfg), alertas, VigiaReloj(repo, alertas, cfg.reloj_tolerancia_min, time.time),
-                     cfg.pares_ciclo(), cfg.parametros_ciclo(), cfg.parametros_cierre(),
-                     cfg.internal_token, lambda: uuid4().hex)
+    return montar(cfg, pool).app
 
 
 async def servir(cfg: Config) -> None:
     pool = await asyncpg.create_pool(cfg.database_url)
+    m = montar(cfg, pool)
+    cada_s = pd.Timedelta(minutes=cfg.conciliacion_cada_min).total_seconds()
+    conciliacion = asyncio.create_task(repetir(cada_s, m.conciliar, m.alertas, "conciliacion"))
+    conciliacion.add_done_callback(avisar_si_para(m.alertas, "conciliacion"))
     try:
-        servidor = uvicorn.Server(uvicorn.Config(app_desde_config(cfg, pool), host=cfg.api_host, port=cfg.api_puerto))
+        servidor = uvicorn.Server(uvicorn.Config(m.app, host=cfg.api_host, port=cfg.api_puerto))
         await servidor.serve()
     finally:
+        conciliacion.cancel()
         await pool.close()
 
 

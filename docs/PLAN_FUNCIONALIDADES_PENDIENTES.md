@@ -74,12 +74,16 @@ Commit: `feat: desfase del reloj del broker detectado y guardado`.
 
 Commit: `feat: cierre enlazado con MT5 y cuarentena de cierres inverosimiles`.
 
-## Fase 5 — Conciliación
+## Fase 5 — Conciliación · HECHA (pendiente de desplegar)
 
-- Caso de uso `conciliar`: cada orden `pending` con más de `CONCILIACION_GRACIA_MIN` minutos y sin posición abierta en
-  MT5 (por ticket o, si no lo hay, por par) es un **cierre ausente**. Se audita `cierre_ausente` y alerta `CRITICO`.
-  No se marca como cerrada.
-- Tarea periódica cada `CONCILIACION_CADA_MIN`.
+- `application/conciliacion.py`, `Conciliador`: por par y sentido, si hay más órdenes `pending` que posiciones abiertas
+  en MT5, sobran las más antiguas; las de más de `CONCILIACION_GRACIA_MIN` minutos son **cierres ausentes**. Se audita
+  `cierre_ausente` y alerta `CRITICO`, una vez por orden y arranque. No se marca como cerrada.
+  - Corregido: no se casa por ticket (las órdenes pendientes aún no lo tienen) y no basta con «hay una posición del
+    par»: la 18 y la 19 (EURUSD compra) quedaban tapadas por la 103.
+- `infrastructure/tareas.py`: tarea periódica cada `CONCILIACION_CADA_MIN`. Un fallo pasajero de MT5 o de la base se
+  alerta `ERROR` y sigue; cualquier otro error la para con alerta `CRITICO`.
+- Prueba en seco (2026-12-24) con la base y MT5 reales: salen justo las 10 huérfanas (18–27); 100, 102 y 103 no.
 - Las 10 huérfanas del 1 de diciembre se revisan en el historial de MT5 (¿se ejecutaron?) y se resuelven con Félix.
 - `.env`: `CONCILIACION_CADA_MIN` y `CONCILIACION_GRACIA_MIN`.
 
