@@ -512,3 +512,5 @@ egistro_diario.jsonl`, solo añadiendo. Prueba en seco con
 - Refactor, fase 3 (2026-12-24): objetos de parámetros en riesgo (`Entrada`, `Cuenta`, `Niveles`, `Distancias`),
   niveles (`Busqueda`), simulador (`Costes`), probador (`DatosHistoricos`, `ParametrosPrueba`, `ContextoOrden`), CLI
   (`Prueba`) y repositorio (`OrdenNueva`). Sin excepciones de la fase 3 en `test_complejidad`; huella sin cambios.
+- Despliegue (2026-12-24, 16:00 UTC): refactor fase 3. `/salud` 200; 15 `/predict` con 200 de 16:01 a 16:03. Aún sin
+  `/v1/orders/prepare` con el código nuevo (`registrar_orden(OrdenNueva)`): se comprueba con la próxima orden.

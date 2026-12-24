@@ -91,7 +91,7 @@ Hecho como abajo, con estos detalles:
 
 Commit: `refactor: decidir solo orquesta; calculos al dominio`.
 
-## Fase 3 — Objetos de parámetros · HECHA (pendiente de desplegar)
+## Fase 3 — Objetos de parámetros · HECHA (desplegada el 2026-12-24)
 
 Hecho como abajo, con estos cambios para cumplir el límite de 5 argumentos (las firmas de abajo pasan de 5):
 - `Distancias(sl_pips, tp_pips)`: `preparar_atr(par, p, e, k, d)` y `_con_dinero(par, p, e, k, d)`.
