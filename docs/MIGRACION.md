@@ -358,3 +358,36 @@ mínimo de las 55 anteriores (solo la primera), se entra en contra con SL y TP a
 Si no abre, decide la entrada de siempre. Simplificaciones: sin tabla ni columna nuevas (la auditoría del ciclo lleva
 `estrategia` y se llega a la orden y al cierre por el `cycle_id`); reutiliza el contrato de dinero de `preparar`
 (`_con_dinero`). Pendiente fuera de alcance: el EA les aplica el mismo bloqueo y trailing que a las demás.
+
+## Inventario de legacy (2026-12-24)
+
+Leído en `U:\forex-ppo-llm` (solo código; sin `.env`): rutas de `fastapi/main.py` y routers, bucles de fondo de
+`_start_background_tasks`, escrituras en tablas, servicios de `fastapi/services` y vigilantes externos. Contrastado
+con la base (qué escribía legacy hasta el 21-12 y qué escribe V3) y con los campos del EA.
+
+| Función de legacy | Dónde | Estado en V3 |
+|---|---|---|
+| `/predict`, `/orders/prepare`, `/trade/filled`, `/ea/decision` | routers | **Migrado** (`app.py`) |
+| Filtros, lateral, riesgo, lote, límites de cuenta | `entry_gate`, `risk_guardian`, `trade_setup` | **Migrado**, salvo lo de abajo |
+| Racha de pérdidas (`risk_pair_state`), firma HMAC, rechazo por reloj | `risk_guardian`, `order_manager` | **Descartado** y declarado |
+| PPO, LLM, reentreno, deriva, copia de modelos, autoridad del LLM, replay del LLM, diario e insights, rutas de modelo y `smc` | `ml/`, `services/qwen_*`, `drift_monitor`, `llm_replay`, `trade_journal`… | **Descartado** (plan de migración) |
+| Auditoría cruzada | `cross_audit` | **Descartado**: sus comprobaciones son del PPO y el LLM |
+| Rotura y parcheo del feed MCP | `feed_breaker`, `feed_patcher` | **Descartado**: V3 usa la librería de MT5 directa |
+| Bloqueo por noticias: calendario de Forex Factory, alto impacto, divisas del par, ±15 min | `news_filter` (`_check_news_blackout`) | **Falta**. Estaba activo: 255 ciclos bloqueados, el último el 18-12 |
+| Alertas con nivel (log + Telegram) y límite de repetición | `alerting` | **Falta**: V3 no avisa de nada |
+| Aviso de silencio del EA (45 min sin `ai_predict_cycle`, salvo fin de semana) | `predict_silence` | **Falta** |
+| Vigilante externo: salud, edad del último ciclo, equity y caída, latencia | `monitor_nocturno.py` | **Falta** |
+| `/health` con el estado del reloj y de MT5 | `main.py` | **Falta** |
+| Base de tiempos y desfase del bróker detectado y guardado | `timebase`, `broker_clock_store` | **Falta** (`broker_clock_state` sin escribir desde el 21-12) |
+| Curva de equity: una foto por minuto, para auditar la caída a precio de mercado | `equity_curve` | **Falta** (`equity_snapshots` sin escribir desde el 21-12) |
+| Registro diario inmutable (equity, operaciones y PnL del día, caída) | `daily_ledger` (`ops/daily_ledger.jsonl`, 1.559 líneas) | **Falta** (salvo las partes del LLM y el PPO) |
+| Orden enlazada con su orden y posición de MT5 al cerrar; si falta `order_db_id`, casa por ticket o por par y sentido | `mark_order_filled` | **Falta**: V3 solo cierra por `order_db_id`; si falta, la orden se queda `pending` |
+| Cuarentena de cierres con PnL inverosímil (más de 1/5 del equity) | `trades._quarantine` | **Falta** |
+| Deslizamiento frente al precio de la decisión | `trades._slippage`, `decision_quote` | **Falta** (V3 guarda 0 por defecto) |
+| Validaciones al aprobar: precio dentro de rango, SL en pips dentro de límites, orden duplicada (mismo par y entrada ±1 pip) | `order_validator` | **Falta**: V3 tiene idempotencia por ciclo, geometría, volumen y cupos |
+| «Misma dirección» por exposición al USD (EURUSD compra y USDCHF venta son el mismo lado) | `usd_exposure`, `risk_guardian` | **Cambiado sin declarar**: V3 cuenta por sentido de la orden (hoy no bloquea: `MAX_MISMA_DIRECCION` = total) |
+| Panel web (`frontend/`, rutas `/now`, `/decisions`, `/results`) | `dashboard` | **Falta**; pendiente de saber si se usa |
+| Métricas de latencia | `performance_metrics`, `/api/v1/metrics` | **Falta**; lo cubre el vigilante |
+
+Nota: legacy guardaba `trade_outcomes` en el reloj del bróker **a propósito** (`timebase.py`). No es una regresión de V3,
+pero choca con la regla de un único módulo de conversión.
