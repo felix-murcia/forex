@@ -273,3 +273,11 @@ def test_sin_precio_de_entrada_o_sin_pip_del_par_no_hay_deslizamiento_pero_si_co
         guardar(repo, cierre(**cambios))
         g = repo.cierres[0]
         assert g["slippage_pips"] is None and (g["quote_bid"], g["quote_ask"]) == (1.1000, 1.1001)
+
+
+def test_todo_lo_que_se_guarda_de_un_cierre_lo_acepta_la_tabla():
+    # el repositorio falso acepta cualquier campo; el de Postgres solo los de CAMPOS_CIERRE (fallo del 2026-12-24)
+    from src.infrastructure.repositorio_postgres import CAMPOS_CIERRE
+    repo = con_cotizacion(1.1000, 1.1001)
+    guardar(repo, cierre())
+    assert set(repo.cierres[0]) <= set(CAMPOS_CIERRE)

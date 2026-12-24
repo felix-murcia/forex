@@ -11,7 +11,8 @@ from src.application.ordenes import DIRECCION
 from src.application.puertos import Cotizacion, OrdenViva
 
 CAMPOS_CIERRE = ("symbol", "direction", "entry_time", "exit_time", "pnl", "pnl_pct", "exit_reason", "deal_ticket",
-                 "position_id", "order_db_id", "commission", "fee", "sl_hit", "tp_hit", "entry_price")
+                 "position_id", "order_db_id", "commission", "fee", "sl_hit", "tp_hit", "entry_price",
+                 "slippage_pips", "quote_bid", "quote_ask", "quote_time")
 
 
 class RepositorioPostgres:
