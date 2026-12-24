@@ -499,3 +499,6 @@ egistro_diario.jsonl`, solo añadiendo. Prueba en seco con
   se vende con RSI < `RSI_MIN_VENTA=0.35` (0 a 1, con la vela en formación). Vuelven `rsi()` (sin movimiento, NaN) y
   los motivos que quitó `54eea50`; se borra `test_el_rsi_ya_no_se_configura`. Va el último, como en legacy. Sobre
   velas H1 de 2025–2026 (EURUSD, USDCHF, GBPCAD, EURJPY) bloquea el 21–22 % de las velas con sentido.
+- Despliegue (2026-12-24, 15:40 UTC): filtro RSI 0,65/0,35. `/salud` 200; 10 `/predict` con 200 de 15:41 a 15:42.
+  El filtro ya bloquea: EURUSD «RSI 0.67 por encima del máximo 0.65 para compra» y USDCHF «RSI 0.29 por debajo del
+  mínimo 0.35 para venta».
