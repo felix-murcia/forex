@@ -58,7 +58,7 @@ Commit: `feat: alertas con nivel y limite de repeticion`.
 
 Commit: `feat: desfase del reloj del broker detectado y guardado`.
 
-## Fase 4 — Cierre enlazado y cierres sospechosos · HECHA (pendiente de desplegar)
+## Fase 4 — Cierre enlazado y cierres sospechosos · HECHA (desplegada el 2026-12-24)
 
 - `PeticionCierre` y `Cierre` aceptan `opening_order_ticket`.
 - `registrar_cierre` llama a `confirmar_orden(order_db_id, opening_order_ticket, position_id)` y cierra la orden. Un

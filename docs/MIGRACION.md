@@ -424,3 +424,6 @@ bróker en `trade_outcomes`; la única conversión vive en `src/domain/reloj.py`
   (0,2) del equity va a `audit_log` como `trade_quarantined`, no a `trade_outcomes`, con alerta `CRITICO` y respuesta
   `quarantined`. Diferencia con legacy: sin equity de MT5 la petición falla y el EA reintenta. Con los 93 cierres
   guardados no cambia nada: el mayor |PnL| es 23,12 € y ninguno de V3 llegó sin `order_db_id`.
+- Despliegue (2026-12-24, 13:22:40 UTC): funcionalidades fase 4. `/docs` 200; los 5 `/predict` de las 13:23 responden 200
+  sin alertas y con los motivos de siempre. El enlace del cierre se comprueba con el próximo cierre real (EURUSD, USDCHF
+  y GBPCAD siguen abiertas): `orders.mt5_order_id` y `mt5_position_id` deben quedar rellenos.
