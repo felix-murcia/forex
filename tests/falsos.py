@@ -9,6 +9,7 @@ from src.domain.filtros import ParametrosFiltros
 from src.domain.lateral import ParametrosLateral
 from src.domain.riesgo import ParametrosRiesgo, Par
 from src.domain.ruptura import ParametrosRuptura
+from src.domain.simulador import Punto
 from src.domain.temporalidad import TEMPORALIDADES
 
 PAR = Par("EURUSD", 0.0001, 100000, 0.01, 0.5, 0.01, 4.0)
@@ -102,3 +103,10 @@ class RepoFalso:
 def ahora_tras(n):
     """Segundo (reloj del bróker) 5 minutos después de abrir la vela n+1: las n primeras están cerradas."""
     return (pd.Timestamp("2026-01-05 00:00") + pd.Timedelta(hours=n, minutes=5)).timestamp()
+
+
+def puntos_al_cierre(barras):
+    """Un punto por vela cerrada: se decide a su cierre y se entra en la apertura de la siguiente."""
+    paso = float(barras["t"][1] - barras["t"][0])
+    return [Punto(float(barras["t"][i] + paso), float(barras["t"][i + 1]), float(barras["o"][i + 1]), i)
+            for i in range(len(barras["t"]) - 1)]

@@ -3,7 +3,8 @@ import pandas as pd
 import pytest
 
 from src.application.probador import a_barras, probar_puntos
-from src.domain.simulador import Orden, Punto, puntos_h1
+from falsos import puntos_al_cierre
+from src.domain.simulador import Orden, Punto
 from src.domain.temporalidad import TEMPORALIDADES
 
 
@@ -24,7 +25,7 @@ def test_probar_resuelve_con_m1_y_ordena_por_tramos():
     m1 = velas([(1.1000,) * 4, (1.1000, 1.1030, 1.1000, 1.1030), (1.1030, 1.1030, 1.0970, 1.0970)],
                "2024-01-01 01:00", "1min")
     orden = Orden(1, sl_pips=20, tp_pips=13, lotes=0.1, ppl_eur=10.0)
-    r = probar_puntos(h1, m1, puntos_h1(a_barras(h1), 0), lambda p: orden if p.i_h1 == 0 else None, pip=0.0001,
+    r = probar_puntos(h1, m1, puntos_al_cierre(a_barras(h1)), lambda p: orden if p.i_h1 == 0 else None, pip=0.0001,
                       spread_pips=0.0, comision_lote=0.0, tolerancia_pips=1e-6, tramos=2)
     assert r["ops"][0]["razon"] == "TP" and r["ops"][0]["resolucion"] == "M1"
     assert r["resumen"]["total"] == pytest.approx(13.0)
@@ -33,7 +34,7 @@ def test_probar_resuelve_con_m1_y_ordena_por_tramos():
 
 def test_probar_sin_m1_usa_solo_h1():
     h1 = velas([(1.1000,) * 4, (1.1000, 1.1030, 1.0970, 1.1000), (1.1000,) * 4], "2024-01-01 00:00", "1h")
-    r = probar_puntos(h1, None, puntos_h1(a_barras(h1), 0), lambda p: Orden(1, 20, 13, 0.1, 10.0) if p.i_h1 == 0
+    r = probar_puntos(h1, None, puntos_al_cierre(a_barras(h1)), lambda p: Orden(1, 20, 13, 0.1, 10.0) if p.i_h1 == 0
                       else None, pip=0.0001, spread_pips=0.0, comision_lote=0.0, tolerancia_pips=1e-6, tramos=1)
     assert r["ops"][0]["resolucion"] == "H1"
 

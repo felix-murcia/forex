@@ -392,3 +392,6 @@ con la base (qué escribía legacy hasta el 21-12 y qué escribe V3) y con los c
 Nota: legacy guardaba `trade_outcomes` en el reloj del bróker **a propósito** (`timebase.py`). No es una regresión de V3,
 pero choca con la regla de un único módulo de conversión. Decisión de Félix (2026-12-24): se mantiene la hora del
 bróker en `trade_outcomes`; la única conversión vive en `src/domain/reloj.py`.
+
+- Refactor, fase 0 (2026-12-24): fuera `simulador.simular` y `simulador.puntos_h1`. Solo los usaban los tests; el probador
+  decide en cada minuto con `simular_puntos`. Los tests construyen sus puntos con `falsos.puntos_al_cierre`.

@@ -53,13 +53,6 @@ class Punto:
     i_h1: int                 # última vela H1 cerrada en `t_decision`
 
 
-def puntos_h1(h1, calentamiento):
-    """Un punto por vela H1 cerrada: se decide a su cierre y se entra en la apertura de la siguiente."""
-    paso = paso_de(h1)
-    return [Punto(float(h1["t"][i] + paso), float(h1["t"][i + 1]), float(h1["o"][i + 1]), i)
-            for i in range(calentamiento, len(h1["t"]) - 1)]
-
-
 def simular_puntos(puntos, h1, fino, decidir, *, pip, spread_pips, comision_lote, tolerancia_pips):
     """Lista de operaciones. `h1`/`fino`: dict de arrays t (s), o, h, l, c; `fino` puede ser None.
 
@@ -98,16 +91,6 @@ def simular_puntos(puntos, h1, fino, decidir, *, pip, spread_pips, comision_lote
                     "eur": pips * orden.lotes * orden.ppl_eur - comision_lote * orden.lotes})
         libre_desde = t_cierre
     return ops
-
-
-def simular(h1, fino, decidir, *, pip, spread_pips, comision_lote, calentamiento, tolerancia_pips):
-    """Lista de operaciones decidiendo al cierre de cada vela H1 y entrando en la apertura de la siguiente.
-
-    `decidir(i, apertura)` se llama al cerrar la vela `i` (sin posición abierta) con el precio de
-    apertura de la vela siguiente (bid) y devuelve una `Orden` o None.
-    """
-    return simular_puntos(puntos_h1(h1, calentamiento), h1, fino, lambda p: decidir(p.i_h1, p.precio_apertura),
-                          pip=pip, spread_pips=spread_pips, comision_lote=comision_lote, tolerancia_pips=tolerancia_pips)
 
 
 def _bloque(ops):

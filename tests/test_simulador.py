@@ -1,7 +1,8 @@
 import numpy as np
 import pytest
 
-from src.domain.simulador import Orden, Punto, puntos_h1, resumen, simular, simular_puntos
+from falsos import puntos_al_cierre
+from src.domain.simulador import Orden, Punto, resumen, simular_puntos
 
 PIP = 0.0001
 
@@ -14,11 +15,12 @@ def barras(filas, t0=0.0, paso=3600.0):
 
 def una_vez(orden):
     """decidir que solo abre en la vela 0."""
-    return lambda i, apertura: orden if i == 0 else None
+    return lambda p: orden if p.i_h1 == 0 else None
 
 
 def simula(h1, orden, fino=None, spread=0.0, comision=0.0):
-    return simular(h1, fino, una_vez(orden), pip=PIP, spread_pips=spread, comision_lote=comision, calentamiento=0, tolerancia_pips=0.0)
+    return simular_puntos(puntos_al_cierre(h1), h1, fino, una_vez(orden), pip=PIP, spread_pips=spread,
+                          comision_lote=comision, tolerancia_pips=0.0)
 
 
 def test_compra_toca_tp():
@@ -63,8 +65,8 @@ def test_tocar_el_objetivo_justo_cuenta_aunque_el_float_baile():
     orden = Orden(1, sl_pips=20, tp_pips=13, lotes=0.1, ppl_eur=10.0)
 
     def corre(tolerancia):
-        return simular(h1, None, una_vez(orden), pip=PIP, spread_pips=0.0, comision_lote=0.0,
-                       calentamiento=0, tolerancia_pips=tolerancia)[0]["razon"]
+        return simular_puntos(puntos_al_cierre(h1), h1, None, una_vez(orden), pip=PIP, spread_pips=0.0,
+                              comision_lote=0.0, tolerancia_pips=tolerancia)[0]["razon"]
     assert corre(0.0) == "fin"
     assert corre(1e-6) == "TP"
 
@@ -95,7 +97,8 @@ def test_comision_se_descuenta_por_lote():
 def test_una_sola_posicion_a_la_vez():
     h1 = barras([(1.1000,) * 4] * 3 + [(1.1000, 1.1030, 1.1000, 1.1020)] + [(1.1020,) * 4] * 3)
     ordn = Orden(1, sl_pips=20, tp_pips=25, lotes=0.1, ppl_eur=10.0)
-    ops = simular(h1, None, lambda i, a: ordn, pip=PIP, spread_pips=0.0, comision_lote=0.0, calentamiento=0, tolerancia_pips=0.0)
+    ops = simular_puntos(puntos_al_cierre(h1), h1, None, lambda p: ordn, pip=PIP, spread_pips=0.0, comision_lote=0.0,
+                         tolerancia_pips=0.0)
     # la primera abre en la vela 1 y cierra en la 3; la siguiente decision es la de la vela 3 (no se decide con posicion)
     assert [o["i"] for o in ops] == [0, 3]
 
@@ -127,13 +130,12 @@ def punto_en(fino, minuto, i_h1=0):
     return Punto(t_decision=t, t_entrada=t, precio_apertura=float(fino["o"][minuto]), i_h1=i_h1)
 
 
-def test_simular_puntos_con_puntos_h1_es_lo_mismo_que_simular():
+def test_al_cierre_de_la_vela_se_decide_y_se_entra_en_la_apertura_siguiente():
     h1 = barras([(1.1000,) * 4, (1.1000, 1.1030, 1.0995, 1.1020), (1.1020,) * 4])
     ordn = Orden(1, sl_pips=20, tp_pips=25, lotes=0.1, ppl_eur=10.0)
-    args = dict(pip=PIP, spread_pips=1.0, comision_lote=0.0, tolerancia_pips=0.0)
-    a = simular(h1, None, una_vez(ordn), calentamiento=0, **args)
-    b = simular_puntos(puntos_h1(h1, 0), h1, None, lambda p: ordn if p.i_h1 == 0 else None, **args)
-    assert a == b and a[0]["t_decision"] == 3600.0
+    ops = simular_puntos(puntos_al_cierre(h1), h1, None, una_vez(ordn), pip=PIP, spread_pips=1.0, comision_lote=0.0,
+                         tolerancia_pips=0.0)
+    assert ops[0]["t_decision"] == 3600.0 and ops[0]["apertura"] == 3600.0
 
 
 def test_un_punto_dentro_de_la_hora_entra_en_su_minuto():
