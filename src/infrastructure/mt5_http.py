@@ -4,7 +4,7 @@ from typing import Any, Optional
 import httpx
 import pandas as pd
 
-from src.application.puertos import Posicion
+from src.domain.cuenta import Posicion
 
 DIRECCIONES = {"BUY": 1, "SELL": -1}
 

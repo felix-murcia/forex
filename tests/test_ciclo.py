@@ -7,7 +7,7 @@ import pytest
 from falsos import sin_noticias, ONDAS, SIN_RUPTURA, ahora_tras, agrupar, h1, VELAS, PuenteFalso, RepoFalso, pares
 from src.application.ciclo import ParametrosCiclo, SolicitudCiclo, ciclo
 from src.domain.temporalidad import TEMPORALIDADES
-from src.application.puertos import Posicion
+from src.domain.cuenta import Posicion
 from src.domain.cuenta import ParametrosCuenta
 from src.domain.indicadores import atr
 from src.domain.ruptura import ParametrosRuptura

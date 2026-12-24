@@ -6,7 +6,8 @@ from typing import Callable
 import pandas as pd
 
 from src.application.alertas import Nivel
-from src.application.puertos import Alertas, OrdenViva, Posicion, PuenteMercado, Repositorio
+from src.application.puertos import Alertas, OrdenViva, PuenteMercado, Repositorio
+from src.domain.cuenta import Posicion
 
 
 def _clave(o) -> tuple:

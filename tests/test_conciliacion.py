@@ -3,7 +3,8 @@ import asyncio
 from falsos import AlertasFalsas, RepoFalso
 from src.application.alertas import Nivel
 from src.application.conciliacion import Conciliador
-from src.application.puertos import OrdenViva, Posicion
+from src.application.puertos import OrdenViva
+from src.domain.cuenta import Posicion
 
 AHORA = 1_766_580_000.0
 MIN = 60.0

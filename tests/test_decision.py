@@ -1,8 +1,9 @@
 import numpy as np
 import pandas as pd
 
-from src.application.decision import Configuracion, Mercado, decidir
+from src.application.decision import Configuracion, Mercado, decidir, decidir_ruptura
 from src.domain.cuenta import EstadoCuenta, ParametrosCuenta
+from src.domain.lectura import leer
 from src.domain.riesgo import ParametrosRiesgo, Par
 from falsos import ABIERTO, LECTURA, filtros
 from falsos import ONDAS   # bajada y subida con ondas: hay cruce de DI y máximos por encima del precio
@@ -21,7 +22,7 @@ def h1(cierres):
 
 def mercado(cierres, **cambios):
     cerradas = h1(cierres)
-    base = dict(velas=cerradas, hora_broker=12, spread_pips=0.5, precio=cierres[-1],
+    base = dict(velas=cerradas, lectura=leer(cerradas, LECTURA), hora_broker=12, spread_pips=0.5, precio=cierres[-1],
                 divisa_por_eur=1.10, estado=SANA)
     return Mercado(**{**base, **cambios})
 
@@ -113,3 +114,27 @@ def test_el_rsi_llega_a_los_motivos_de_la_decision():
     estricto = config(filtros(rsi_max_compra=0.0, rsi_min_venta=1.0))
     motivos = [m for n in range(60, 160) for m in decidir(mercado(ONDAS[:n]), estricto).motivos]
     assert any(m.startswith("RSI ") for m in motivos)
+
+
+def test_decidir_no_calcula_usa_la_lectura_del_mercado():
+    from dataclasses import replace
+    m = mercado(ONDAS[:120])
+    al_reves = replace(m.lectura, mas_di=m.lectura.menos_di, menos_di=m.lectura.mas_di)
+    d, girada = decidir(m, config()), decidir(replace(m, lectura=al_reves), config())
+    assert d.direccion != 0 and girada.direccion == -d.direccion
+
+
+def test_la_decision_lleva_el_atr_de_la_lectura():
+    m = mercado(ONDAS[:120])
+    assert decidir(m, config()).atr == m.lectura.atr
+    assert decidir(mercado(ONDAS[:10]), config()).atr is None             # sin calentamiento: sin dirección ni ATR
+
+
+def test_la_ruptura_toma_el_atr_de_su_lectura_y_sin_el_no_abre():
+    from dataclasses import replace
+    from src.domain.ruptura import ParametrosRuptura
+    r = ParametrosRuptura(velas=2, horas=(0,), entrada_min=1, sl_atr=1.0, tp_atr=1.0)
+    m = mercado(ONDAS[:120])
+    assert decidir_ruptura(m, 1, config(), r).atr == m.lectura.atr
+    sin_atr = replace(m, lectura=replace(m.lectura, atr=None))
+    assert decidir_ruptura(sin_atr, 1, config(), r).motivos == ["sin dato: ATR H4"]

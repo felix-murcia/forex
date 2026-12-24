@@ -5,6 +5,7 @@ from typing import Optional, Protocol
 
 import pandas as pd
 
+from src.domain.cuenta import Posicion
 from src.domain.noticias import Evento
 from src.domain.registro_diario import CierreDia, ResumenEquity
 
@@ -63,15 +64,6 @@ class Cotizacion:
     bid: float
     ask: float
     hora_s: float              # reloj del bróker, en bruto
-
-
-@dataclass(frozen=True)
-class Posicion:
-    simbolo: str
-    direccion: int             # 1 compra, -1 venta
-    volumen: float
-    precio: float
-    sl: float                  # 0 = sin stop
 
 
 class PuenteMercado(Protocol):

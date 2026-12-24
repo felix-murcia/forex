@@ -89,12 +89,6 @@ def atr(alto, bajo, cierre, periodo: int) -> np.ndarray:
     return wilder(_rango_y_movimientos(alto, bajo, cierre)[0], periodo)
 
 
-def direccion_di(alto, bajo, cierre, periodo: int) -> np.ndarray:
-    """1 si +DI > -DI, -1 si -DI > +DI, 0 si empatan o no hay calentamiento (ambos DI comparten divisor)."""
-    _, mas, menos = _rango_y_movimientos(alto, bajo, cierre)
-    return np.sign(np.nan_to_num(wilder(mas, periodo) - wilder(menos, periodo))).astype(int)
-
-
 def di(alto, bajo, cierre, periodo: int) -> tuple[np.ndarray, np.ndarray]:
     """+DI y -DI de Wilder en [0, 1]; NaN durante el calentamiento."""
     rango, mas, menos = _rango_y_movimientos(alto, bajo, cierre)

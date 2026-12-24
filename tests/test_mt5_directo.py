@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from src.application.puertos import Posicion
+from src.domain.cuenta import Posicion
 from src.infrastructure.mt5_directo import PuenteMt5Directo
 
 TIPO_VELA = [("time", "i8"), ("open", "f8"), ("high", "f8"), ("low", "f8"), ("close", "f8"), ("tick_volume", "u8")]

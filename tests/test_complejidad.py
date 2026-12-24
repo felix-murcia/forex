@@ -11,8 +11,6 @@ RAMAS = (ast.If, ast.IfExp, ast.For, ast.AsyncFor, ast.While, ast.ExceptHandler,
 FUNCIONES = (ast.FunctionDef, ast.AsyncFunctionDef)
 
 EXCEPCIONES = {   # (archivo, función, medida): fase del plan que la quita
-    ("application/probador.py", "_decidir", "complejidad"): 2,
-    ("application/probador.py", "_decidir", "lineas"): 2,
     ("application/probador.py", "__init__", "argumentos"): 3,
     ("application/probador.py", "a_orden", "argumentos"): 3,
     ("application/probador.py", "probar_puntos", "argumentos"): 3,

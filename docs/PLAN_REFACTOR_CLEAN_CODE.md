@@ -68,7 +68,17 @@ Tests nuevos: uno por indicador, uno por señal (con dato, sin dato y con un par
 
 Commit: `refactor: filtros y senales del lateral por composicion`.
 
-## Fase 2 — `decidir` solo orquesta
+## Fase 2 — `decidir` solo orquesta · HECHA (pendiente de desplegar)
+
+Hecho como abajo, con estos detalles:
+- `Decision` lleva `atr` como cuarto campo, sin valor por defecto; `None` cuando no hay lectura (ruptura sin H4).
+- `probador._decidir` se parte en `_velas_en`, `_cambio_en` y `_orden`: sale de la lista de excepciones de
+  complejidad y líneas.
+- `direccion_di` se queda sin consumidor y se borra con sus dos tests: el sentido sale de los DI de la `Lectura`.
+- `decidir_ruptura` toma el ATR de la `Lectura` de las H4 cerradas; un ATR H4 de 0 pasa a «sin dato: ATR H4»
+  (antes solo el NaN), como en el resto de la decisión.
+- Fuera de alcance: la regla de arriba nombra cuatro filtros en el orden de los motivos; hoy son siete (lateral,
+  separación DI, caída de la separación, ADX, horario, agotamiento, RSI).
 
 - `sentido` pasa a `src/domain/sentido.py` como `sentido(l: Lectura) -> int`, con la misma regla: signo de +DI − −DI.
 - `Mercado` lleva también la `Lectura`. El ciclo y el probador la calculan una sola vez, porque la necesitan antes

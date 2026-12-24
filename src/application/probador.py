@@ -6,11 +6,13 @@ from collections import Counter
 
 import pandas as pd
 
-from src.application.decision import Configuracion, Mercado, decidir, sentido
+from src.application.decision import Configuracion, Mercado, decidir
 from src.domain.cuenta import EstadoCuenta
-from src.domain.indicadores import atr, con_memoria
+from src.domain.indicadores import con_memoria
+from src.domain.lectura import leer
 from src.domain.riesgo import valor_pip_eur
 from src.domain.salidas import ParametrosSalida, bloqueos_ea
+from src.domain.sentido import sentido
 from src.domain.simulador import Orden, Punto, resumen, simular_puntos
 from src.domain.temporalidad import Temporalidad
 from src.domain.vela_parcial import con_vela_en_formacion, precio_en
@@ -66,30 +68,41 @@ class DecisorHistorico:
         with con_memoria(self._memoria):
             return self._decidir(p)
 
-    def _decidir(self, p: Punto):
+    def _velas_en(self, p: Punto, t: pd.Timestamp):
+        """Las `n_velas` de la decisión: cerradas hasta `p.i_h1` más la vela en formación; None si no se puede armar."""
         i = p.i_h1
         if i + 1 < self._n:
             raise ValueError(f"la vela {i} no tiene una ventana de {self._n} velas")
-        t = pd.Timestamp(p.t_decision, unit="s")
-        cerradas = self._velas.iloc[i - self._n + 1:i + 1]
-        velas = con_vela_en_formacion(cerradas, self._m1, t, self._duracion, p.precio_apertura)
+        velas = con_vela_en_formacion(self._velas.iloc[i - self._n + 1:i + 1], self._m1, t, self._duracion,
+                                      p.precio_apertura)
         if velas is None:
             self.sin_dato["vela_parcial"] += 1
             return None
-        velas = velas.iloc[-self._n:]
-        c = self._conf
-        direccion = sentido(velas, c)
-        if direccion == 0:
-            return None
+        return velas.iloc[-self._n:]
+
+    def _cambio_en(self, t: pd.Timestamp):
         cambio = precio_en(self._m1_eur, t)
         if cambio is None:
             self.sin_dato["tipo_eur"] += 1
+        return cambio
+
+    def _decidir(self, p: Punto):
+        t, c = pd.Timestamp(p.t_decision, unit="s"), self._conf
+        velas = self._velas_en(p, t)
+        if velas is None:
+            return None
+        lectura = leer(velas, c.lectura)          # una sola vez, como la operativa
+        direccion = sentido(lectura)
+        cambio = self._cambio_en(t) if direccion != 0 else None
+        if cambio is None:
             return None
         precio = p.precio_apertura + (self._spread * c.par.pip_size if direccion == 1 else 0.0)
-        mercado = Mercado(velas, t.hour, self._spread, precio, cambio, self._estado)
-        d = decidir(mercado, c)
+        return self._orden(decidir(Mercado(velas, lectura, t.hour, self._spread, precio, cambio, self._estado), c),
+                           cambio)
+
+    def _orden(self, d, cambio: float):
+        c = self._conf
         if d.operacion is None or not d.operacion.ok:
             return None
-        atr_pips = float(atr(velas["high"], velas["low"], velas["close"], c.lectura.periodo_wilder)[-1]) / c.par.pip_size
         return a_orden(d.direccion, d.operacion, ppl_eur=valor_pip_eur(c.par, cambio), salida=self._salida,
-                       bloqueo_eur=c.par.bloqueo_min_eur, atr_pips=atr_pips)
+                       bloqueo_eur=c.par.bloqueo_min_eur, atr_pips=d.atr / c.par.pip_size)

@@ -502,3 +502,6 @@ egistro_diario.jsonl`, solo añadiendo. Prueba en seco con
 - Despliegue (2026-12-24, 15:40 UTC): filtro RSI 0,65/0,35. `/salud` 200; 10 `/predict` con 200 de 15:41 a 15:42.
   El filtro ya bloquea: EURUSD «RSI 0.67 por encima del máximo 0.65 para compra» y USDCHF «RSI 0.29 por debajo del
   mínimo 0.35 para venta».
+- Refactor, fase 2 (2026-12-24): `decidir` solo orquesta. `sentido(Lectura)` en `domain/sentido.py`; `Mercado` lleva
+  la `Lectura`, que el ciclo y el probador calculan una vez; `Decision.atr`; `Posicion` y `riesgo_posicion_eur` en
+  `domain/cuenta.py`. Se borra `direccion_di`. Huella de `test_decision` sin cambios (`5269828e…`).

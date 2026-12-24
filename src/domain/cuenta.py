@@ -1,5 +1,8 @@
 """Límites de cuenta: cada uno que se incumple da un motivo; sin motivos, se puede abrir."""
 from dataclasses import dataclass
+from typing import Optional
+
+from src.domain.riesgo import Par, valor_pip_eur
 
 
 @dataclass(frozen=True)
@@ -48,3 +51,20 @@ def motivos_cuenta(e: EstadoCuenta, p: ParametrosCuenta) -> list[str]:
 def pnl_inverosimil(pnl_eur: float, equity_eur: float, max_frac_equity: float) -> bool:
     """Un cierre que mueve más de `max_frac_equity` del equity es un dato corrupto, no una operación."""
     return abs(pnl_eur) > max_frac_equity * equity_eur
+
+
+@dataclass(frozen=True)
+class Posicion:
+    simbolo: str
+    direccion: int             # 1 compra, -1 venta
+    volumen: float
+    precio: float
+    sl: float                  # 0 = sin stop
+
+
+def riesgo_posicion_eur(p: Posicion, par: Optional[Par], cambio: Optional[float], respaldo_eur: float) -> float:
+    """Pérdida en euros si salta su stop. Sin stop, sin par configurado o sin cambio: `respaldo_eur` (el máximo que
+    arriesga una operación)."""
+    if par is None or cambio is None or p.sl <= 0:
+        return respaldo_eur
+    return p.volumen * abs(p.precio - p.sl) / par.pip_size * valor_pip_eur(par, cambio)

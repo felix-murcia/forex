@@ -12,11 +12,12 @@ from typing import Awaitable, Callable, Mapping, Optional
 
 import pandas as pd
 
-from src.application.decision import Configuracion, Decision, Mercado, decidir, decidir_ruptura, sentido
-from src.application.puertos import Posicion, PuenteMercado, Repositorio
-from src.domain.cuenta import EstadoCuenta
-from src.domain.riesgo import valor_pip_eur
+from src.application.decision import Configuracion, Decision, Mercado, decidir, decidir_ruptura
+from src.application.puertos import PuenteMercado, Repositorio
+from src.domain.cuenta import EstadoCuenta, Posicion, riesgo_posicion_eur
+from src.domain.lectura import Lectura, leer
 from src.domain.ruptura import ParametrosRuptura, cerradas, direccion_contra_ruptura, en_ventana
+from src.domain.sentido import sentido
 from src.domain.temporalidad import Temporalidad
 
 TIPOS = {1: "BUY", -1: "SELL"}
@@ -67,13 +68,12 @@ async def _estado_diario(repo: Repositorio, equity: float, dia) -> tuple[float, 
 
 async def _riesgo_posicion_eur(puente: PuenteMercado, pares: Mapping[str, ParCiclo], p: Posicion,
                                equity: float, riesgo_pct: float) -> float:
-    """Pérdida si salta su stop. Sin stop o de un par no configurado: el máximo que arriesga una operación."""
+    """El ciclo solo trae el cambio, y solo si hace falta; la cuenta es del dominio."""
     par = pares.get(p.simbolo)
     if par is None or p.sl <= 0:
-        return equity * riesgo_pct
+        return riesgo_posicion_eur(p, None, None, equity * riesgo_pct)
     cambio = float((await puente.velas(par.simbolo_eur, "H1", 1))["close"].iloc[-1])
-    pip = par.configuracion.par
-    return p.volumen * abs(p.precio - p.sl) / pip.pip_size * valor_pip_eur(pip, cambio)
+    return riesgo_posicion_eur(p, par.configuracion.par, cambio, equity * riesgo_pct)
 
 
 async def estado_cuenta(puente: PuenteMercado, pares: Mapping[str, ParCiclo], simbolo: str, direccion: int,
@@ -104,13 +104,13 @@ def _abre(d: Decision) -> bool:
 
 
 async def _mercado(repo: Repositorio, puente: PuenteMercado, pares: Mapping[str, ParCiclo], s: SolicitudCiclo,
-                   spread: float, ahora: pd.Timestamp, velas: pd.DataFrame, direccion: int) -> Mercado:
+                   spread: float, ahora: pd.Timestamp, velas: pd.DataFrame, lectura: Lectura, direccion: int) -> Mercado:
     par = pares[s.simbolo]
     equity, _ = await puente.cuenta()
     inicio, maxima = await _estado_diario(repo, equity, ahora.date())
     estado = await estado_cuenta(puente, pares, s.simbolo, direccion, equity, inicio, maxima)
     cambio = float((await puente.velas(par.simbolo_eur, "H1", 1))["close"].iloc[-1])
-    return Mercado(velas, ahora.hour, spread, s.ask if direccion == 1 else s.bid, cambio, estado)
+    return Mercado(velas, lectura, ahora.hour, spread, s.ask if direccion == 1 else s.bid, cambio, estado)
 
 
 async def _ruptura(repo: Repositorio, puente: PuenteMercado, pares: Mapping[str, ParCiclo], p: ParametrosCiclo,
@@ -118,11 +118,13 @@ async def _ruptura(repo: Repositorio, puente: PuenteMercado, pares: Mapping[str,
     h4 = (await puente.velas(s.simbolo, "H4", p.velas_h4))[["high", "low", "close"]]
     direccion = direccion_contra_ruptura(h4, ahora, p.ruptura)
     if direccion is None:
-        return Decision(0, None, ["sin dato: velas H4"])
+        return Decision(0, None, ["sin dato: velas H4"], None)
     if direccion == 0:
-        return Decision(0, None, ["sin ruptura"])
-    mercado = await _mercado(repo, puente, pares, s, spread, ahora, cerradas(h4, ahora), direccion)
-    return decidir_ruptura(mercado, direccion, pares[s.simbolo].configuracion, p.ruptura)
+        return Decision(0, None, ["sin ruptura"], None)
+    c = pares[s.simbolo].configuracion
+    h4 = cerradas(h4, ahora)
+    mercado = await _mercado(repo, puente, pares, s, spread, ahora, h4, leer(h4, c.lectura), direccion)
+    return decidir_ruptura(mercado, direccion, c, p.ruptura)
 
 
 async def ciclo(repo: Repositorio, puente: PuenteMercado, noticias: Callable[[str], Awaitable[Optional[str]]],
@@ -152,10 +154,11 @@ async def ciclo(repo: Repositorio, puente: PuenteMercado, noticias: Callable[[st
             return await _responder(repo, id_ciclo, s, spread, _orden(id_ciclo, r), estrategia="ruptura_h4")
         extra["ruptura_h4"] = r.motivos
     velas = (await puente.velas(s.simbolo, p.temporalidad.nombre, p.velas))[["high", "low", "close"]]
-    direccion = sentido(velas, c)
+    lectura = leer(velas, c.lectura)           # una sola vez: la piden el sentido, el ask o bid y la decisión
+    direccion = sentido(lectura)
     if direccion == 0:
         return await _responder(repo, id_ciclo, s, spread, hold("sin dirección"), **extra)
-    d = decidir(await _mercado(repo, puente, pares, s, spread, ahora, velas, direccion), c)
+    d = decidir(await _mercado(repo, puente, pares, s, spread, ahora, velas, lectura, direccion), c)
     if not _abre(d):
         return await _responder(repo, id_ciclo, s, spread, hold(*d.motivos), **extra)
     return await _responder(repo, id_ciclo, s, spread, _orden(id_ciclo, d), **extra)

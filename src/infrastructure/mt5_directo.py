@@ -5,7 +5,7 @@ from typing import Any
 
 import pandas as pd
 
-from src.application.puertos import Posicion
+from src.domain.cuenta import Posicion
 
 
 class PuenteMt5Directo:

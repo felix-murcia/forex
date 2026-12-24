@@ -47,3 +47,20 @@ def test_un_pnl_inverosimil_mueve_mas_de_la_fraccion_del_equity():
     from src.domain.cuenta import pnl_inverosimil
     assert pnl_inverosimil(200.01, 1000.0, 0.2) and pnl_inverosimil(-200.01, 1000.0, 0.2)
     assert not pnl_inverosimil(200.0, 1000.0, 0.2) and not pnl_inverosimil(-50.0, 1000.0, 0.2)
+
+
+def test_riesgo_de_una_posicion_es_lo_que_pierde_si_salta_su_stop():
+    from src.domain.cuenta import Posicion, riesgo_posicion_eur
+    from src.domain.riesgo import Par, valor_pip_eur
+    usdchf = Par("USDCHF", 0.0001, 100000, 0.01, 0.5, 0.01, 4.0)
+    p = Posicion("USDCHF", 1, 0.5, 0.9000, 0.8980)                     # 20 pips con 0,5 lotes
+    import pytest
+    assert riesgo_posicion_eur(p, usdchf, 0.93, 5.0) == pytest.approx(0.5 * 20 * valor_pip_eur(usdchf, 0.93))
+
+
+def test_sin_stop_o_sin_par_configurado_cuenta_el_riesgo_de_respaldo():
+    from src.domain.cuenta import Posicion, riesgo_posicion_eur
+    from src.domain.riesgo import Par
+    usdchf = Par("USDCHF", 0.0001, 100000, 0.01, 0.5, 0.01, 4.0)
+    assert riesgo_posicion_eur(Posicion("USDCHF", 1, 0.5, 0.9, 0.0), usdchf, 0.93, 5.0) == 5.0
+    assert riesgo_posicion_eur(Posicion("XAUUSD", 1, 0.1, 2000.0, 1990.0), None, None, 5.0) == 5.0

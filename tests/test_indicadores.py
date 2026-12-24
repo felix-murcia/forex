@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.domain.indicadores import adx, atr, di, direccion_di, ema, macd_histograma, media_simple, rsi, wilder
+from src.domain.indicadores import adx, atr, di, ema, macd_histograma, media_simple, rsi, wilder
 
 
 def serie(valores):
@@ -29,18 +29,6 @@ def test_atr_de_un_rango_constante_es_ese_rango():
 def test_atr_no_tiene_valor_durante_el_calentamiento():
     c = serie([10.0] * 30)
     assert np.isnan(atr(c + 1, c - 1, c, 14)[:14]).all()
-
-
-def test_direccion_di_sigue_la_tendencia():
-    sube = serie(np.arange(40, dtype=float))
-    assert direccion_di(sube + 0.5, sube - 0.5, sube, 14)[-1] == 1
-    assert direccion_di(-sube + 0.5, -sube - 0.5, -sube, 14)[-1] == -1
-
-
-def test_direccion_di_es_cero_sin_calentamiento_o_en_empate():
-    plano = serie([5.0] * 40)
-    assert direccion_di(plano, plano, plano, 14)[-1] == 0
-    assert direccion_di(plano[:5], plano[:5], plano[:5], 14)[-1] == 0
 
 
 def test_di_en_tendencia_alcista_y_bajista():

@@ -3,7 +3,7 @@ import asyncio
 import httpx
 import pytest
 
-from src.application.puertos import Posicion
+from src.domain.cuenta import Posicion
 from src.infrastructure.mt5_http import PuenteMt5Http
 
 

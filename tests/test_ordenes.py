@@ -7,7 +7,8 @@ from falsos import ONDAS, AlertasFalsas, PuenteFalso, RepoFalso, pares
 from src.application.alertas import Nivel
 from src.application.ordenes import (Cierre, DecisionEa, ParametrosCierre, ParametrosOrden, SolicitudOrden, aprobar_orden,
                                      registrar_cierre, registrar_decision_ea)
-from src.application.puertos import Cotizacion, Posicion
+from src.application.puertos import Cotizacion
+from src.domain.cuenta import Posicion
 from src.domain.cuenta import ParametrosCuenta
 
 
