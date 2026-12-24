@@ -471,3 +471,6 @@ egistro_diario.jsonl`, solo añadiendo. Prueba en seco con
 - Funcionalidades, fase 10 (2026-12-24): desvío de la entrada frente a la cotización de su ciclo (sustituye a los rangos
   fijos `VALID_RANGES` de legacy) y duplicado (otra orden `pending` del par a ≤ 1 pip en 48 h, como `check_duplicate`
   de legacy). Prueba en seco: la orden 105 entró al ask exacto de su ciclo (0 pips).
+- Despliegue (2026-12-24, 15:04 UTC): validaciones de precio y duplicado. `/salud` 200; los `/predict` de las 15:05 y
+  15:06 responden 200. Ese arranque cargó también `DI_SEPARACION_MIN=0.10` (antes 0.05), cambiado en el `.env` entre
+  las 14:49 y las 15:02 UTC fuera de estas fases.

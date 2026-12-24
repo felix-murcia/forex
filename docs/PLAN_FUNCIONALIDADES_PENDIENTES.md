@@ -192,7 +192,7 @@ Hecho:
 
 Commit: `feat: curva de equity y registro diario inmutable`.
 
-## Fase 10 — Validaciones al aprobar la orden · HECHA (pendiente de desplegar)
+## Fase 10 — Validaciones al aprobar la orden · HECHA (desplegada el 2026-12-24)
 
 Hecho, con dos cambios sobre lo de abajo:
 - El precio de referencia es el ask (compra) o el bid (venta) que el EA mandó a `/predict` en el mismo ciclo
