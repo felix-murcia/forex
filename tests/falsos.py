@@ -4,6 +4,7 @@ import pandas as pd
 
 from src.application.ciclo import ParCiclo, ParametrosCiclo
 from src.application.decision import Configuracion
+from src.application.puertos import Cotizacion
 from src.domain.cuenta import ParametrosCuenta
 from src.domain.filtros import FiltroAgotamiento, FiltroHorario, FiltroSeparacionDI
 from src.domain.lateral import FiltroLateral, SenalDesplazamiento, SenalMacdPlano, SenalSmaPlana
@@ -131,6 +132,15 @@ class RepoFalso:
     async def equity_dia(self, desde_utc_s, hasta_utc_s):
         self.consultas_equity.append((desde_utc_s, hasta_utc_s))
         return self.equity_del_dia
+
+    async def cotizacion_ciclo(self, ciclo):
+        """Como el repositorio real: la que auditó /predict en ese ciclo."""
+        datos = [d for c, e, d in self.auditoria if c == ciclo and e == "ai_predict_cycle" and "bid" in d]
+        return Cotizacion(datos[-1]["bid"], datos[-1]["ask"], datos[-1]["mt5_time"]) if datos else None
+
+    async def entradas_vivas(self, simbolo, edad_max_h):
+        cerradas = set(self.cerradas) | set(self.rechazadas)
+        return [o[3] for i, o in enumerate(self.ordenes) if o[1] == simbolo and i + 1 not in cerradas]
 
     async def cotizacion_orden(self, id_orden):
         return self.cotizaciones.get(id_orden)

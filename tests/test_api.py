@@ -2,20 +2,22 @@ import pytest
 from fastapi.testclient import TestClient
 
 from falsos import sin_noticias, ONDAS, VELAS, AlertasFalsas, PuenteFalso, RepoFalso, ahora_tras, pares
-from src.application.ordenes import ParametrosCierre
+from src.application.ordenes import ParametrosCierre, ParametrosOrden
 from src.application.reloj import VigiaReloj
 from src.infrastructure.api.app import crear_app
 
 TOKEN = "token-de-prueba"
 COMISION = 5.0
 CIERRE = ParametrosCierre(COMISION, 0.2, {"EURUSD": 0.0001})
+ORDEN = ParametrosOrden(10, 1, 48)
 CABECERA = {"X-Internal-Token": TOKEN}
 
 
 def cliente(cierres=ONDAS[:100], repo=None, alertas=None, utc=None, **puente):
     repo, alertas = repo or RepoFalso(), alertas or AlertasFalsas()
     vigia = VigiaReloj(repo, alertas, 5, lambda: utc if utc is not None else 0.0)
-    app = crear_app(repo, PuenteFalso(cierres, **puente), alertas, vigia, sin_noticias, pares(), VELAS, CIERRE, TOKEN,
+    app = crear_app(repo, PuenteFalso(cierres, **puente), alertas, vigia, sin_noticias, pares(), VELAS, CIERRE, ORDEN,
+                    TOKEN,
                     lambda: "ciclo-fijo")
     return TestClient(app), repo
 
@@ -78,8 +80,13 @@ def test_predict_sin_hora_del_bróker_no_se_inventa_una():
 PREPARE = {"cycle_id": "c1", "symbol": "EURUSD", "type": "BUY", "entry": 1.1, "sl": 1.09, "tp": 1.12, "volume": 0.2}
 
 
+def con_cotizacion(repo, ciclo="c1"):
+    repo.auditoria.append((ciclo, "ai_predict_cycle", {"symbol": "EURUSD", "bid": 1.0999, "ask": 1.1, "mt5_time": 1.0}))
+
+
 def test_prepare_aprueba_y_devuelve_el_id_de_la_orden():
     c, repo = cliente()
+    con_cotizacion(repo)
     r = c.post("/v1/orders/prepare", json=PREPARE, headers=CABECERA).json()
     assert r == {"approved": True, "order_db_id": 1, "approved_volume": 0.2, "rejection_reason": ""}
     assert len(repo.ordenes) == 1

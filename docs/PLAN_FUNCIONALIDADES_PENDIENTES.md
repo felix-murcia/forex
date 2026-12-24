@@ -171,7 +171,8 @@ Commit: `feat: vigilancia del EA, salud y log rotado`.
 
 Decisiones de Félix (2026-12-24), que corrigen lo de abajo:
 - El registro va fuera del repositorio, sin versionar: `REGISTRO_DIARIO_RUTA` =
-  `%LOCALAPPDATA%orex-v3egistro_diario.jsonl` (`ops/` está en `.gitignore` y V3 corre desde el checkout).
+  `%LOCALAPPDATA%orex-v3
+egistro_diario.jsonl` (`ops/` está en `.gitignore` y V3 corre desde el checkout).
 - Una foto por minuto, como legacy: `EQUITY_FOTO_CADA_MIN=1`.
 
 Hecho:
@@ -191,7 +192,17 @@ Hecho:
 
 Commit: `feat: curva de equity y registro diario inmutable`.
 
-## Fase 10 — Validaciones al aprobar la orden
+## Fase 10 — Validaciones al aprobar la orden · HECHA (pendiente de desplegar)
+
+Hecho, con dos cambios sobre lo de abajo:
+- El precio de referencia es el ask (compra) o el bid (venta) que el EA mandó a `/predict` en el mismo ciclo
+  (`cotizacion_ciclo`, auditado desde la fase 6), no un tick nuevo: el puente HTTP no tiene ruta de ticks y no se
+  inventa. Sin esa cotización: «sin dato: cotización del ciclo» y no se aprueba (dato propio).
+- El pip del duplicado va en `.env` (`ORDEN_DUPLICADA_MAX_PIPS=1`, como legacy), por la regla de que todo parámetro va
+  en `.env`. `ORDEN_DESVIO_MAX_PIPS=10`, `ORDEN_EDAD_MAX_H=48` (legacy: 48).
+- Orden de los rechazos: solicitud, mercado (desvío y duplicado), cuenta. `deslizamiento_pips` pasa a
+  `distancia_pips`: una sola función para la distancia en pips.
+- Las órdenes 100 y 103, pendientes sin resolver, cuentan como vivas para el duplicado hasta el 26-12.
 
 - **Precio coherente con el mercado:** la entrada no se aleja más de `ORDEN_DESVIO_MAX_PIPS` del bid o el ask
   actuales de MT5. Sustituye a los rangos fijos por símbolo de legacy.

@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, status
 from pydantic import BaseModel
 
 from src.application.ciclo import ParCiclo, ParametrosCiclo, SolicitudCiclo, ciclo
-from src.application.ordenes import (Cierre, DecisionEa, ParametrosCierre, SolicitudOrden, aprobar_orden,
+from src.application.ordenes import (Cierre, DecisionEa, ParametrosCierre, ParametrosOrden, SolicitudOrden, aprobar_orden,
                                      registrar_cierre, registrar_decision_ea)
 from src.application.puertos import Alertas, PuenteMercado, Repositorio
 from src.application.reloj import VigiaReloj
@@ -60,7 +60,8 @@ class PeticionDecisionEa(BaseModel):
 
 
 def crear_app(repo: Repositorio, puente: PuenteMercado, alertas: Alertas, vigia_reloj: VigiaReloj,
-              noticias: Callable[[str], Awaitable[Optional[str]]], pares: Mapping[str, ParCiclo], p: ParametrosCiclo, p_cierre: ParametrosCierre, token: str,
+              noticias: Callable[[str], Awaitable[Optional[str]]], pares: Mapping[str, ParCiclo], p: ParametrosCiclo,
+              p_cierre: ParametrosCierre, p_orden: ParametrosOrden, token: str,
               nuevo_ciclo: Callable[[], str]) -> FastAPI:
     def autorizar(x_internal_token: Optional[str] = Header(default=None)) -> None:
         if x_internal_token is None or not hmac.compare_digest(x_internal_token, token):
@@ -78,7 +79,7 @@ def crear_app(repo: Repositorio, puente: PuenteMercado, alertas: Alertas, vigia_
 
     @ea.post("/v1/orders/prepare")
     async def prepare(q: PeticionOrden) -> dict:
-        r = await aprobar_orden(repo, puente, pares,
+        r = await aprobar_orden(repo, puente, pares, p_orden,
                                 SolicitudOrden(q.cycle_id, q.symbol, q.type, q.entry, q.sl, q.tp, q.volume))
         return {"approved": r.aprobada, "order_db_id": r.id_orden or 0,
                 "approved_volume": r.volumen_aprobado or 0.0, "rejection_reason": r.motivo}

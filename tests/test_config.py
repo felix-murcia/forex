@@ -342,3 +342,13 @@ def test_la_curva_y_el_registro_diario_se_configuran(tmp_path, nombre):
     del e[nombre]
     with pytest.raises(ConfigError, match=nombre):
         cargar(e)
+
+
+@pytest.mark.parametrize("nombre", ["ORDEN_DESVIO_MAX_PIPS", "ORDEN_DUPLICADA_MAX_PIPS", "ORDEN_EDAD_MAX_H"])
+def test_las_validaciones_de_la_orden_se_configuran(tmp_path, nombre):
+    from src.application.ordenes import ParametrosOrden
+    assert cargar(entorno(tmp_path)).parametros_orden() == ParametrosOrden(10.0, 1.0, 48.0)
+    e = entorno(tmp_path)
+    del e[nombre]
+    with pytest.raises(ConfigError, match=nombre):
+        cargar(e)

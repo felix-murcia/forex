@@ -10,7 +10,7 @@ from src.application.ciclo import ParCiclo, ParametrosCiclo
 from src.application.decision import Configuracion
 from src.application.noticias import ParametrosNoticias
 from src.application.silencio import ParametrosSilencio
-from src.application.ordenes import ParametrosCierre
+from src.application.ordenes import ParametrosCierre, ParametrosOrden
 from src.domain.cuenta import ParametrosCuenta
 from src.domain.filtros import Filtro, FiltroAgotamiento, FiltroHorario, FiltroSeparacionDI
 from src.domain.lateral import FiltroLateral, SenalDesplazamiento, SenalMacdPlano, SenalSmaPlana
@@ -208,6 +208,9 @@ CAMPOS: dict[str, Callable[[str], object]] = {
     "LOG_COPIAS": int,
     "EQUITY_FOTO_CADA_MIN": float,
     "REGISTRO_DIARIO_RUTA": _archivo,
+    "ORDEN_DESVIO_MAX_PIPS": float,
+    "ORDEN_DUPLICADA_MAX_PIPS": float,
+    "ORDEN_EDAD_MAX_H": float,
     "API_HOST": str,
     "API_PORT": int,
     "INTERNAL_TOKEN": str,
@@ -295,6 +298,9 @@ class Config:
     log_copias: int
     equity_foto_cada_min: float
     registro_diario_ruta: Path
+    orden_desvio_max_pips: float
+    orden_duplicada_max_pips: float
+    orden_edad_max_h: float
     api_host: str
     api_puerto: int
     internal_token: str
@@ -320,6 +326,9 @@ class Config:
     def parametros_noticias(self) -> ParametrosNoticias:
         return ParametrosNoticias(self.noticias_impactos, self.noticias_ventana_min, self.noticias_cache_min,
                                   self.noticias_reintento_min)
+
+    def parametros_orden(self) -> ParametrosOrden:
+        return ParametrosOrden(self.orden_desvio_max_pips, self.orden_duplicada_max_pips, self.orden_edad_max_h)
 
     def parametros_silencio(self) -> ParametrosSilencio:
         return ParametrosSilencio(self.silencio_max_min, self.mercado_cierre, self.mercado_apertura)
@@ -414,6 +423,8 @@ def cargar(entorno: Mapping[str, str]) -> Config:
         mercado_cierre=v["MERCADO_CIERRE"], mercado_apertura=v["MERCADO_APERTURA"], salud_timeout_s=v["SALUD_TIMEOUT_S"],
         log_ruta=v["LOG_RUTA"], log_max_bytes=v["LOG_MAX_BYTES"], log_copias=v["LOG_COPIAS"],
         equity_foto_cada_min=v["EQUITY_FOTO_CADA_MIN"], registro_diario_ruta=v["REGISTRO_DIARIO_RUTA"],
+        orden_desvio_max_pips=v["ORDEN_DESVIO_MAX_PIPS"], orden_duplicada_max_pips=v["ORDEN_DUPLICADA_MAX_PIPS"],
+        orden_edad_max_h=v["ORDEN_EDAD_MAX_H"],
         api_host=v["API_HOST"], api_puerto=v["API_PORT"],
         internal_token=v["INTERNAL_TOKEN"], database_url=v["DATABASE_URL"],
     )

@@ -7,7 +7,7 @@ from src.application.ciclo import ParCiclo, estado_cuenta
 from src.application.alertas import Nivel
 from src.application.puertos import Alertas, Cotizacion, PuenteMercado, Repositorio
 from src.domain.cuenta import motivos_cuenta, pnl_inverosimil
-from src.domain.ejecucion import deslizamiento_pips
+from src.domain.ejecucion import distancia_pips
 
 DIRECCION = {"BUY": 1, "SELL": -1}
 TIPOS = tuple(DIRECCION)
@@ -24,6 +24,13 @@ class SolicitudOrden:
     sl: float
     tp: float
     volumen: float
+
+
+@dataclass(frozen=True)
+class ParametrosOrden:
+    desvio_max_pips: float        # entrada frente al ask (compra) o bid (venta) que vio /predict en su ciclo
+    duplicada_max_pips: float     # otra orden viva del par a esta distancia o menos es la misma
+    edad_max_h: float             # antigüedad máxima de una orden viva para el duplicado
 
 
 @dataclass(frozen=True)
@@ -53,6 +60,21 @@ def _rechazo_de_solicitud(s: SolicitudOrden, par: Optional[ParCiclo], ya_existe:
     return "" if _geometria_valida(s) else "geometria_invalida"
 
 
+async def _rechazo_de_mercado(repo: Repositorio, par: ParCiclo, p: ParametrosOrden, s: SolicitudOrden) -> str:
+    """La entrada debe estar cerca del precio de su ciclo y no repetir otra orden viva del par (cubre el hueco entre
+    aprobar y ver la posición en MT5)."""
+    pip = par.configuracion.par.pip_size
+    q = await repo.cotizacion_ciclo(s.ciclo)
+    if q is None:
+        return "sin dato: cotización del ciclo"
+    referencia = q.ask if s.tipo == "BUY" else q.bid
+    if distancia_pips(s.entrada, referencia, pip) > p.desvio_max_pips:
+        return f"precio_fuera_de_mercado: {s.entrada} frente a {referencia}"
+    entradas = await repo.entradas_vivas(s.simbolo, p.edad_max_h)
+    duplicada = any(distancia_pips(s.entrada, e, pip) <= p.duplicada_max_pips for e in entradas)
+    return "orden_duplicada" if duplicada else ""
+
+
 async def _rechazo_de_cuenta(repo: Repositorio, puente: PuenteMercado, pares: Mapping[str, ParCiclo],
                              s: SolicitudOrden) -> str:
     """Los límites de cuenta con el equity y las posiciones de ahora; el estado diario se lee, no se escribe."""
@@ -64,10 +86,11 @@ async def _rechazo_de_cuenta(repo: Repositorio, puente: PuenteMercado, pares: Ma
     return "cuenta: " + "; ".join(motivos) if motivos else ""
 
 
-async def aprobar_orden(repo: Repositorio, puente: PuenteMercado, pares: Mapping[str, ParCiclo],
+async def aprobar_orden(repo: Repositorio, puente: PuenteMercado, pares: Mapping[str, ParCiclo], p: ParametrosOrden,
                         s: SolicitudOrden) -> RespuestaOrden:
     par = pares.get(s.simbolo)
     motivo = _rechazo_de_solicitud(s, par, await repo.existe_orden_ciclo(s.ciclo))
+    motivo = motivo or await _rechazo_de_mercado(repo, par, p, s)
     motivo = motivo or await _rechazo_de_cuenta(repo, puente, pares, s)
     if motivo:
         await repo.auditar(s.ciclo, "order_rejected", {"reason": motivo, "symbol": s.simbolo})
@@ -195,7 +218,7 @@ def _deslizamiento(p: ParametrosCierre, c: Cierre, q: Cotizacion) -> Optional[fl
     if c.precio_entrada is None or pip is None:
         return None
     referencia = q.ask if DIRECCIONES[c.direccion.upper()] == "LONG" else q.bid
-    return deslizamiento_pips(c.precio_entrada, referencia, pip)
+    return distancia_pips(c.precio_entrada, referencia, pip)
 
 
 async def _enlazar_orden(repo: Repositorio, alertas: Alertas, c: Cierre) -> None:

@@ -6,6 +6,7 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Optional
 
 import asyncpg
+import pandas as pd
 
 from src.application.ordenes import DIRECCION
 from src.application.puertos import Cotizacion, OrdenViva
@@ -56,6 +57,21 @@ class RepositorioPostgres:
         if f is None or None in (f["bid"], f["ask"], f["hora"]):
             return None
         return Cotizacion(f["bid"], f["ask"], f["hora"])
+
+    async def cotizacion_ciclo(self, ciclo) -> Optional[Cotizacion]:
+        f = await self._pool.fetchrow(
+            "SELECT (data->>'bid')::float8 AS bid, (data->>'ask')::float8 AS ask, (data->>'mt5_time')::float8 AS hora "
+            "FROM audit_log WHERE cycle_id = $1 AND event = 'ai_predict_cycle' ORDER BY created_at DESC LIMIT 1", ciclo)
+        if f is None or None in (f["bid"], f["ask"], f["hora"]):
+            return None
+        return Cotizacion(f["bid"], f["ask"], f["hora"])
+
+    async def entradas_vivas(self, simbolo, edad_max_h) -> list[float]:
+        filas = await self._pool.fetch(
+            "SELECT entry FROM orders WHERE symbol = $1 AND status = 'pending' "
+            "AND created_at >= NOW() - make_interval(secs => $2) ORDER BY id",
+            simbolo, pd.Timedelta(hours=edad_max_h).total_seconds())
+        return [float(f["entry"]) for f in filas]
 
     async def ordenes_abiertas(self) -> list[OrdenViva]:
         filas = await self._pool.fetch(

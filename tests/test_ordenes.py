@@ -5,7 +5,7 @@ import pytest
 
 from falsos import ONDAS, AlertasFalsas, PuenteFalso, RepoFalso, pares
 from src.application.alertas import Nivel
-from src.application.ordenes import (Cierre, DecisionEa, ParametrosCierre, SolicitudOrden, aprobar_orden,
+from src.application.ordenes import (Cierre, DecisionEa, ParametrosCierre, ParametrosOrden, SolicitudOrden, aprobar_orden,
                                      registrar_cierre, registrar_decision_ea)
 from src.application.puertos import Cotizacion, Posicion
 from src.domain.cuenta import ParametrosCuenta
@@ -21,8 +21,17 @@ def pedir(**cambios):
     return SolicitudOrden(**{**base, **cambios})
 
 
-def aprobar(repo, solicitud, mapa=None, posiciones=(), equity=1000.0):
-    return asyncio.run(aprobar_orden(repo, PuenteFalso(ONDAS, equity, posiciones), mapa or pares(), solicitud))
+ORDEN = ParametrosOrden(desvio_max_pips=10, duplicada_max_pips=1, edad_max_h=48)
+
+
+def cotizar(repo, ciclo="c1", bid=1.0999, ask=1.1):
+    repo.auditoria.append((ciclo, "ai_predict_cycle", {"symbol": "EURUSD", "bid": bid, "ask": ask, "mt5_time": 1.0}))
+
+
+def aprobar(repo, solicitud, mapa=None, posiciones=(), equity=1000.0, cotizacion=(1.0999, 1.1)):
+    if cotizacion is not None:
+        cotizar(repo, solicitud.ciclo, *cotizacion)
+    return asyncio.run(aprobar_orden(repo, PuenteFalso(ONDAS, equity, posiciones), mapa or pares(), ORDEN, solicitud))
 
 
 def test_una_orden_valida_se_aprueba_y_se_registra_pending():
@@ -281,3 +290,46 @@ def test_todo_lo_que_se_guarda_de_un_cierre_lo_acepta_la_tabla():
     repo = con_cotizacion(1.1000, 1.1001)
     guardar(repo, cierre())
     assert set(repo.cierres[0]) <= set(CAMPOS_CIERRE)
+
+
+def test_una_compra_lejos_del_ask_de_su_ciclo_se_rechaza():
+    r = aprobar(RepoFalso(), pedir(entrada=1.1011, sl=1.09, tp=1.12))                 # 11 pips sobre el ask
+    assert not r.aprobada and r.motivo.startswith("precio_fuera_de_mercado")
+    assert aprobar(RepoFalso(), pedir(entrada=1.1009, sl=1.09, tp=1.12)).aprobada      # 9 pips
+
+
+def test_una_venta_se_compara_con_el_bid():
+    venta = pedir(tipo="SELL", entrada=1.0999, sl=1.11, tp=1.08)
+    assert aprobar(RepoFalso(), venta, cotizacion=(1.0999, 1.1050)).aprobada          # el ask, lejos: no cuenta
+    assert not aprobar(RepoFalso(), venta, cotizacion=(1.1010, 1.1011)).aprobada
+
+
+def test_par_jpy_el_desvio_va_en_sus_pips():
+    from falsos import configuracion
+    from src.application.ciclo import ParCiclo
+    from src.domain.riesgo import Par
+    jpy = {"USDJPY": ParCiclo(configuracion(Par("USDJPY", 0.01, 100000, 0.01, 0.5, 0.01, 4.0)), "EURJPY", True)}
+    venta = pedir(simbolo="USDJPY", tipo="SELL", entrada=150.05, sl=151.0, tp=149.0)
+    assert aprobar(RepoFalso(), venta, mapa=jpy, cotizacion=(150.0, 150.01)).motivo != "precio_fuera_de_mercado"
+    lejos = pedir(simbolo="USDJPY", tipo="SELL", entrada=150.11, sl=151.0, tp=149.0)
+    assert aprobar(RepoFalso(), lejos, mapa=jpy, cotizacion=(150.0, 150.01)).motivo.startswith("precio_fuera_de_mercado")
+
+
+def test_sin_la_cotizacion_del_ciclo_no_se_aprueba():
+    r = aprobar(RepoFalso(), pedir(), cotizacion=None)
+    assert (r.aprobada, r.motivo) == (False, "sin dato: cotización del ciclo")
+
+
+def test_otra_orden_viva_del_par_a_un_pip_o_menos_es_duplicada():
+    repo = RepoFalso()
+    assert aprobar(repo, pedir(ciclo="c0", entrada=1.1)).aprobada
+    r = aprobar(repo, pedir(ciclo="c1", entrada=1.1001))                              # justo 1 pip
+    assert (r.aprobada, r.motivo) == (False, "orden_duplicada")
+    assert aprobar(repo, pedir(ciclo="c2", entrada=1.10025)).aprobada                 # 2,5 pips
+
+
+def test_una_orden_ya_cerrada_no_cuenta_como_duplicada():
+    repo = RepoFalso()
+    assert aprobar(repo, pedir(ciclo="c0")).aprobada
+    repo.cerradas.append(1)
+    assert aprobar(repo, pedir(ciclo="c1")).aprobada

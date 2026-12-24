@@ -120,3 +120,18 @@ def test_la_cotizacion_de_una_orden_sale_de_la_auditoria_de_su_ciclo():
         assert await repo.cotizacion_orden(id_) == Cotizacion(1.1, 1.1001, 5.0)
         assert await repo.cotizacion_orden(id_ + 1) is None
     correr(prueba)
+
+
+def test_entradas_vivas_del_par_y_cotizacion_del_ciclo():
+    async def prueba(repo, pool):
+        a = await repo.registrar_orden("c1", "EURUSD", "BUY", 1.1, 1.09, 1.12, 0.1)
+        await repo.registrar_orden("c2", "EURUSD", "SELL", 1.2, 1.21, 1.19, 0.1)
+        await repo.registrar_orden("c3", "USDCHF", "BUY", 0.9, 0.89, 0.91, 0.1)
+        await repo.cerrar_orden(a)
+        async with pool.acquire() as c:
+            await c.execute("UPDATE orders SET created_at = NOW() - INTERVAL '50 hours' WHERE cycle_id = 'c3'")
+        assert await repo.entradas_vivas("EURUSD", 48) == [1.2]
+        assert await repo.entradas_vivas("USDCHF", 48) == []
+        await repo.auditar("c2", "ai_predict_cycle", {"bid": 1.2, "ask": 1.2001, "mt5_time": 7.0})
+        assert await repo.cotizacion_ciclo("c2") == Cotizacion(1.2, 1.2001, 7.0) and await repo.cotizacion_ciclo("c9") is None
+    correr(prueba)

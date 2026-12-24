@@ -72,7 +72,7 @@ def montar(cfg: Config, pool: asyncpg.Pool) -> Montaje:
     noticias = VigiaNoticias(CalendarioFF(cfg.noticias_url, cfg.noticias_timeout_s), alertas, cfg.parametros_noticias(),
                              time.time)
     app = crear_app(repo, puente, alertas, VigiaReloj(repo, alertas, cfg.reloj_tolerancia_min, time.time), noticias,
-                    cfg.pares_ciclo(), cfg.parametros_ciclo(), cfg.parametros_cierre(),
+                    cfg.pares_ciclo(), cfg.parametros_ciclo(), cfg.parametros_cierre(), cfg.parametros_orden(),
                     cfg.internal_token, lambda: uuid4().hex)
     conciliar = Conciliador(repo, puente, alertas, cfg.conciliacion_gracia_min, time.time)
     silencio = VigiaSilencio(repo, alertas, cfg.parametros_silencio(), time.time)
