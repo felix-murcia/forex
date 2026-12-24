@@ -1,0 +1,155 @@
+# Plan: refactor a arquitectura hexagonal, SOLID y Clean Code
+
+Rama `refactor-clean-code`, un commit por fase. Fecha: 2026-12-24. Sigue a `docs/PLAN_RUPTURA_H4.md`.
+
+**Estado:** pendiente de revisión por Félix.
+
+## Punto de partida
+
+Medición de `src/` (2026-12-24): no hay dependencias prohibidas entre capas, pero:
+
+| Problema | Dónde |
+|---|---|
+| Cálculo y decisión mezclados | `lateral.es_lateral` (MACD, SMA y desplazamiento dentro); `decision.decidir` (extensión a la EMA, separación DI) |
+| Filtros cerrados a extensión (OCP) | `filtros.motivos_bloqueo`: cadena fija de `if/elif`, 6 argumentos, CC 8 |
+| Dominio en aplicación | `decision.sentido`; `ciclo._riesgo_posicion_eur`; ATR repetido en `probador._decidir` y `decidir_ruptura` |
+| Demasiados argumentos | `preparar` 10, `preparar_atr` 10, `_con_dinero` 9, `DecisorHistorico.__init__` 10, `probar_puntos` 9, `_mercado` 8, `simular_puntos` 8, `estado_cuenta` 7, `crear_app` 7 |
+| Complejidad alta | `simular_puntos` 13, `registrar_cierre` 12, `crear_app` 9, `ciclo` 8, `motivos_cuenta` 8 |
+| Puerto demasiado ancho (ISP) | `puertos.Repositorio`: 13 métodos para tres casos de uso distintos |
+| Una pieza con cuatro tareas (SRP) | `infrastructure/config.py` (312 líneas): lee, convierte, valida y monta todos los objetos |
+
+## Reglas de todo el plan
+
+- **Sin cambio de comportamiento.** En cada fase: la huella de `tests/test_decision.py::test_la_decision_no_cambia_con_una_sola_serie`
+  sigue en `5269828eb0340c4f7748b4b974cda4ccba600513`, los tests de paridad ciclo/probador pasan, y los motivos de
+  bloqueo salen con el mismo texto y en el mismo orden (lateral, separación DI, horario, agotamiento).
+- **TDD.** Cada pieza nueva tiene su test antes que su código, y se ve fallar. Los tests existentes se adaptan a las
+  firmas nuevas sin cambiar lo que comprueban.
+- **Límites medidos por un test.** Fase 1 añade `tests/test_complejidad.py`: en `src/`, cada función con
+  complejidad ciclomática ≤ 6, ≤ 25 líneas y ≤ 5 argumentos (sin contar `self`). Lo que hoy no cumple va en una lista
+  de excepciones del propio test, con la fase que la quita; cada fase vacía su parte y, al final, la lista queda vacía.
+- Sin cambios en el `.env`, en el EA ni en el esquema de la base de datos. Sin dependencias nuevas.
+- Composición con `Protocol` y `dataclass(frozen=True)`; sin herencia.
+
+## Fase 1 — Filtros y lateral por composición
+
+**Indicadores** (`src/domain/indicadores.py`), una función por dato:
+- `macd_histograma(cierre, rapida, lenta, senal) -> np.ndarray` (en precio).
+- `sma(valores, periodo) -> np.ndarray` (NaN durante el calentamiento).
+
+**Lectura** (`src/domain/lectura.py`, nuevo): la foto de indicadores, calculada una sola vez por decisión.
+- `ParametrosLectura(periodo_wilder, ema_periodo, macd_rapida, macd_lenta, macd_senal, sma_periodo, ventana_horas)`.
+- `Lectura`: `cierre`, `atr`, `mas_di`, `menos_di`, `ema`, `macd_hist`, `sma`, `sma_referencia`, `cierre_referencia`
+  (los dos últimos, los de hace `ventana_horas`). Cada campo es `float` o `None` si falta el dato.
+- `leer(velas, p) -> Lectura`.
+
+**Filtros** (`src/domain/filtros.py`): una pieza por filtro, misma interfaz.
+- `Contexto(lectura, direccion, hora_broker, precio)`.
+- `Filtro` (Protocol): `motivo(c: Contexto) -> Optional[str]`. Devuelve el texto de hoy o `None` si deja pasar.
+- `FiltroLateral(senales, senales_min)`, `FiltroSeparacionDI(minimo)`, `FiltroHorario(desde, hasta)`,
+  `FiltroAgotamiento(max_atr)`. La extensión al precio de entrada (`extension_en_precio`) pasa a `FiltroAgotamiento`
+  y la separación a `FiltroSeparacionDI`.
+- `motivos_bloqueo(filtros, c) -> list[str]`: recorre la lista en orden.
+
+**Señales del lateral** (`src/domain/lateral.py`): `Senal` (Protocol) `cumple(l: Lectura) -> Optional[bool]`.
+- `SenalDesplazamiento(max_atr)`, `SenalMacdPlano(max_atr)`, `SenalSmaPlana(max_atr)`.
+- `FiltroLateral` da «sin dato: lateral» si alguna señal no tiene dato, y «mercado lateral» si se cumplen
+  `senales_min`.
+
+**Montaje:** `Configuracion` cambia `filtros: ParametrosFiltros` y `lateral: ParametrosLateral` por
+`filtros: tuple[Filtro, ...]` y `lectura: ParametrosLectura`. `Config.pares_ciclo` arma la lista en el orden de hoy.
+Se borran `ParametrosFiltros`, `ParametrosLateral` y `es_lateral`.
+
+Tests nuevos: uno por indicador, uno por señal (con dato, sin dato y con un par JPY), uno por filtro, y el orden de
+`motivos_bloqueo`. Más `tests/test_complejidad.py` con su lista de excepciones.
+
+Commit: `refactor: filtros y senales del lateral por composicion`.
+
+## Fase 2 — `decidir` solo orquesta
+
+- `sentido` pasa a `src/domain/sentido.py` como `sentido(l: Lectura) -> int`, con la misma regla: signo de +DI − −DI.
+- `Mercado` lleva también la `Lectura`. El ciclo y el probador la calculan una sola vez, porque la necesitan antes
+  para el sentido y para elegir ask o bid. Las velas siguen, para los niveles de `preparar`.
+- `decidir(m, c)`: `sentido`, `motivos_bloqueo`, `motivos_cuenta` y `preparar`; no calcula nada.
+- `Decision` lleva el `atr` de la lectura. `probador._decidir` lo usa en vez de recalcularlo; `decidir_ruptura` lo
+  toma de una `Lectura` de las H4 cerradas.
+- `ciclo._riesgo_posicion_eur` pasa al dominio como `cuenta.riesgo_posicion_eur(p: Posicion, par, cambio, respaldo_eur)`.
+  `Posicion` se mueve de `puertos.py` al dominio (`src/domain/cuenta.py`). El ciclo solo trae el cambio.
+
+Commit: `refactor: decidir solo orquesta; calculos al dominio`.
+
+## Fase 3 — Objetos de parámetros
+
+- **Riesgo:** `Entrada(direccion, precio, spread_pips)` y `Cuenta(equity, divisa_por_eur)`.
+  - `preparar(par, p, e: Entrada, k: Cuenta, niveles: Niveles)`, con `Niveles(atr, alto, bajo)`.
+  - `preparar_atr(par, p, e, k, sl_pips, tp_pips)`: los pips los calcula quien llama, con el ATR y los múltiplos.
+  - `_con_dinero(par, p, e, k, sl_pips, tp_pips)`.
+  - `Operacion` no cambia.
+- **Simulador:** `Costes(pip, spread_pips, comision_lote, tolerancia_pips)`.
+  - `simular_puntos(puntos, h1, fino, decidir, costes)`.
+  - `probar_puntos(h1, m1, puntos, decidir, costes, tramos)`.
+- **Probador:** `DecisorHistorico(datos: DatosHistoricos, conf, salida, prueba: ParametrosPrueba)`.
+  - `DatosHistoricos(velas, m1, m1_eur)`.
+  - `ParametrosPrueba(n_velas, temporalidad, spread_pips, equity_eur)`.
+- **Puerto:** `Repositorio.registrar_orden(o: OrdenNueva)`, con `OrdenNueva(ciclo, simbolo, tipo, entrada, sl, tp,
+  volumen)`. El adaptador de Postgres y `RepoFalso` se adaptan.
+
+Commit: `refactor: objetos de parametros en riesgo, simulador, probador y repositorio`.
+
+## Fase 4 — Ciclo dividido y puertos segregados
+
+- **`Ciclo`** (`src/application/ciclo.py`): un objeto con `repo`, `puente`, `pares` y `p` en el constructor y
+  `async def __call__(id_ciclo, s)`. Métodos de una sola tarea:
+  - `_rechazo_previo(s) -> Optional[str]`: par no configurado, deshabilitado o con posición abierta.
+  - `_mercado(...)`: construye el mercado.
+  - `_ruptura(...)` y `_di(...)`: deciden.
+  - `_responder(...)`: audita y responde.
+  - Así desaparecen los 6–8 argumentos repetidos.
+- **`estado_cuenta`** pasa a método de `Ciclo`. `ordenes._rechazo_de_cuenta` lo usa con el mismo objeto, o con un
+  `LectorCuenta(puente, pares)` compartido si así queda más simple.
+- **`Repositorio` se parte en tres puertos** (Protocols):
+  - `Auditoria`: `auditar`.
+  - `EstadoDiario`: `leer_estado_cuenta` y `guardar_estado_cuenta`.
+  - `Ordenes`: `registrar_orden`, `existe_orden_ciclo`, `volumen_orden`, `cerrar_orden` y `registrar_cierre`.
+  - Cada caso de uso pide solo los que usa. El adaptador de Postgres los implementa todos.
+- **`crear_app`** recibe los casos de uso ya montados (`Ciclo`, aprobar orden y registrar cierre) en vez de sus
+  ingredientes.
+
+Commit: `refactor: ciclo en pasos de una tarea y puertos segregados`.
+
+## Fase 5 — Bajar la complejidad
+
+- **`simular_puntos`:** `_resolver_entrada(p, orden, h1, fino, costes) -> Resolucion` (M1 primero, H1 si no) y
+  `_operacion(p, orden, resolucion, costes) -> dict`. El bucle solo decide, resuelve y anota.
+- **`registrar_cierre`:** `validar_cierre(c) -> None` (lanza `ValueError` con el mismo texto) y `_comision_simulada`.
+- **`crear_app`:** una función por grupo de rutas (`_rutas_ciclo` y `_rutas_ordenes`) y `a_cierre(q) -> Cierre`.
+- **`motivos_cuenta`:** una pieza por límite, con el mismo patrón que los filtros de la fase 1.
+
+Commit: `refactor: menos complejidad en simulador, cierres, api y cuenta`.
+
+## Fase 6 — Configuración separada y despliegue
+
+- **`src/infrastructure/config.py` pasa a ser el paquete `src/infrastructure/config/`:**
+  - `entorno.py`: `leer_env`, `_leer_campos` y `ConfigError`.
+  - `campos.py`: `CAMPOS`, `CAMPOS_PROBADOR` y los conversores con su validación (`_pares`, `_horas`, `_spreads`…).
+  - `montaje.py`: `Config`, `cargar` y `cargar_probador`. `cargar` se parte en `_lateral(v)`, `_riesgo(v)`,
+    `_cuenta(v)`, `_salida(v)` y `_ruptura(v)`. Es la raíz de composición: el único sitio que crea los filtros.
+- Se cambian los imports en `src` y `tests`, sin reexportar lo viejo.
+- **Cierre:** la lista de excepciones de `test_complejidad.py` queda vacía.
+- **Despliegue:** fusionar en `master`, reiniciar `forex-v3`, comprobar `/docs` y `audit_log` (mismos motivos que
+  antes) y anotar en `docs/MIGRACION.md`.
+
+Commit: `refactor: configuracion separada en lectura, campos y montaje`.
+
+## Decisiones pendientes de Félix
+
+Hay código sin consumidor, que choca con la regla «nada se migra sin consumidor». No entra en las fases hasta que
+Félix decida:
+- Métodos del repositorio que solo usan su adaptador y sus tests: `confirmar_orden`, `ordenes_abiertas`,
+  `leer_offset_reloj`, `guardar_offset_reloj` y `foto_equity`.
+- `simulador.simular`: solo lo usan los tests; el probador usa `simular_puntos`.
+
+## Fuera de alcance
+
+El EA (`mql5/`), los tests de integración con Postgres (solo se adaptan a las firmas), y cualquier cambio de regla de
+trading.
