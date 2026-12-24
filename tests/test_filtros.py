@@ -1,11 +1,12 @@
 from dataclasses import replace
 
-from src.domain.filtros import (Contexto, FiltroAgotamiento, FiltroHorario, FiltroSeparacionDI, extension_en_precio,
+from src.domain.filtros import (Contexto, FiltroAgotamiento, FiltroCaidaSeparacionDI, FiltroHorario, FiltroSeparacionDI,
+                                extension_en_precio,
                                 motivos_bloqueo)
 from src.domain.lectura import Lectura
 
 BASE = Lectura(cierre=1.1, atr=0.001, mas_di=0.30, menos_di=0.10, ema=1.1, macd_hist=0.0, sma=1.1,
-               sma_referencia=1.1, cierre_referencia=1.1)
+               sma_referencia=1.1, cierre_referencia=1.1, mas_di_cerrada=0.30, menos_di_cerrada=0.10)
 FILTROS = (FiltroSeparacionDI(0.10), FiltroHorario(9, 21), FiltroAgotamiento(1.5))
 
 
@@ -68,3 +69,28 @@ def test_extension_en_precio_solo_suma_si_el_precio_avanza_a_favor():
     assert extension_en_precio(0.5, 1, 100.0, 101.0, 2.0) == 1.0
     assert extension_en_precio(0.5, 1, 100.0, 99.0, 2.0) == 0.5
     assert extension_en_precio(-0.5, -1, 100.0, 99.0, 2.0) == -1.0
+
+
+CAIDA = FiltroCaidaSeparacionDI(0.05)
+
+
+def test_la_separacion_que_cae_desde_la_vela_cerrada_bloquea():
+    # GBPCAD 24-12 15:46: de 0,133 en la vela cerrada a 0,054 con la vela en formación
+    c = contexto(mas_di=0.245, menos_di=0.191, mas_di_cerrada=0.272, menos_di_cerrada=0.139)
+    assert CAIDA.motivo(c) == "separación DI cayendo: 0.13 -> 0.05 (caída máx. 0.05)"
+
+
+def test_una_caida_pequena_o_una_subida_dejan_pasar():
+    assert CAIDA.motivo(contexto(mas_di=0.35, menos_di=0.10)) is None
+    assert CAIDA.motivo(contexto(mas_di=0.26, menos_di=0.10)) is None          # cae 0,04
+
+
+def test_en_venta_la_separacion_es_la_del_menos_di():
+    venta = dict(direccion=-1, mas_di=0.10, menos_di=0.30, mas_di_cerrada=0.10, menos_di_cerrada=0.40)
+    assert CAIDA.motivo(contexto(**venta)).startswith("separación DI cayendo: 0.30 -> 0.20")
+    assert CAIDA.motivo(contexto(**{**venta, "menos_di_cerrada": 0.32})) is None
+
+
+def test_sin_los_di_de_la_vela_cerrada_no_se_abre():
+    assert CAIDA.motivo(contexto(mas_di_cerrada=None)) == "sin dato: separación DI de la vela cerrada"
+    assert CAIDA.motivo(contexto(menos_di=None)) == "sin dato: separación DI de la vela cerrada"

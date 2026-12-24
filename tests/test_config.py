@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from src.domain.filtros import FiltroAgotamiento, FiltroHorario, FiltroSeparacionDI
+from src.domain.filtros import FiltroAgotamiento, FiltroCaidaSeparacionDI, FiltroHorario, FiltroSeparacionDI
 from src.domain.ruptura import ParametrosRuptura
 from src.application.noticias import ParametrosNoticias
 from src.application.silencio import ParametrosSilencio
@@ -35,7 +35,7 @@ def test_el_ejemplo_es_una_configuracion_valida(tmp_path):
 def test_los_filtros_van_en_el_orden_de_los_motivos(tmp_path):
     cfg = cargar(entorno(tmp_path))
     assert [type(f) for f in cfg.filtros_par("EURUSD")] == [
-        type(cfg.lateral), FiltroSeparacionDI, FiltroHorario, FiltroAgotamiento]
+        type(cfg.lateral), FiltroSeparacionDI, FiltroCaidaSeparacionDI, FiltroHorario, FiltroAgotamiento]
 
 
 def test_si_falta_un_parametro_no_arranca_y_dice_cual(tmp_path):
@@ -351,4 +351,12 @@ def test_las_validaciones_de_la_orden_se_configuran(tmp_path, nombre):
     e = entorno(tmp_path)
     del e[nombre]
     with pytest.raises(ConfigError, match=nombre):
+        cargar(e)
+
+
+def test_la_caida_de_la_separacion_se_configura(tmp_path):
+    assert filtro(cargar(entorno(tmp_path)).filtros_par("GBPCAD"), FiltroCaidaSeparacionDI) == FiltroCaidaSeparacionDI(0.05)
+    e = entorno(tmp_path)
+    del e["DI_SEPARACION_CAIDA_MAX"]
+    with pytest.raises(ConfigError, match="DI_SEPARACION_CAIDA_MAX"):
         cargar(e)

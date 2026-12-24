@@ -97,3 +97,8 @@ def test_busca_una_vela_donde_todo_se_cumple_y_prepara_la_operacion():
     ok = [d for d in abiertas if d.operacion is not None and d.operacion.ok]
     assert ok, "ninguna vela de la serie produjo una operación"
     assert ok[0].direccion != 0 and ok[0].operacion.lotes >= 0.01
+
+
+def test_la_caida_de_la_separacion_llega_a_los_motivos_de_la_decision():
+    motivos = [m for n in range(60, 160) for m in decidir(mercado(ONDAS[:n]), config(filtros(di_caida_max=0.0))).motivos]
+    assert any(m.startswith("separación DI cayendo") for m in motivos)

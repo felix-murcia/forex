@@ -43,6 +43,22 @@ class FiltroSeparacionDI:
 
 
 @dataclass(frozen=True)
+class FiltroCaidaSeparacionDI:
+    caida_max: float   # cuánto puede bajar la separación de los DI frente a la última vela cerrada (0 a 1)
+
+    def motivo(self, c: Contexto) -> Optional[str]:
+        """La tendencia sigue a favor pero se está agotando dentro de la vela: no se entra."""
+        l = c.lectura
+        if None in (l.mas_di, l.menos_di, l.mas_di_cerrada, l.menos_di_cerrada):
+            return "sin dato: separación DI de la vela cerrada"
+        ahora = c.direccion * (l.mas_di - l.menos_di)
+        cerrada = c.direccion * (l.mas_di_cerrada - l.menos_di_cerrada)
+        if cerrada - ahora <= self.caida_max:
+            return None
+        return f"separación DI cayendo: {cerrada:.2f} -> {ahora:.2f} (caída máx. {self.caida_max})"
+
+
+@dataclass(frozen=True)
 class FiltroHorario:
     desde: int
     hasta: int   # excluida

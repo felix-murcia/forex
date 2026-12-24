@@ -478,3 +478,10 @@ egistro_diario.jsonl`, solo añadiendo. Prueba en seco con
   `SELECT t.* FROM trade_outcomes t JOIN audit_log a ON a.event = 'cierre_manual' AND a.cycle_id = t.deal_ticket::text`.
   Hasta hoy hay 20 cierres con `exit_reason` `manual` y un solo evento (orden 27); los anteriores no se marcan.
 - Despliegue (2026-12-24, 15:12 UTC): cierres manuales marcados. `/salud` 200; `/predict` 200.
+- Filtro nuevo (2026-12-24, decisión de Félix tras la orden 104 de GBPCAD): `FiltroCaidaSeparacionDI`. Con la vela
+  en formación, la separación de los DI en el sentido de la operación no puede caer más de
+  `DI_SEPARACION_CAIDA_MAX=0.05` frente a la de la última vela cerrada. La orden 104 compró a las 15:46 del bróker
+  con la separación cayendo de 0,13 a 0,05 y la vela −1 ATR desde su apertura; tocó el SL por 0,6 pips. Reproducida
+  con las M1 de MT5: hoy la bloquean este filtro y `DI_SEPARACION_MIN=0.10`. Sobre velas H1 completas de 2025–2026
+  (EURUSD, USDCHF, GBPCAD, EURJPY), una caída de más de 0,05 se da en el 6 % de las que pasan la separación mínima.
+  Sin dato de la vela cerrada, no se abre. Lo usan por igual la operativa y el probador (`filtros_par`).

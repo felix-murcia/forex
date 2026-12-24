@@ -48,3 +48,12 @@ def test_un_atr_nulo_cuenta_como_dato_que_falta():
 def test_par_jpy_las_mismas_cuentas_a_otra_escala():
     lectura, jpy = leer(h1(ONDA), P), leer(h1(ONDA * 136.0, ancho=0.0005 * 136.0), P)
     assert np.isclose(jpy.atr, 136.0 * lectura.atr) and np.isclose(jpy.mas_di, lectura.mas_di)
+
+
+def test_los_di_de_la_vela_cerrada_son_los_de_la_penultima():
+    v = h1(ONDA)
+    lectura, sin_ultima = leer(v, P), leer(v.iloc[:-1], P)
+    assert (lectura.mas_di_cerrada, lectura.menos_di_cerrada) == (sin_ultima.mas_di, sin_ultima.menos_di)
+    assert lectura.mas_di_cerrada != lectura.mas_di
+    corta = leer(h1(ONDA[:15]), P)                       # el DI de la última ya existe, el de la cerrada aún no
+    assert corta.mas_di is not None and corta.mas_di_cerrada is None

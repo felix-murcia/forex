@@ -31,6 +31,8 @@ class Lectura:
     sma: Optional[float]
     sma_referencia: Optional[float]     # la SMA de hace `ventana_horas`
     cierre_referencia: Optional[float]  # el cierre de hace `ventana_horas`
+    mas_di_cerrada: Optional[float]     # +DI de la vela anterior a la última (la última cerrada)
+    menos_di_cerrada: Optional[float]
 
 
 def _dato(valor) -> Optional[float]:
@@ -54,6 +56,10 @@ def _inicio_ventana(indice: pd.DatetimeIndex, horas: int) -> int:
     return int(indice.searchsorted(indice[-1] - pd.Timedelta(hours=horas), side="right"))
 
 
+def _penultimo(valores: np.ndarray) -> Optional[float]:
+    return _dato(valores[-2]) if len(valores) > 1 else None
+
+
 def leer(velas: pd.DataFrame, p: ParametrosLectura) -> Lectura:
     """`velas`: high, low, close con índice horario; la última es la actual (puede estar en formación)."""
     alto, bajo, cierre = (velas[k].to_numpy(float) for k in ("high", "low", "close"))
@@ -64,4 +70,5 @@ def leer(velas: pd.DataFrame, p: ParametrosLectura) -> Lectura:
         mas_di=_dato(mas[-1]), menos_di=_dato(menos[-1]), ema=float(ema(cierre, p.ema_periodo)[-1]),
         macd_hist=_macd(cierre, p), sma=media_simple(cierre, p.sma_periodo, len(cierre)),
         sma_referencia=media_simple(cierre, p.sma_periodo, k),
-        cierre_referencia=float(cierre[k - 1]) if k > 0 else None)
+        cierre_referencia=float(cierre[k - 1]) if k > 0 else None,
+        mas_di_cerrada=_penultimo(mas), menos_di_cerrada=_penultimo(menos))
