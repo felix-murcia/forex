@@ -48,9 +48,47 @@ Commit: `feat: separacion de los DI como filtro`.
 
 Commit: `feat: sin gatillo; el sentido lo da el DI dominante`.
 
-## Fase 3 — Desplegar
+## Fase 3 — Lateral sin Bollinger
 
-1. Félix actualiza el `.env` (fases 1 y 2).
+Con la vela en formación, «posición dentro del 80 % central de Bollinger» se cumple en el 76–77 % de las velas (H1
+2025–2026, EURUSD, USDCHF, USDJPY, GBPCAD): distingue poco. Se quita; quedan desplazamiento, MACD y SMA plana, y el
+lateral pasa a «2 de 3» (`LATERAL_SENALES_MIN=2`).
+
+`.env`: borrar `BOLLINGER_PERIODO`, `BOLLINGER_DESVIACIONES` y `LATERAL_BB_POS_MAX`; `LATERAL_SENALES_MIN=2`.
+
+Commit: `feat: lateral sin la senal de Bollinger, 2 de 3`.
+
+## Fase 4 — MACD del lateral en ATR
+
+El histograma del MACD se divide por el ATR en vez de por el precio: con el mismo umbral sobre el precio (0,0002) la
+señal se cumple del 52 % al 68 % según el par; `|hist| / ATR < 0,15` se cumple en el 51–57 % en todos.
+
+`.env`: `LATERAL_MACD_HIST_MAX` pasa a `LATERAL_MACD_HIST_MAX_ATR=0.15`.
+
+Commit: `feat: histograma del MACD del lateral en ATR`.
+
+## Fase 5 — Separación de los DI a 0,05
+
+Es el filtro que más bloquea (53–57 % de las velas). `DI_SEPARACION_MIN=0.05`.
+
+`.env`: `DI_SEPARACION_MIN=0.05`.
+
+Commit: `feat: separacion minima de los DI a 0,05`.
+
+## Fase 6 — Spread como fracción del SL
+
+2 pips no pesan igual con un SL corto que con uno largo. El spread se compara con el SL de la operación: no se abre si
+supera `SPREAD_MAX_FRAC_SL=0.10` del SL (sustituye a `SPREAD_MAX_PIPS`). Como necesita el SL, la comprobación pasa de
+los filtros al riesgo (`preparar`), justo después de calcular el SL: motivo `spread_caro`; sin spread, `sin dato:
+spread`.
+
+`.env`: `SPREAD_MAX_PIPS` pasa a `SPREAD_MAX_FRAC_SL=0.10`.
+
+Commit: `feat: spread maximo como fraccion del SL`.
+
+## Fase 7 — Desplegar
+
+1. Félix actualiza el `.env` (fases 1 a 6).
 2. Fusionar en `master`, reiniciar `forex-v3`, comprobar `/docs` y los motivos en `audit_log`.
 3. Anotar en `docs/MIGRACION.md`.
 
