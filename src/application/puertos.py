@@ -1,4 +1,4 @@
-"""Puerto de persistencia. Las marcas de entrada y salida van en el reloj del bróker, en bruto."""
+"""Puertos: persistencia, alertas y mercado. Las marcas de entrada y salida van en el reloj del bróker, en bruto."""
 from datetime import date
 from dataclasses import dataclass
 from typing import Optional, Protocol
@@ -21,6 +21,11 @@ class Repositorio(Protocol):
     async def guardar_offset_reloj(self, horas: int, fuente: str) -> None: ...
     async def auditar(self, ciclo: str, evento: str, datos: dict) -> None: ...
     async def foto_equity(self, equity: float, balance: float, flotante: float) -> None: ...
+
+
+class Alertas(Protocol):
+    """Avisos para quien vigila el sistema. `nivel` es un `alertas.Nivel`."""
+    def avisar(self, nivel, componente: str, mensaje: str) -> None: ...
 
 
 @dataclass(frozen=True)

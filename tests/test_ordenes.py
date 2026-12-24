@@ -3,7 +3,8 @@ from datetime import date, datetime, timezone
 
 import pytest
 
-from falsos import ONDAS, PuenteFalso, RepoFalso, pares
+from falsos import ONDAS, AlertasFalsas, PuenteFalso, RepoFalso, pares
+from src.application.alertas import Nivel
 from src.application.ordenes import Cierre, SolicitudOrden, aprobar_orden, registrar_cierre
 from src.application.puertos import Posicion
 from src.domain.cuenta import ParametrosCuenta
@@ -81,8 +82,23 @@ def cierre(**cambios):
     return Cierre(**{**base, **cambios})
 
 
-def guardar(repo, c):
-    return asyncio.run(registrar_cierre(repo, COMISION, c))
+def guardar(repo, c, alertas=None):
+    return asyncio.run(registrar_cierre(repo, alertas or AlertasFalsas(), COMISION, c))
+
+
+def test_un_cierre_que_no_se_guarda_es_una_alerta_critica_y_el_error_sigue():
+    repo, alertas = RepoFalso(), AlertasFalsas()
+    with pytest.raises(ValueError, match="motivo de salida"):
+        guardar(repo, cierre(motivo_salida="raro"), alertas)
+    assert repo.cierres == [] and len(alertas.avisos) == 1
+    nivel, componente, mensaje = alertas.avisos[0]
+    assert (nivel, componente) == (Nivel.CRITICO, "cierres")
+    assert "deal 5" in mensaje and "EURUSD" in mensaje and "motivo de salida desconocido: raro" in mensaje
+
+
+def test_un_cierre_guardado_no_alerta():
+    alertas = AlertasFalsas()
+    assert guardar(RepoFalso(), cierre(), alertas) == "recorded" and alertas.avisos == []
 
 
 def test_el_cierre_se_guarda_con_la_comision_simulada_y_cierra_la_orden():

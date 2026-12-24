@@ -7,7 +7,7 @@ from pydantic import BaseModel
 
 from src.application.ciclo import ParCiclo, ParametrosCiclo, SolicitudCiclo, ciclo
 from src.application.ordenes import Cierre, SolicitudOrden, aprobar_orden, registrar_cierre
-from src.application.puertos import PuenteMercado, Repositorio
+from src.application.puertos import Alertas, PuenteMercado, Repositorio
 
 
 class PeticionPredict(BaseModel):
@@ -56,8 +56,8 @@ class PeticionDecisionEa(BaseModel):
     mt5_time: Optional[float] = None
 
 
-def crear_app(repo: Repositorio, puente: PuenteMercado, pares: Mapping[str, ParCiclo], p: ParametrosCiclo,
-              comision_por_lote_eur: float, token: str, nuevo_ciclo: Callable[[], str]) -> FastAPI:
+def crear_app(repo: Repositorio, puente: PuenteMercado, alertas: Alertas, pares: Mapping[str, ParCiclo],
+              p: ParametrosCiclo, comision_por_lote_eur: float, token: str, nuevo_ciclo: Callable[[], str]) -> FastAPI:
     def autorizar(x_internal_token: Optional[str] = Header(default=None)) -> None:
         if x_internal_token is None or not hmac.compare_digest(x_internal_token, token):
             raise HTTPException(status.HTTP_401_UNAUTHORIZED, "token interno inválido")
@@ -84,7 +84,7 @@ def crear_app(repo: Repositorio, puente: PuenteMercado, pares: Mapping[str, ParC
                         q.sl_hit, q.tp_hit, q.deal_ticket, q.position_id, q.order_db_id, q.entry_price,
                         q.commission or 0.0, q.fee or 0.0)
         try:
-            return {"status": await registrar_cierre(repo, comision_por_lote_eur, cierre)}
+            return {"status": await registrar_cierre(repo, alertas, comision_por_lote_eur, cierre)}
         except ValueError as error:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(error))
 

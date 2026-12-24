@@ -1,6 +1,8 @@
 """Raíz de composición: lee el .env, abre la BBDD y sirve la API del EA. `python -m src.infrastructure.api.arranque [ruta .env]`."""
 import asyncio
+import logging
 import sys
+import time
 from pathlib import Path
 from typing import Callable
 from uuid import uuid4
@@ -9,6 +11,8 @@ import asyncpg
 import uvicorn
 from fastapi import FastAPI
 
+from src.application.alertas import AlertasLimitadas
+from src.infrastructure.alertas_log import AlertasLog
 from src.infrastructure.api.app import crear_app
 from src.infrastructure.config import Config, cargar, leer_env
 from src.infrastructure.mt5_directo import PuenteMt5Directo
@@ -32,8 +36,21 @@ def crear_puente(cfg: Config, importar_mt5: Callable = _importar_mt5):
     raise ValueError(f"MT5_PUENTE debe ser http o directo, no {cfg.mt5_puente!r}")
 
 
+def crear_alertas(cfg: Config) -> AlertasLimitadas:
+    """Alertas al logger `alertas`, en UTC, hacia stderr (la tarea programada lo lleva a su log)."""
+    logger = logging.getLogger("alertas")
+    if not logger.handlers:
+        salida = logging.StreamHandler()
+        formato = logging.Formatter("%(asctime)s UTC %(levelname)s %(message)s")
+        formato.converter = time.gmtime
+        salida.setFormatter(formato)
+        logger.addHandler(salida)
+        logger.setLevel(logging.WARNING)
+    return AlertasLimitadas(AlertasLog(logger), cfg.alerta_ventana_s, time.monotonic)
+
+
 def app_desde_config(cfg: Config, pool: asyncpg.Pool) -> FastAPI:
-    return crear_app(RepositorioPostgres(pool), crear_puente(cfg),
+    return crear_app(RepositorioPostgres(pool), crear_puente(cfg), crear_alertas(cfg),
                      cfg.pares_ciclo(), cfg.parametros_ciclo(), cfg.riesgo.comision_por_lote_eur,
                      cfg.internal_token, lambda: uuid4().hex)
 

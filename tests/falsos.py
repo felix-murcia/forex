@@ -119,3 +119,13 @@ def puntos_al_cierre(barras):
     paso = float(barras["t"][1] - barras["t"][0])
     return [Punto(float(barras["t"][i] + paso), float(barras["t"][i + 1]), float(barras["o"][i + 1]), i)
             for i in range(len(barras["t"]) - 1)]
+
+
+class AlertasFalsas:
+    """Alertas recogidas en una lista: (nivel, componente, mensaje)."""
+
+    def __init__(self):
+        self.avisos = []
+
+    def avisar(self, nivel, componente, mensaje):
+        self.avisos.append((nivel, componente, mensaje))

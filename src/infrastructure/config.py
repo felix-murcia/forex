@@ -141,6 +141,7 @@ CAMPOS: dict[str, Callable[[str], object]] = {
     "MT5_PUENTE": str,
     "MT5_HTTP_URL": str,
     "MT5_HTTP_TIMEOUT_S": float,
+    "ALERTA_VENTANA_S": float,
     "API_HOST": str,
     "API_PORT": int,
     "INTERNAL_TOKEN": str,
@@ -207,6 +208,7 @@ class Config:
     mt5_puente: str
     mt5_http_url: str
     mt5_http_timeout_s: float
+    alerta_ventana_s: float
     api_host: str
     api_puerto: int
     internal_token: str
@@ -305,6 +307,7 @@ def cargar(entorno: Mapping[str, str]) -> Config:
             velas=v["RUPTURA_VELAS"], horas=v["RUPTURA_HORAS"], entrada_min=v["RUPTURA_ENTRADA_MIN"],
             sl_atr=v["RUPTURA_SL_ATR"], tp_atr=v["RUPTURA_TP_ATR"]),
         pares=v["PAIRS"], mt5_puente=v["MT5_PUENTE"], mt5_http_url=v["MT5_HTTP_URL"], mt5_http_timeout_s=v["MT5_HTTP_TIMEOUT_S"],
+        alerta_ventana_s=v["ALERTA_VENTANA_S"],
         api_host=v["API_HOST"], api_puerto=v["API_PORT"],
         internal_token=v["INTERNAL_TOKEN"], database_url=v["DATABASE_URL"],
     )

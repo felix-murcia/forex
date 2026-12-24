@@ -4,7 +4,8 @@ from datetime import datetime, timezone
 from typing import Mapping, Optional
 
 from src.application.ciclo import ParCiclo, estado_cuenta
-from src.application.puertos import PuenteMercado, Repositorio
+from src.application.alertas import Nivel
+from src.application.puertos import Alertas, PuenteMercado, Repositorio
 from src.domain.cuenta import motivos_cuenta
 
 DIRECCION = {"BUY": 1, "SELL": -1}
@@ -101,8 +102,17 @@ def _hora(ts: float) -> datetime:
     return datetime.fromtimestamp(ts, tz=timezone.utc)
 
 
-async def registrar_cierre(repo: Repositorio, comision_por_lote_eur: float, c: Cierre) -> str:
-    """Devuelve `recorded`, `duplicate` o `ignored_open_deal`; un cierre incoherente lanza ValueError."""
+async def registrar_cierre(repo: Repositorio, alertas: Alertas, comision_por_lote_eur: float, c: Cierre) -> str:
+    """Devuelve `recorded`, `duplicate` o `ignored_open_deal`. Un cierre incoherente no llega a `trade_outcomes`:
+    alerta crítica y ValueError."""
+    try:
+        return await _registrar(repo, comision_por_lote_eur, c)
+    except ValueError as error:
+        alertas.avisar(Nivel.CRITICO, "cierres", f"cierre no guardado, deal {c.deal_ticket} {c.simbolo}: {error}")
+        raise
+
+
+async def _registrar(repo: Repositorio, comision_por_lote_eur: float, c: Cierre) -> str:
     if c.entrada_ts == c.salida_ts and c.pnl == 0 and c.pnl_pct == 0:
         return "ignored_open_deal"          # reporte de la apertura (DEAL_ENTRY_IN)
     salida = c.entrada_ts + 1 if c.entrada_ts == c.salida_ts else c.salida_ts

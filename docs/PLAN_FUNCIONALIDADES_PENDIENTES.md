@@ -29,7 +29,7 @@ sin declarar** es lo que recoge este plan. Pruebas principales:
 
 `docs/MIGRACION.md`, «Inventario de legacy».
 
-## Fase 2 — Alertas
+## Fase 2 — Alertas · HECHA (pendiente de desplegar)
 
 Las fases siguientes avisan a través de esta.
 - Puerto `Alertas` con `avisar(nivel, componente, mensaje)` y niveles `AVISO`, `ERROR` y `CRITICO`.
@@ -37,6 +37,8 @@ Las fases siguientes avisan a través de esta.
 - La misma alerta (nivel, componente y huella del mensaje) no se repite antes de `ALERTA_VENTANA_S`; las repeticiones
   se cuentan y se anexan a la siguiente. `CRITICO` nunca se limita.
 - `.env`: `ALERTA_VENTANA_S`.
+- Primer consumidor: un cierre que no llega a `trade_outcomes` (422) es alerta `CRITICO` del componente
+  `cierres`. Las alertas salen por el logger `alertas`, en UTC, a `v3.log`.
 
 Commit: `feat: alertas con nivel y limite de repeticion`.
 

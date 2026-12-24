@@ -54,3 +54,14 @@ def test_un_puente_desconocido_no_arranca(tmp_path):
     from src.infrastructure.api.arranque import crear_puente
     with pytest.raises(ValueError, match="MT5_PUENTE"):
         crear_puente(cargar(entorno(tmp_path, MT5_PUENTE="otro")))
+
+
+def test_las_alertas_van_al_log_de_alertas_y_limitadas(tmp_path, caplog):
+    import logging
+    from src.application.alertas import Nivel
+    from src.infrastructure.api.arranque import crear_alertas
+    alertas = crear_alertas(cargar(entorno(tmp_path)))
+    with caplog.at_level(logging.WARNING, logger="alertas"):
+        alertas.avisar(Nivel.ERROR, "ciclo", "x")
+        alertas.avisar(Nivel.ERROR, "ciclo", "x")
+    assert [r.getMessage() for r in caplog.records if r.name == "alertas"] == ["ciclo: x"]

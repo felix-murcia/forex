@@ -401,3 +401,8 @@ bróker en `trade_outcomes`; la única conversión vive en `src/domain/reloj.py`
   `SenalSmaPlana`) es una pieza con una sola responsabilidad; `motivos_bloqueo` las recorre en orden. Fuera
   `ParametrosFiltros`, `ParametrosLateral` y `es_lateral`. Mismos motivos y misma huella de decisiones.
   `tests/test_complejidad.py` fija complejidad ≤ 6, ≤ 25 líneas y ≤ 5 argumentos; las 38 excepciones llevan su fase.
+- Funcionalidades, fase 2 (2026-12-24): alertas. Puerto `Alertas`, `application/alertas.py` (`Nivel`,
+  `AlertasLimitadas`: la misma alerta no se repite antes de `ALERTA_VENTANA_S` y las repeticiones van en la siguiente;
+  las críticas nunca se limitan) y `infrastructure/alertas_log.py` (logger `alertas`, en UTC, a `v3.log`). Legacy
+  además mandaba a Telegram: descartado por decisión de Félix. Primer consumidor: el cierre rechazado con 422, que no
+  llega a `trade_outcomes`, es alerta `CRITICO`.

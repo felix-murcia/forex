@@ -1,7 +1,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from falsos import ONDAS, VELAS, PuenteFalso, RepoFalso, ahora_tras, pares
+from falsos import ONDAS, VELAS, AlertasFalsas, PuenteFalso, RepoFalso, ahora_tras, pares
 from src.infrastructure.api.app import crear_app
 
 TOKEN = "token-de-prueba"
@@ -9,9 +9,10 @@ COMISION = 5.0
 CABECERA = {"X-Internal-Token": TOKEN}
 
 
-def cliente(cierres=ONDAS[:100], repo=None, **puente):
+def cliente(cierres=ONDAS[:100], repo=None, alertas=None, **puente):
     repo = repo or RepoFalso()
-    app = crear_app(repo, PuenteFalso(cierres, **puente), pares(), VELAS, COMISION, TOKEN, lambda: "ciclo-fijo")
+    app = crear_app(repo, PuenteFalso(cierres, **puente), alertas or AlertasFalsas(), pares(), VELAS, COMISION, TOKEN,
+                    lambda: "ciclo-fijo")
     return TestClient(app), repo
 
 
@@ -100,9 +101,10 @@ def test_filled_guarda_el_cierre_una_sola_vez_aunque_el_ea_reintente():
 
 
 def test_filled_con_un_cierre_incoherente_es_422_y_no_se_guarda():
-    c, repo = cliente()
+    alertas = AlertasFalsas()
+    c, repo = cliente(alertas=alertas)
     r = c.post("/api/v1/ai/trade/filled", json={**FILLED, "exit_reason": "raro"}, headers=CABECERA)
-    assert r.status_code == 422 and repo.cierres == []
+    assert r.status_code == 422 and repo.cierres == [] and len(alertas.avisos) == 1
 
 
 def test_el_reporte_de_apertura_se_ignora_con_200():

@@ -244,3 +244,11 @@ def test_la_ventana_de_entrada_ya_no_existe(tmp_path):
 def test_el_ejemplo_trae_donde_escucha_la_api(tmp_path):
     cfg = cargar(entorno(tmp_path))
     assert cfg.api_host and cfg.api_puerto > 0
+
+
+def test_la_ventana_de_las_alertas_es_obligatoria(tmp_path):
+    assert cargar(entorno(tmp_path)).alerta_ventana_s == 600.0
+    e = entorno(tmp_path)
+    del e["ALERTA_VENTANA_S"]
+    with pytest.raises(ConfigError, match="ALERTA_VENTANA_S"):
+        cargar(e)
