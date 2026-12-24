@@ -509,3 +509,6 @@ egistro_diario.jsonl`, solo añadiendo. Prueba en seco con
   arranque cargó también los cambios de Félix en el `.env` de las 15:48 UTC: `DI_SEPARACION_MIN=0.05`,
   `RSI_MAX_COMPRA=0.68`, `RSI_MIN_VENTA=0.32`. A las 15:51 abrió la orden 107 (EURUSD BUY a 1,07081, SL 13,6 pips,
   TP 6,9 pips).
+- Refactor, fase 3 (2026-12-24): objetos de parámetros en riesgo (`Entrada`, `Cuenta`, `Niveles`, `Distancias`),
+  niveles (`Busqueda`), simulador (`Costes`), probador (`DatosHistoricos`, `ParametrosPrueba`, `ContextoOrden`), CLI
+  (`Prueba`) y repositorio (`OrdenNueva`). Sin excepciones de la fase 3 en `test_complejidad`; huella sin cambios.

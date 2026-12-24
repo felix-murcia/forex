@@ -1,6 +1,6 @@
 import numpy as np
 
-from src.domain.niveles import nivel_mas_cercano, swings
+from src.domain.niveles import Busqueda, Niveles, nivel_mas_cercano, swings
 
 
 def test_un_swing_alto_supera_a_las_velas_de_ambos_lados():
@@ -32,24 +32,24 @@ def serie():
 
 def test_hacia_arriba_devuelve_el_swing_alto_mas_cercano_por_encima():
     alto, bajo = serie()
-    assert nivel_mas_cercano(alto, bajo, True, 1.0, 0.0, 2, 100) == 1.20
+    assert nivel_mas_cercano(Niveles(0.0, alto, bajo), True, 1.0, Busqueda(0.0, 2, 100)) == 1.20
 
 
 def test_hacia_abajo_devuelve_el_swing_bajo_mas_cercano_por_debajo():
     alto, bajo = serie()
-    assert nivel_mas_cercano(alto, bajo, False, 1.0, 0.0, 2, 100) == 0.90
+    assert nivel_mas_cercano(Niveles(0.0, alto, bajo), False, 1.0, Busqueda(0.0, 2, 100)) == 0.90
 
 
 def test_la_banda_descarta_los_niveles_demasiado_cerca():
     alto, bajo = serie()
-    assert nivel_mas_cercano(alto, bajo, True, 1.0, 0.25, 2, 100) == 1.30
+    assert nivel_mas_cercano(Niveles(0.0, alto, bajo), True, 1.0, Busqueda(0.25, 2, 100)) == 1.30
 
 
 def test_la_ventana_limita_hasta_donde_se_mira_atras():
     alto, bajo = serie()
-    assert nivel_mas_cercano(alto, bajo, True, 1.0, 0.0, 2, 5) == 1.30
+    assert nivel_mas_cercano(Niveles(0.0, alto, bajo), True, 1.0, Busqueda(0.0, 2, 5)) == 1.30
 
 
 def test_sin_nivel_devuelve_none():
     alto, bajo = serie()
-    assert nivel_mas_cercano(alto, bajo, True, 1.0, 1.0, 2, 100) is None
+    assert nivel_mas_cercano(Niveles(0.0, alto, bajo), True, 1.0, Busqueda(1.0, 2, 100)) is None

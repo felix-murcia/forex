@@ -8,7 +8,9 @@ import pandas as pd
 from src.domain.cuenta import EstadoCuenta, ParametrosCuenta, motivos_cuenta
 from src.domain.filtros import Contexto, Filtro, motivos_bloqueo
 from src.domain.lectura import Lectura, ParametrosLectura
-from src.domain.riesgo import Operacion, ParametrosRiesgo, Par, preparar, preparar_atr
+from src.domain.niveles import Niveles
+from src.domain.riesgo import (Cuenta, Distancias, Entrada, Operacion, ParametrosRiesgo, Par, preparar,
+                                preparar_atr)
 from src.domain.ruptura import ParametrosRuptura
 from src.domain.sentido import sentido
 
@@ -52,8 +54,8 @@ def decidir(m: Mercado, c: Configuracion) -> Decision:
     if motivos:
         return Decision(direccion, None, motivos, l.atr)
     alto, bajo = (m.velas[k].to_numpy(float) for k in ("high", "low"))
-    op = preparar(c.par, c.riesgo, direccion, float(m.precio), m.estado.equity, l.atr, alto, bajo,
-                  m.divisa_por_eur, m.spread_pips)
+    op = preparar(c.par, c.riesgo, Entrada(direccion, float(m.precio), m.spread_pips),
+                  Cuenta(m.estado.equity, m.divisa_por_eur), Niveles(l.atr, alto, bajo))
     return Decision(direccion, op, [] if op.ok else [op.motivo], l.atr)
 
 
@@ -66,6 +68,7 @@ def decidir_ruptura(m: Mercado, direccion: int, c: Configuracion, r: ParametrosR
         return Decision(direccion, None, motivos, rango)
     if rango is None:
         return Decision(direccion, None, ["sin dato: ATR H4"], rango)
-    op = preparar_atr(c.par, c.riesgo, direccion, float(m.precio), m.estado.equity, rango, r.sl_atr, r.tp_atr,
-                      m.divisa_por_eur, m.spread_pips)
+    distancias = Distancias(r.sl_atr * rango / c.par.pip_size, r.tp_atr * rango / c.par.pip_size)
+    op = preparar_atr(c.par, c.riesgo, Entrada(direccion, float(m.precio), m.spread_pips),
+                      Cuenta(m.estado.equity, m.divisa_por_eur), distancias)
     return Decision(direccion, op, [] if op.ok else [op.motivo], rango)

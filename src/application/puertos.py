@@ -11,8 +11,7 @@ from src.domain.registro_diario import CierreDia, ResumenEquity
 
 
 class Repositorio(Protocol):
-    async def registrar_orden(self, ciclo: str, simbolo: str, tipo: str, entrada: float, sl: float,
-                              tp: float, volumen: float) -> int: ...
+    async def registrar_orden(self, o: "OrdenNueva") -> int: ...
     async def existe_orden_ciclo(self, ciclo: str) -> bool: ...
     async def volumen_orden(self, id_orden: int) -> Optional[float]: ...
     async def confirmar_orden(self, id_orden: int, id_mt5: str, id_posicion: int) -> None: ...
@@ -56,6 +55,17 @@ class OrdenViva:
     simbolo: str
     direccion: int             # 1 compra, -1 venta
     creada_s: float            # created_at en UTC (segundos)
+
+
+@dataclass(frozen=True)
+class OrdenNueva:
+    ciclo: str
+    simbolo: str
+    tipo: str                  # BUY o SELL
+    entrada: float
+    sl: float
+    tp: float
+    volumen: float
 
 
 @dataclass(frozen=True)

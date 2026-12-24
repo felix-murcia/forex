@@ -7,7 +7,7 @@ from pathlib import Path
 import asyncpg
 import pytest
 
-from src.application.puertos import Cotizacion
+from src.application.puertos import Cotizacion, OrdenNueva
 from src.infrastructure.repositorio_postgres import RepositorioPostgres
 
 URL = os.environ.get("TEST_DATABASE_URL")
@@ -34,7 +34,7 @@ def hora(h):
 
 def test_orden_nace_pending_y_se_confirma():
     async def prueba(repo, pool):
-        id_ = await repo.registrar_orden("c1", "EURUSD", "BUY", 1.1, 1.09, 1.12, 0.1)
+        id_ = await repo.registrar_orden(OrdenNueva("c1", "EURUSD", "BUY", 1.1, 1.09, 1.12, 0.1))
         assert [o["id"] for o in await repo.ordenes_abiertas()] == [id_]
         await repo.confirmar_orden(id_, "777", 888)
         fila = (await repo.ordenes_abiertas())[0]
@@ -46,7 +46,7 @@ def test_orden_nace_pending_y_se_confirma():
 
 def test_cierre_se_guarda_una_sola_vez_por_deal():
     async def prueba(repo, pool):
-        id_ = await repo.registrar_orden("c1", "EURUSD", "BUY", 1.1, 1.09, 1.12, 0.1)
+        id_ = await repo.registrar_orden(OrdenNueva("c1", "EURUSD", "BUY", 1.1, 1.09, 1.12, 0.1))
         datos = dict(symbol="EURUSD", direction="LONG", entry_time=hora(9), exit_time=hora(11), pnl=12.5,
                      pnl_pct=1.25, exit_reason="tp", deal_ticket=555, position_id=888, order_db_id=id_,
                      commission=0.5)
@@ -91,7 +91,7 @@ def test_offset_del_reloj_solo_acepta_valores_validos():
 def test_orden_de_un_ciclo_y_su_volumen():
     async def prueba(repo, pool):
         assert await repo.existe_orden_ciclo("c1") is False
-        id_ = await repo.registrar_orden("c1", "EURUSD", "BUY", 1.1, 1.09, 1.12, 0.25)
+        id_ = await repo.registrar_orden(OrdenNueva("c1", "EURUSD", "BUY", 1.1, 1.09, 1.12, 0.25))
         assert await repo.existe_orden_ciclo("c1") is True
         assert await repo.existe_orden_ciclo("c2") is False
         assert await repo.volumen_orden(id_) == 0.25
@@ -114,7 +114,7 @@ def test_el_cierre_guarda_sl_tp_comision_y_precio_de_entrada():
 
 def test_la_cotizacion_de_una_orden_sale_de_la_auditoria_de_su_ciclo():
     async def prueba(repo, pool):
-        id_ = await repo.registrar_orden("c1", "EURUSD", "BUY", 1.1, 1.09, 1.12, 0.1)
+        id_ = await repo.registrar_orden(OrdenNueva("c1", "EURUSD", "BUY", 1.1, 1.09, 1.12, 0.1))
         assert await repo.cotizacion_orden(id_) is None
         await repo.auditar("c1", "ai_predict_cycle", {"symbol": "EURUSD", "bid": 1.1, "ask": 1.1001, "mt5_time": 5.0})
         assert await repo.cotizacion_orden(id_) == Cotizacion(1.1, 1.1001, 5.0)
@@ -124,9 +124,9 @@ def test_la_cotizacion_de_una_orden_sale_de_la_auditoria_de_su_ciclo():
 
 def test_entradas_vivas_del_par_y_cotizacion_del_ciclo():
     async def prueba(repo, pool):
-        a = await repo.registrar_orden("c1", "EURUSD", "BUY", 1.1, 1.09, 1.12, 0.1)
-        await repo.registrar_orden("c2", "EURUSD", "SELL", 1.2, 1.21, 1.19, 0.1)
-        await repo.registrar_orden("c3", "USDCHF", "BUY", 0.9, 0.89, 0.91, 0.1)
+        a = await repo.registrar_orden(OrdenNueva("c1", "EURUSD", "BUY", 1.1, 1.09, 1.12, 0.1))
+        await repo.registrar_orden(OrdenNueva("c2", "EURUSD", "SELL", 1.2, 1.21, 1.19, 0.1))
+        await repo.registrar_orden(OrdenNueva("c3", "USDCHF", "BUY", 0.9, 0.89, 0.91, 0.1))
         await repo.cerrar_orden(a)
         async with pool.acquire() as c:
             await c.execute("UPDATE orders SET created_at = NOW() - INTERVAL '50 hours' WHERE cycle_id = 'c3'")

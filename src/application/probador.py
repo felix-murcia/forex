@@ -3,6 +3,8 @@
 La decisión (`decidir(punto) -> Orden | None`) llega de fuera: es la misma función que usa la operativa.
 """
 from collections import Counter
+from dataclasses import dataclass
+from typing import Optional
 
 import pandas as pd
 
@@ -13,7 +15,7 @@ from src.domain.lectura import leer
 from src.domain.riesgo import valor_pip_eur
 from src.domain.salidas import ParametrosSalida, bloqueos_ea
 from src.domain.sentido import sentido
-from src.domain.simulador import Orden, Punto, resumen, simular_puntos
+from src.domain.simulador import Costes, Orden, Punto, resumen, simular_puntos
 from src.domain.temporalidad import Temporalidad
 from src.domain.vela_parcial import con_vela_en_formacion, precio_en
 
@@ -24,24 +26,48 @@ def a_barras(velas: pd.DataFrame) -> dict:
             "h": velas["high"].to_numpy(float), "l": velas["low"].to_numpy(float), "c": velas["close"].to_numpy(float)}
 
 
-def probar_puntos(h1, m1, puntos, decidir, *, pip, spread_pips, comision_lote, tolerancia_pips, tramos):
-    """{"ops", "resumen", "tramos"} decidiendo en `puntos` con `decidir(punto)`. `m1` puede ser None: entonces,
-    peor caso dentro de cada H1."""
+@dataclass(frozen=True)
+class DatosHistoricos:
+    velas: pd.DataFrame                 # las de la temporalidad de operar (índice = hora del bróker)
+    m1: Optional[pd.DataFrame]          # las M1 del símbolo; sin ellas, peor caso dentro de cada vela
+    m1_eur: Optional[pd.DataFrame]      # las M1 del cruce que da el tipo EUR (el decisor lo necesita)
+
+
+@dataclass(frozen=True)
+class ParametrosPrueba:
+    n_velas: int
+    temporalidad: Temporalidad
+    spread_pips: float
+    equity_eur: float
+
+
+@dataclass(frozen=True)
+class ContextoOrden:
+    """Lo que la `Operacion` de riesgo necesita para ser una `Orden` del simulador con los aseguramientos del EA."""
+    ppl_eur: float
+    salida: ParametrosSalida
+    bloqueo_eur: float
+    atr_pips: float
+
+
+def probar_puntos(datos: DatosHistoricos, puntos, decidir, costes: Costes, *, tramos: int):
+    """{"ops", "resumen", "tramos"} decidiendo en `puntos` con `decidir(punto)`. Sin `datos.m1`, peor caso dentro de
+    cada vela."""
+    h1, m1 = datos.velas, datos.m1
     fino = None
     if m1 is not None:
         fino = a_barras(m1[m1.index >= h1.index[0]])
-    ops = simular_puntos(puntos, a_barras(h1), fino, decidir, pip=pip, spread_pips=spread_pips,
-                         comision_lote=comision_lote, tolerancia_pips=tolerancia_pips)
+    ops = simular_puntos(puntos, a_barras(h1), fino, decidir, costes)
     n = len(ops)
     partes = [resumen(ops[k * n // tramos:(k + 1) * n // tramos]) for k in range(tramos)]
     return {"ops": ops, "resumen": resumen(ops), "tramos": partes}
 
 
-def a_orden(direccion, operacion, *, ppl_eur, salida, bloqueo_eur, atr_pips) -> Orden:
+def a_orden(direccion, operacion, k: ContextoOrden) -> Orden:
     """`Operacion` de riesgo + aseguramientos del EA = `Orden` del simulador."""
-    return Orden(direccion, operacion.sl_pips, operacion.tp_pips, operacion.lotes, ppl_eur,
-                 bloqueos_ea(salida, sl_pips=operacion.sl_pips, euros_por_pip=operacion.lotes * ppl_eur,
-                             bloqueo_eur=bloqueo_eur, atr_pips=atr_pips))
+    return Orden(direccion, operacion.sl_pips, operacion.tp_pips, operacion.lotes, k.ppl_eur,
+                 bloqueos_ea(k.salida, sl_pips=operacion.sl_pips, euros_por_pip=operacion.lotes * k.ppl_eur,
+                             bloqueo_eur=k.bloqueo_eur, atr_pips=k.atr_pips))
 
 
 class DecisorHistorico:
@@ -52,13 +78,12 @@ class DecisorHistorico:
     el precio del cruce (`m1_eur`, sus M1) en ese instante, como el cierre de la H1 en curso que lee la operativa.
     Un dato que falta no se rellena: no se abre y se cuenta en `sin_dato`."""
 
-    def __init__(self, velas: pd.DataFrame, m1_eur: pd.DataFrame, conf: Configuracion,
-                 salida: ParametrosSalida, *, n_velas: int, temporalidad: Temporalidad, spread_pips: float,
-                 equity_eur: float, m1: pd.DataFrame):
-        self._velas, self._m1_eur, self._m1 = velas[["high", "low", "close"]], m1_eur, m1
-        self._conf, self._salida, self._n, self._spread = conf, salida, n_velas, spread_pips
-        self._duracion = temporalidad.duracion
-        self._estado = EstadoCuenta(equity_eur, equity_eur, equity_eur, 0, 0, 0, 0.0)
+    def __init__(self, datos: DatosHistoricos, conf: Configuracion, salida: ParametrosSalida, prueba: ParametrosPrueba):
+        self._velas, self._m1_eur, self._m1 = datos.velas[["high", "low", "close"]], datos.m1_eur, datos.m1
+        self._conf, self._salida, self._n, self._spread = conf, salida, prueba.n_velas, prueba.spread_pips
+        self._duracion = prueba.temporalidad.duracion
+        e = prueba.equity_eur
+        self._estado = EstadoCuenta(e, e, e, 0, 0, 0, 0.0)
         self.sin_dato = Counter()
         self._memoria, self._vela_memoria = {}, None
 
@@ -69,7 +94,8 @@ class DecisorHistorico:
             return self._decidir(p)
 
     def _velas_en(self, p: Punto, t: pd.Timestamp):
-        """Las `n_velas` de la decisión: cerradas hasta `p.i_h1` más la vela en formación; None si no se puede armar."""
+        """Las `n_velas` de la decisión: cerradas hasta `p.i_h1` más la vela en formación; None si no se puede
+        armar."""
         i = p.i_h1
         if i + 1 < self._n:
             raise ValueError(f"la vela {i} no tiene una ventana de {self._n} velas")
@@ -104,5 +130,5 @@ class DecisorHistorico:
         c = self._conf
         if d.operacion is None or not d.operacion.ok:
             return None
-        return a_orden(d.direccion, d.operacion, ppl_eur=valor_pip_eur(c.par, cambio), salida=self._salida,
-                       bloqueo_eur=c.par.bloqueo_min_eur, atr_pips=d.atr / c.par.pip_size)
+        return a_orden(d.direccion, d.operacion, ContextoOrden(valor_pip_eur(c.par, cambio), self._salida,
+                                                               c.par.bloqueo_min_eur, d.atr / c.par.pip_size))

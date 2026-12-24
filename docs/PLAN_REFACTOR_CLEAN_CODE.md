@@ -91,7 +91,16 @@ Hecho como abajo, con estos detalles:
 
 Commit: `refactor: decidir solo orquesta; calculos al dominio`.
 
-## Fase 3 — Objetos de parámetros
+## Fase 3 — Objetos de parámetros · HECHA (pendiente de desplegar)
+
+Hecho como abajo, con estos cambios para cumplir el límite de 5 argumentos (las firmas de abajo pasan de 5):
+- `Distancias(sl_pips, tp_pips)`: `preparar_atr(par, p, e, k, d)` y `_con_dinero(par, p, e, k, d)`.
+- `nivel_mas_cercano(n: Niveles, hacia_arriba, precio, b: Busqueda)`, con `Busqueda(banda, lado, ventana)`.
+- `probar_puntos(datos: DatosHistoricos, puntos, decidir, costes, *, tramos)`: el mismo `DatosHistoricos` que recibe
+  el decisor (sin `m1`, peor caso dentro de cada vela).
+- `a_orden(direccion, operacion, k: ContextoOrden)`.
+- `cli.probar`: `Prueba(simbolo, desde, hasta, cada_min)`; `_datos` lee y `ejecutar` informa; `_validar` aparte.
+- Comprobado: el probador de EURUSD del 2 al 9-11-2026 cada 60 min da un JSON idéntico byte a byte antes y después.
 
 - **Riesgo:** `Entrada(direccion, precio, spread_pips)` y `Cuenta(equity, divisa_por_eur)`.
   - `preparar(par, p, e: Entrada, k: Cuenta, niveles: Niveles)`, con `Niveles(atr, alto, bajo)`.

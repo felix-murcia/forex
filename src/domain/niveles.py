@@ -1,7 +1,23 @@
 """Swings (fractales confirmados) y niveles de precio cercanos, sin mirada al futuro."""
+from dataclasses import dataclass
 from typing import Optional
 
 import numpy as np
+
+
+@dataclass(frozen=True)
+class Niveles:
+    """De dónde salen el stop y el objetivo: las velas y su ATR (en precio)."""
+    atr: float
+    alto: object               # array o Series de máximos
+    bajo: object               # array o Series de mínimos
+
+
+@dataclass(frozen=True)
+class Busqueda:
+    banda: float               # distancia mínima del nivel al precio, en precio
+    lado: int                  # velas a cada lado de un swing
+    ventana: int               # velas hacia atrás en las que se busca
 
 
 def swings(alto, bajo, lado: int) -> tuple[np.ndarray, np.ndarray]:
@@ -21,11 +37,11 @@ def swings(alto, bajo, lado: int) -> tuple[np.ndarray, np.ndarray]:
     return altos, bajos
 
 
-def nivel_mas_cercano(alto, bajo, hacia_arriba: bool, precio: float, banda: float,
-                      lado: int, ventana: int) -> Optional[float]:
-    """Swing del lado pedido (alto por encima o bajo por debajo) más cercano al precio y a `banda` o más; None si no
+def nivel_mas_cercano(n: Niveles, hacia_arriba: bool, precio: float, b: Busqueda) -> Optional[float]:
+    """Swing del lado pedido (alto por encima o bajo por debajo) más cercano al precio y a `b.banda` o más; None si no
     hay ninguno en la ventana."""
-    alto, bajo = np.asarray(alto, dtype=float), np.asarray(bajo, dtype=float)
+    alto, bajo = np.asarray(n.alto, dtype=float), np.asarray(n.bajo, dtype=float)
+    lado, ventana, banda = b.lado, b.ventana, b.banda
     altos, bajos = swings(alto, bajo, lado)
     serie, marca = (alto, altos) if hacia_arriba else (bajo, bajos)
     desde = max(len(serie) - lado - ventana, 0)   # la ventana cuenta posiciones que ya pueden ser swing

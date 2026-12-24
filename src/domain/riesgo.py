@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Optional
 
-from src.domain.niveles import nivel_mas_cercano
+from src.domain.niveles import Busqueda, Niveles, nivel_mas_cercano
 
 
 @dataclass(frozen=True)
@@ -33,6 +33,25 @@ class ParametrosRiesgo:
 
 
 @dataclass(frozen=True)
+class Entrada:
+    direccion: int                  # 1 compra, -1 venta
+    precio: float                   # ask si compra, bid si vende
+    spread_pips: Optional[float]
+
+
+@dataclass(frozen=True)
+class Cuenta:
+    equity: float
+    divisa_por_eur: float           # unidades de la divisa de cotización por 1 EUR
+
+
+@dataclass(frozen=True)
+class Distancias:
+    sl_pips: float
+    tp_pips: float
+
+
+@dataclass(frozen=True)
 class Operacion:
     ok: bool
     motivo: str = ""
@@ -56,44 +75,41 @@ def _lotes_por_riesgo(riesgo_max_eur: float, sl_pips: float, ppl_eur: float, par
     return float(pasos * Decimal(repr(par.lote_paso)))
 
 
-def preparar(par: Par, p: ParametrosRiesgo, direccion: int, precio: float, equity: float,
-             atr: float, alto, bajo, divisa_por_eur: float, spread_pips: Optional[float]) -> Operacion:
+def preparar(par: Par, p: ParametrosRiesgo, e: Entrada, k: Cuenta, n: Niveles) -> Operacion:
     """Stop y objetivo en los soportes y resistencias más cercanos (a 0,75 ATR o más): el SL `nivel_margen_pips` tras
     su nivel y el TP otros tantos antes del suyo; nunca se inventan. El spread no pasa de `spread_max_frac_sl` del SL.
     Lote por riesgo. Si algún invariante no se cumple, no se abre y se dice por qué."""
-    atr_pips = atr / par.pip_size
-    banda = max(p.nivel_atr * atr_pips, p.nivel_min_pips) * par.pip_size
-    cerca = lambda arriba: nivel_mas_cercano(alto, bajo, arriba, precio, banda, p.swing_lado, p.ventana_niveles)
-    objetivo = cerca(direccion > 0)
+    atr_pips = n.atr / par.pip_size
+    busqueda = Busqueda(max(p.nivel_atr * atr_pips, p.nivel_min_pips) * par.pip_size, p.swing_lado, p.ventana_niveles)
+    cerca = lambda arriba: nivel_mas_cercano(n, arriba, e.precio, busqueda)
+    objetivo = cerca(e.direccion > 0)
     if objetivo is None:
         return Operacion(False, "sin_nivel_objetivo")
-    stop = cerca(direccion < 0)
+    stop = cerca(e.direccion < 0)
     if stop is None:
         return Operacion(False, "sin_nivel_stop")
-    sl_pips = abs(precio - stop) / par.pip_size + p.nivel_margen_pips
+    sl_pips = abs(e.precio - stop) / par.pip_size + p.nivel_margen_pips
     if not p.sl_min_pips <= sl_pips <= min(p.sl_max_pips, p.sl_atr_tope * atr_pips):
         return Operacion(False, "stop_fuera_de_topes")
-    tp_pips = abs(objetivo - precio) / par.pip_size - p.nivel_margen_pips
-    return _con_dinero(par, p, direccion, precio, equity, sl_pips, tp_pips, divisa_por_eur, spread_pips)
+    tp_pips = abs(objetivo - e.precio) / par.pip_size - p.nivel_margen_pips
+    return _con_dinero(par, p, e, k, Distancias(sl_pips, tp_pips))
 
 
-def preparar_atr(par: Par, p: ParametrosRiesgo, direccion: int, precio: float, equity: float, atr: float,
-                 sl_atr: float, tp_atr: float, divisa_por_eur: float, spread_pips: Optional[float]) -> Operacion:
-    """Stop y objetivo fijos a `sl_atr` y `tp_atr` veces el ATR, sin topes del SL por pips. Lote por riesgo y los
-    mismos invariantes de dinero y de spread que `preparar`."""
-    sl_pips, tp_pips = sl_atr * atr / par.pip_size, tp_atr * atr / par.pip_size
-    return _con_dinero(par, p, direccion, precio, equity, sl_pips, tp_pips, divisa_por_eur, spread_pips)
+def preparar_atr(par: Par, p: ParametrosRiesgo, e: Entrada, k: Cuenta, d: Distancias) -> Operacion:
+    """Stop y objetivo fijos que da quien llama (en pips), sin topes del SL por pips. Lote por riesgo y los mismos
+    invariantes de dinero y de spread que `preparar`."""
+    return _con_dinero(par, p, e, k, d)
 
 
-def _con_dinero(par: Par, p: ParametrosRiesgo, direccion: int, precio: float, equity: float, sl_pips: float,
-                tp_pips: float, divisa_por_eur: float, spread_pips: Optional[float]) -> Operacion:
+def _con_dinero(par: Par, p: ParametrosRiesgo, e: Entrada, k: Cuenta, d: Distancias) -> Operacion:
     """Spread frente al SL, lote por riesgo y contrato de dinero (I1, I2, I3)."""
+    sl_pips, tp_pips, spread_pips, direccion, precio = d.sl_pips, d.tp_pips, e.spread_pips, e.direccion, e.precio
     if spread_pips is None or spread_pips != spread_pips:
         return Operacion(False, "sin dato: spread")
     if spread_pips > p.spread_max_frac_sl * sl_pips:
         return Operacion(False, "spread_caro")
-    ppl = valor_pip_eur(par, divisa_por_eur)
-    lotes = _lotes_por_riesgo(equity * par.riesgo_pct, sl_pips, ppl, par)
+    ppl = valor_pip_eur(par, k.divisa_por_eur)
+    lotes = _lotes_por_riesgo(k.equity * par.riesgo_pct, sl_pips, ppl, par)
     if lotes < par.lote_paso:
         return Operacion(False, "riesgo_no_cabe")
     riesgo = lotes * sl_pips * ppl

@@ -4,6 +4,8 @@ import pandas as pd
 
 from src.application.ciclo import ParCiclo, ParametrosCiclo
 from src.application.decision import Configuracion
+from dataclasses import astuple
+
 from src.application.puertos import Cotizacion
 from src.domain.cuenta import ParametrosCuenta
 from src.domain.filtros import (FiltroAdx, FiltroAgotamiento, FiltroCaidaSeparacionDI, FiltroHorario, FiltroRsi,
@@ -107,8 +109,8 @@ class RepoFalso:
     async def existe_orden_ciclo(self, ciclo):
         return any(o[0] == ciclo for o in self.ordenes)
 
-    async def registrar_orden(self, ciclo, simbolo, tipo, entrada, sl, tp, volumen):
-        self.ordenes.append((ciclo, simbolo, tipo, entrada, sl, tp, volumen))
+    async def registrar_orden(self, o):
+        self.ordenes.append(astuple(o))
         return len(self.ordenes)
 
     async def volumen_orden(self, id_orden):

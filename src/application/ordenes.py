@@ -5,7 +5,7 @@ from typing import Mapping, Optional
 
 from src.application.ciclo import ParCiclo, estado_cuenta
 from src.application.alertas import Nivel
-from src.application.puertos import Alertas, Cotizacion, PuenteMercado, Repositorio
+from src.application.puertos import Alertas, Cotizacion, OrdenNueva, PuenteMercado, Repositorio
 from src.domain.cuenta import motivos_cuenta, pnl_inverosimil
 from src.domain.ejecucion import distancia_pips
 
@@ -96,7 +96,7 @@ async def aprobar_orden(repo: Repositorio, puente: PuenteMercado, pares: Mapping
         await repo.auditar(s.ciclo, "order_rejected", {"reason": motivo, "symbol": s.simbolo})
         return RespuestaOrden(False, motivo=motivo)
     volumen = min(s.volumen, par.configuracion.par.lote_max)
-    id_orden = await repo.registrar_orden(s.ciclo, s.simbolo, s.tipo, s.entrada, s.sl, s.tp, volumen)
+    id_orden = await repo.registrar_orden(OrdenNueva(s.ciclo, s.simbolo, s.tipo, s.entrada, s.sl, s.tp, volumen))
     await repo.auditar(s.ciclo, "order_approved", {"symbol": s.simbolo, "type": s.tipo, "entry": s.entrada,
                                                    "sl": s.sl, "tp": s.tp, "volume": volumen,
                                                    "order_db_id": id_orden})

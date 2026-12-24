@@ -11,18 +11,6 @@ RAMAS = (ast.If, ast.IfExp, ast.For, ast.AsyncFor, ast.While, ast.ExceptHandler,
 FUNCIONES = (ast.FunctionDef, ast.AsyncFunctionDef)
 
 EXCEPCIONES = {   # (archivo, función, medida): fase del plan que la quita
-    ("application/probador.py", "__init__", "argumentos"): 3,
-    ("application/probador.py", "a_orden", "argumentos"): 3,
-    ("application/probador.py", "probar_puntos", "argumentos"): 3,
-    ("application/puertos.py", "registrar_orden", "argumentos"): 3,
-    ("domain/niveles.py", "nivel_mas_cercano", "argumentos"): 3,
-    ("domain/riesgo.py", "_con_dinero", "argumentos"): 3,
-    ("domain/riesgo.py", "preparar", "argumentos"): 3,
-    ("domain/riesgo.py", "preparar_atr", "argumentos"): 3,
-    ("domain/simulador.py", "simular_puntos", "argumentos"): 3,
-    ("infrastructure/cli/probar.py", "ejecutar", "argumentos"): 3,
-    ("infrastructure/cli/probar.py", "ejecutar", "lineas"): 3,
-    ("infrastructure/repositorio_postgres.py", "registrar_orden", "argumentos"): 3,
     ("application/ciclo.py", "_mercado", "argumentos"): 4,
     ("application/ciclo.py", "_responder", "argumentos"): 4,
     ("application/ciclo.py", "_ruptura", "argumentos"): 4,

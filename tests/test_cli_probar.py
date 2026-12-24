@@ -5,7 +5,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.infrastructure.cli.probar import ejecutar, main
+from src.infrastructure.cli.probar import Prueba, ejecutar, main
 from src.infrastructure.config import ConfigError, cargar, cargar_probador, leer_env
 from src.infrastructure.velas_csv import a_marco
 from test_config import EJEMPLO, entorno
@@ -39,7 +39,7 @@ def mundo(tmp_path):
 
 def test_ejecuta_el_probador_con_la_temporalidad_de_la_operativa_y_devuelve_json(mundo):
     cfg, params, h1 = mundo
-    r = ejecutar(cfg, params, "EURUSD", h1.index[cfg.velas_h1 + 50], h1.index[-1], **A)
+    r = ejecutar(cfg, params, Prueba("EURUSD", h1.index[cfg.velas_h1 + 50], h1.index[-1], 5))
     assert set(r) == {"simbolo", "temporalidad", "cada_min", "puntos", "puntos_saltados", "resumen", "tramos",
                       "sin_dato"}
     assert (r["simbolo"], r["temporalidad"], r["cada_min"]) == ("EURUSD", "H1", 5)
@@ -50,8 +50,8 @@ def test_ejecuta_el_probador_con_la_temporalidad_de_la_operativa_y_devuelve_json
 def test_decide_en_cada_punto_de_la_vela_y_los_cuenta(mundo):
     cfg, params, h1 = mundo
     desde, hasta = h1.index[cfg.velas_h1 + 50], h1.index[-1]
-    por_vela = ejecutar(cfg, params, "EURUSD", desde, hasta, cada_min=60)
-    r = ejecutar(cfg, params, "EURUSD", desde, hasta, **A)
+    por_vela = ejecutar(cfg, params, Prueba("EURUSD", desde, hasta, 60))
+    r = ejecutar(cfg, params, Prueba("EURUSD", desde, hasta, 5))
     assert r["puntos"] == 12 * por_vela["puntos"] and r["puntos_saltados"] == 0
 
 
@@ -60,11 +60,11 @@ def test_en_h4_lee_las_velas_h4(mundo, tmp_path):
     h4_cfg = replace(cfg, temporalidad="H4", velas_h4=100)
     desde = h1.index[4 * 120]
     with pytest.raises(FileNotFoundError, match="EURUSD_H4"):
-        ejecutar(h4_cfg, params, "EURUSD", desde, h1.index[-1], **A)
+        ejecutar(h4_cfg, params, Prueba("EURUSD", desde, h1.index[-1], 5))
     escribir(tmp_path, "EURUSD", "H4", h1.resample("4h").agg({"open": "first", "high": "max", "low": "min",
                                                                "close": "last"}).dropna())
     hasta = h1.index[-1].floor("4h")  # la última H4 que las M1 cubren entera
-    r = ejecutar(h4_cfg, params, "EURUSD", desde, hasta, **A)
+    r = ejecutar(h4_cfg, params, Prueba("EURUSD", desde, hasta, 5))
     assert r["temporalidad"] == "H4" and r["puntos"] > 0 and r["puntos_saltados"] == 0
     json.dumps(r)
 
@@ -78,7 +78,7 @@ def test_sin_spread_de_prueba_para_el_par_no_corre_y_lo_dice(mundo):
     cfg, params, h1 = mundo
     sin_spread = replace(params, spreads_pips={"GBPCAD": 2.0})
     with pytest.raises(ConfigError, match="PROBADOR_SPREADS_PIPS.*EURUSD"):
-        ejecutar(cfg, sin_spread, "EURUSD", h1.index[0], h1.index[-1], **A)
+        ejecutar(cfg, sin_spread, Prueba("EURUSD", h1.index[0], h1.index[-1], 5))
 
 
 def test_sin_m1_del_simbolo_de_conversion_a_eur_no_corre_y_dice_cual(mundo, tmp_path):
@@ -86,10 +86,10 @@ def test_sin_m1_del_simbolo_de_conversion_a_eur_no_corre_y_dice_cual(mundo, tmp_
     escribir(tmp_path, "USDCHF", "H1", h1)  # el par existe, pero no su EURCHF_M1
     escribir(tmp_path, "USDCHF", "M1", h1)
     with pytest.raises(FileNotFoundError, match="EURCHF_M1"):
-        ejecutar(cfg, replace(params, spreads_pips={"USDCHF": 1.0}), "USDCHF", h1.index[0], h1.index[-1], **A)
+        ejecutar(cfg, replace(params, spreads_pips={"USDCHF": 1.0}), Prueba("USDCHF", h1.index[0], h1.index[-1], 5))
 
 
 def test_un_par_no_configurado_no_corre(mundo):
     cfg, params, h1 = mundo
     with pytest.raises(ConfigError, match="XAUUSD"):
-        ejecutar(cfg, replace(params, spreads_pips={"XAUUSD": 1.0}), "XAUUSD", h1.index[0], h1.index[-1], **A)
+        ejecutar(cfg, replace(params, spreads_pips={"XAUUSD": 1.0}), Prueba("XAUUSD", h1.index[0], h1.index[-1], 5))

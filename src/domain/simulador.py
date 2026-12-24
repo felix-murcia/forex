@@ -21,6 +21,14 @@ class Orden:
     bloqueos: list = field(default_factory=list)   # [(disparo_pips, asegura_pips)]
 
 
+@dataclass(frozen=True)
+class Costes:
+    pip: float                # tamaño del pip en precio
+    spread_pips: float
+    comision_lote: float      # € por lote, ida y vuelta
+    tolerancia_pips: float    # un precio a menos de esto del nivel cuenta como tocado
+
+
 def _resolver(barras, k, orden, entrada, spread_precio, pip, tol):
     """(razon, pips, indice_de_la_vela_de_cierre) o None si no cierra antes de acabar las velas."""
     d = orden.direccion
@@ -53,14 +61,15 @@ class Punto:
     i_h1: int                 # última vela H1 cerrada en `t_decision`
 
 
-def simular_puntos(puntos, h1, fino, decidir, *, pip, spread_pips, comision_lote, tolerancia_pips):
+def simular_puntos(puntos, h1, fino, decidir, costes: Costes):
     """Lista de operaciones. `h1`/`fino`: dict de arrays t (s), o, h, l, c; `fino` puede ser None.
 
     `decidir(punto)` se llama en cada punto (en orden) sin posición abierta y devuelve una `Orden` o None.
     La entrada es la apertura del punto (bid; la compra paga además el spread). Sin velas finas que
     cubran la entrada, se resuelve con las H1 posteriores a ella: nunca con datos anteriores a la entrada.
     """
-    spread, tol = spread_pips * pip, tolerancia_pips * pip
+    pip, comision_lote = costes.pip, costes.comision_lote
+    spread, tol = costes.spread_pips * pip, costes.tolerancia_pips * pip
     paso = paso_de(h1)
     ops, libre_desde = [], -np.inf
     for p in puntos:

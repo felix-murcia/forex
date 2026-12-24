@@ -9,7 +9,7 @@ import asyncpg
 import pandas as pd
 
 from src.application.ordenes import DIRECCION
-from src.application.puertos import Cotizacion, OrdenViva
+from src.application.puertos import Cotizacion, OrdenNueva, OrdenViva
 from src.domain.registro_diario import CierreDia, ResumenEquity
 
 CAMPOS_CIERRE = ("symbol", "direction", "entry_time", "exit_time", "pnl", "pnl_pct", "exit_reason", "deal_ticket",
@@ -21,10 +21,11 @@ class RepositorioPostgres:
     def __init__(self, pool: asyncpg.Pool):
         self._pool = pool
 
-    async def registrar_orden(self, ciclo, simbolo, tipo, entrada, sl, tp, volumen) -> int:
+    async def registrar_orden(self, o: OrdenNueva) -> int:
         return await self._pool.fetchval(
             "INSERT INTO orders (cycle_id, symbol, type, entry, sl, tp, volume, status) "
-            "VALUES ($1,$2,$3,$4,$5,$6,$7,'pending') RETURNING id", ciclo, simbolo, tipo, entrada, sl, tp, volumen)
+            "VALUES ($1,$2,$3,$4,$5,$6,$7,'pending') RETURNING id", o.ciclo, o.simbolo, o.tipo, o.entrada, o.sl, o.tp,
+            o.volumen)
 
     async def existe_orden_ciclo(self, ciclo) -> bool:
         return await self._pool.fetchval(

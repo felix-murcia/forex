@@ -2,9 +2,9 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.application.probador import a_barras, probar_puntos
+from src.application.probador import ContextoOrden, DatosHistoricos, a_barras, probar_puntos
 from falsos import puntos_al_cierre
-from src.domain.simulador import Orden, Punto
+from src.domain.simulador import Costes, Orden, Punto
 from src.domain.temporalidad import TEMPORALIDADES
 
 
@@ -25,8 +25,8 @@ def test_probar_resuelve_con_m1_y_ordena_por_tramos():
     m1 = velas([(1.1000,) * 4, (1.1000, 1.1030, 1.1000, 1.1030), (1.1030, 1.1030, 1.0970, 1.0970)],
                "2024-01-01 01:00", "1min")
     orden = Orden(1, sl_pips=20, tp_pips=13, lotes=0.1, ppl_eur=10.0)
-    r = probar_puntos(h1, m1, puntos_al_cierre(a_barras(h1)), lambda p: orden if p.i_h1 == 0 else None, pip=0.0001,
-                      spread_pips=0.0, comision_lote=0.0, tolerancia_pips=1e-6, tramos=2)
+    r = probar_puntos(DatosHistoricos(h1, m1, None), puntos_al_cierre(a_barras(h1)),
+                      lambda p: orden if p.i_h1 == 0 else None, Costes(0.0001, 0.0, 0.0, 1e-6), tramos=2)
     assert r["ops"][0]["razon"] == "TP" and r["ops"][0]["resolucion"] == "M1"
     assert r["resumen"]["total"] == pytest.approx(13.0)
     assert [t["n"] for t in r["tramos"]] == [0, 1]
@@ -34,8 +34,8 @@ def test_probar_resuelve_con_m1_y_ordena_por_tramos():
 
 def test_probar_sin_m1_usa_solo_h1():
     h1 = velas([(1.1000,) * 4, (1.1000, 1.1030, 1.0970, 1.1000), (1.1000,) * 4], "2024-01-01 00:00", "1h")
-    r = probar_puntos(h1, None, puntos_al_cierre(a_barras(h1)), lambda p: Orden(1, 20, 13, 0.1, 10.0) if p.i_h1 == 0
-                      else None, pip=0.0001, spread_pips=0.0, comision_lote=0.0, tolerancia_pips=1e-6, tramos=1)
+    r = probar_puntos(DatosHistoricos(h1, None, None), puntos_al_cierre(a_barras(h1)), lambda p: Orden(1, 20, 13, 0.1, 10.0) if p.i_h1 == 0
+                      else None, Costes(0.0001, 0.0, 0.0, 1e-6), tramos=1)
     assert r["ops"][0]["resolucion"] == "H1"
 
 
@@ -46,7 +46,7 @@ def test_a_orden_traduce_la_operacion_con_los_bloqueos_del_ea():
 
     p = ParametrosSalida(12.0, 0.75, 3.3, 0.25, 15.0, 2.0)
     op = Operacion(True, "", lotes=0.2, sl_pips=20.0, tp_pips=40.0, riesgo_eur=0.0, ganancia_neta_eur=0.0)
-    o = a_orden(1, op, ppl_eur=9.0, salida=p, bloqueo_eur=4.0, atr_pips=12.0)
+    o = a_orden(1, op, ContextoOrden(ppl_eur=9.0, salida=p, bloqueo_eur=4.0, atr_pips=12.0))
     assert (o.direccion, o.sl_pips, o.tp_pips, o.lotes, o.ppl_eur) == (1, 20.0, 40.0, 0.2, 9.0)
     # euros por pip = 0,2 lotes x 9 = 1,8: el bloqueo de 12 EUR llega a 6,67 pips
     assert o.bloqueos[0][0] == pytest.approx(12.0 / 1.8)
@@ -74,13 +74,12 @@ def mundo(regla="1h", base=None):
 def decisor(v, m1, cambio=1.10, conf=None, spread=0.5, temporalidad=H1):
     from dataclasses import replace
     from falsos import configuracion
-    from src.application.probador import DecisorHistorico
+    from src.application.probador import DatosHistoricos, DecisorHistorico, ParametrosPrueba
     from src.domain.salidas import ParametrosSalida
     conf = conf or abierta()
     m1_eur = pd.DataFrame({"open": cambio, "close": cambio}, index=m1.index)
-    return DecisorHistorico(v, m1_eur, conf,
-                            ParametrosSalida(*SALIDA_ARGS), n_velas=VENTANA, temporalidad=temporalidad,
-                            spread_pips=spread, equity_eur=1000.0, m1=m1)
+    return DecisorHistorico(DatosHistoricos(v, m1, m1_eur), conf, ParametrosSalida(*SALIDA_ARGS),
+                            ParametrosPrueba(VENTANA, temporalidad, spread, 1000.0))
 
 
 def abierta(par=None, **horario):
@@ -133,9 +132,9 @@ def test_el_decisor_decide_con_las_ultimas_n_velas_y_la_vela_en_formacion():
     assert len(velas) == VENTANA and velas.index[-1] == v.index[i + 1]
     from src.domain.indicadores import atr
     atr_pips = float(atr(velas["high"], velas["low"], velas["close"], conf.lectura.periodo_wilder)[-1]) / conf.par.pip_size
-    assert orden == a_orden(d.direccion, d.operacion, ppl_eur=valor_pip_eur(conf.par, 1.10),
-                            salida=ParametrosSalida(*SALIDA_ARGS), bloqueo_eur=conf.par.bloqueo_min_eur,
-                            atr_pips=atr_pips)
+    assert orden == a_orden(d.direccion, d.operacion, ContextoOrden(
+        ppl_eur=valor_pip_eur(conf.par, 1.10), salida=ParametrosSalida(*SALIDA_ARGS),
+        bloqueo_eur=conf.par.bloqueo_min_eur, atr_pips=atr_pips))
 
 
 def test_el_decisor_entra_con_el_spread_en_compra_y_a_bid_en_venta():
@@ -208,9 +207,9 @@ def test_el_tipo_eur_es_el_precio_del_cruce_en_el_instante_como_la_operativa():
     # el cruce vale 1,10 hasta el minuto anterior y 1,25 desde el minuto del punto: manda el de ese minuto
     m1_eur = pd.DataFrame({"open": 1.10, "close": 1.10}, index=m1.index)
     m1_eur.loc[m1_eur.index >= t, ["open", "close"]] = 1.25
-    from src.application.probador import DecisorHistorico
+    from src.application.probador import DatosHistoricos, DecisorHistorico, ParametrosPrueba
     from src.domain.salidas import ParametrosSalida
     conf = abierta()
-    d = DecisorHistorico(v, m1_eur, conf, ParametrosSalida(*SALIDA_ARGS), n_velas=VENTANA, temporalidad=H1,
-                         spread_pips=0.5, equity_eur=1000.0, m1=m1)
+    d = DecisorHistorico(DatosHistoricos(v, m1, m1_eur), conf, ParametrosSalida(*SALIDA_ARGS),
+                         ParametrosPrueba(VENTANA, H1, 0.5, 1000.0))
     assert d(p).ppl_eur == pytest.approx(valor_pip_eur(conf.par, 1.25))
