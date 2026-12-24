@@ -200,3 +200,16 @@ VIGIA_INERTE = VigiaInerte()
 
 async def sin_noticias(simbolo):
     return None
+
+
+def casos_ea(repo, puente, alertas, vigia, p_cierre, p_orden, mapa=None, params=None, noticias=None):
+    """Los casos de uso del EA montados como en `arranque.montar`, con los dobles de prueba."""
+    from functools import partial
+    from src.application.ciclo import Ciclo
+    from src.application.ordenes import aprobar_orden, registrar_cierre, registrar_decision_ea
+    from src.infrastructure.api.app import CasosEa
+    mapa = mapa or pares()
+    return CasosEa(vigia, Ciclo(repo, puente, noticias or sin_noticias, mapa, params or VELAS),
+                   partial(aprobar_orden, repo, puente, mapa, p_orden),
+                   partial(registrar_cierre, repo, puente, alertas, p_cierre),
+                   partial(registrar_decision_ea, repo, alertas))

@@ -121,7 +121,18 @@ Hecho como abajo, con estos cambios para cumplir el límite de 5 argumentos (las
 
 Commit: `refactor: objetos de parametros en riesgo, simulador, probador y repositorio`.
 
-## Fase 4 — Ciclo dividido y puertos segregados
+## Fase 4 — Ciclo dividido y puertos segregados · HECHA (pendiente de desplegar)
+
+Hecho como abajo, con estos detalles:
+- `Ciclo(repo, puente, noticias, pares, p)`: las noticias también van al constructor. Una `_Consulta(id_ciclo, s,
+  spread, ahora)` viaja entre los pasos (`_rechazo_previo`, `_ruptura`, `_di`, `_mercado`, `_responder`).
+- `LectorCuenta(puente, pares)` con `estado(simbolo, direccion, EquityDia(actual, inicio_dia, maxima))` y `cambio`:
+  lo comparten el ciclo y `ordenes._rechazo_de_cuenta`.
+- `Ordenes` lleva todo lo de órdenes y cierres que ya existía (también confirmar, rechazar, cotizaciones, entradas
+  vivas y órdenes abiertas). Cada caso de uso declara su combinación: `RepoCiclo` (auditoría + estado diario),
+  `RepoAprobacion` y `RepoCierre`. `Repositorio` queda como la suma, para reloj, silencio, salud, registro diario y
+  conciliación.
+- `crear_app(casos: CasosEa, token, nuevo_ciclo)`; `CasosEa` también lleva el vigía del reloj y la decisión del EA.
 
 - **`Ciclo`** (`src/application/ciclo.py`): un objeto con `repo`, `puente`, `pares` y `p` en el constructor y
   `async def __call__(id_ciclo, s)`. Métodos de una sola tarea:

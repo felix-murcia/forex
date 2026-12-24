@@ -7,7 +7,7 @@ import asyncpg
 import httpx
 import pytest
 
-from falsos import sin_noticias, ONDAS, VELAS, VIGIA_INERTE, AlertasFalsas, PuenteFalso, ahora_tras, pares
+from falsos import ONDAS, VIGIA_INERTE, AlertasFalsas, PuenteFalso, ahora_tras, casos_ea
 from src.application.ordenes import ParametrosCierre, ParametrosOrden
 from src.infrastructure.api.app import crear_app
 from src.infrastructure.repositorio_postgres import RepositorioPostgres
@@ -23,9 +23,9 @@ async def flujo():
         await pool.execute("TRUNCATE trade_outcomes, orders, audit_log, risk_account_state, "
                            "broker_clock_state, equity_snapshots RESTART IDENTITY CASCADE")
         for n in range(60, 160):
-            app = crear_app(RepositorioPostgres(pool), PuenteFalso(ONDAS[:n]), AlertasFalsas(), VIGIA_INERTE, sin_noticias, pares(), VELAS, ParametrosCierre(5.0, 0.2, {"EURUSD": 0.0001}),
-                            ParametrosOrden(10, 1, 48), "t",
-                            lambda: f"ciclo-{n}")
+            app = crear_app(casos_ea(RepositorioPostgres(pool), PuenteFalso(ONDAS[:n]), AlertasFalsas(), VIGIA_INERTE,
+                                     ParametrosCierre(5.0, 0.2, {"EURUSD": 0.0001}), ParametrosOrden(10, 1, 48)),
+                            "t", lambda: f"ciclo-{n}")
             async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://v3") as c:
                 precio = float(ONDAS[n - 1])
                 r = (await c.post("/api/v1/ai/predict", headers=CABECERA, json={
@@ -68,9 +68,9 @@ async def cierre_de_orden_de_legacy():
         id_orden = await pool.fetchval(      # tal como la deja legacy al confirmar la apertura
             "INSERT INTO orders (cycle_id, symbol, type, entry, sl, tp, volume, status, mt5_order_id, mt5_position_id) "
             "VALUES ('legacy-1','EURUSD','SELL',1.10000,1.10500,1.09000,0.20,'placed','9001',9002) RETURNING id")
-        app = crear_app(RepositorioPostgres(pool), PuenteFalso(ONDAS[:100]), AlertasFalsas(), VIGIA_INERTE, sin_noticias, pares(), VELAS, ParametrosCierre(5.0, 0.2, {"EURUSD": 0.0001}),
-                            ParametrosOrden(10, 1, 48), "t",
-                        lambda: "x")
+        app = crear_app(casos_ea(RepositorioPostgres(pool), PuenteFalso(ONDAS[:100]), AlertasFalsas(), VIGIA_INERTE,
+                                     ParametrosCierre(5.0, 0.2, {"EURUSD": 0.0001}), ParametrosOrden(10, 1, 48)),
+                            "t", lambda: "x")
         cierre = {"symbol": "EURUSD", "entry_time": 1000, "exit_time": 2000, "pnl": -8.0, "pnl_pct": -0.8,
                   "direction": "SELL", "sl_hit": True, "tp_hit": False, "exit_reason": "sl",
                   "deal_ticket": 5, "position_id": 9002, "order_db_id": id_orden}

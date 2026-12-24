@@ -11,14 +11,6 @@ RAMAS = (ast.If, ast.IfExp, ast.For, ast.AsyncFor, ast.While, ast.ExceptHandler,
 FUNCIONES = (ast.FunctionDef, ast.AsyncFunctionDef)
 
 EXCEPCIONES = {   # (archivo, función, medida): fase del plan que la quita
-    ("application/ciclo.py", "_mercado", "argumentos"): 4,
-    ("application/ciclo.py", "_responder", "argumentos"): 4,
-    ("application/ciclo.py", "_ruptura", "argumentos"): 4,
-    ("application/ciclo.py", "ciclo", "argumentos"): 4,
-    ("application/ciclo.py", "ciclo", "complejidad"): 4,
-    ("application/ciclo.py", "ciclo", "lineas"): 4,
-    ("application/ciclo.py", "estado_cuenta", "argumentos"): 4,
-    ("infrastructure/api/app.py", "crear_app", "argumentos"): 4,
     ("application/ordenes.py", "_rechazo_de_solicitud", "complejidad"): 5,
     ("domain/cuenta.py", "motivos_cuenta", "complejidad"): 5,
     ("domain/niveles.py", "nivel_mas_cercano", "complejidad"): 5,

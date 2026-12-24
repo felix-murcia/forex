@@ -1,11 +1,11 @@
 """Casos de uso de las órdenes: aprobar la apertura (gate del EA) y registrar el cierre. Sin I/O propio."""
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
-from typing import Mapping, Optional
+from typing import Mapping, Optional, Protocol
 
-from src.application.ciclo import ParCiclo, estado_cuenta
+from src.application.ciclo import EquityDia, LectorCuenta, ParCiclo
 from src.application.alertas import Nivel
-from src.application.puertos import Alertas, Cotizacion, OrdenNueva, PuenteMercado, Repositorio
+from src.application.puertos import Alertas, Auditoria, Cotizacion, EstadoDiario, OrdenNueva, Ordenes, PuenteMercado
 from src.domain.cuenta import motivos_cuenta, pnl_inverosimil
 from src.domain.ejecucion import distancia_pips
 
@@ -60,7 +60,15 @@ def _rechazo_de_solicitud(s: SolicitudOrden, par: Optional[ParCiclo], ya_existe:
     return "" if _geometria_valida(s) else "geometria_invalida"
 
 
-async def _rechazo_de_mercado(repo: Repositorio, par: ParCiclo, p: ParametrosOrden, s: SolicitudOrden) -> str:
+class RepoAprobacion(Ordenes, EstadoDiario, Auditoria, Protocol):
+    """Lo que aprobar una orden pide a la persistencia."""
+
+
+class RepoCierre(Ordenes, Auditoria, Protocol):
+    """Lo que registrar un cierre o una decisión del EA pide a la persistencia."""
+
+
+async def _rechazo_de_mercado(repo: Ordenes, par: ParCiclo, p: ParametrosOrden, s: SolicitudOrden) -> str:
     """La entrada debe estar cerca del precio de su ciclo y no repetir otra orden viva del par (cubre el hueco entre
     aprobar y ver la posición en MT5)."""
     pip = par.configuracion.par.pip_size
@@ -75,18 +83,18 @@ async def _rechazo_de_mercado(repo: Repositorio, par: ParCiclo, p: ParametrosOrd
     return "orden_duplicada" if duplicada else ""
 
 
-async def _rechazo_de_cuenta(repo: Repositorio, puente: PuenteMercado, pares: Mapping[str, ParCiclo],
+async def _rechazo_de_cuenta(repo: EstadoDiario, puente: PuenteMercado, pares: Mapping[str, ParCiclo],
                              s: SolicitudOrden) -> str:
     """Los límites de cuenta con el equity y las posiciones de ahora; el estado diario se lee, no se escribe."""
     equity, _ = await puente.cuenta()
     previo = await repo.leer_estado_cuenta()
     inicio, maxima = (equity, equity) if previo is None else (float(previo[1]), max(float(previo[2]), equity))
-    estado = await estado_cuenta(puente, pares, s.simbolo, DIRECCION[s.tipo], equity, inicio, maxima)
+    estado = await LectorCuenta(puente, pares).estado(s.simbolo, DIRECCION[s.tipo], EquityDia(equity, inicio, maxima))
     motivos = motivos_cuenta(estado, pares[s.simbolo].configuracion.cuenta)
     return "cuenta: " + "; ".join(motivos) if motivos else ""
 
 
-async def aprobar_orden(repo: Repositorio, puente: PuenteMercado, pares: Mapping[str, ParCiclo], p: ParametrosOrden,
+async def aprobar_orden(repo: RepoAprobacion, puente: PuenteMercado, pares: Mapping[str, ParCiclo], p: ParametrosOrden,
                         s: SolicitudOrden) -> RespuestaOrden:
     par = pares.get(s.simbolo)
     motivo = _rechazo_de_solicitud(s, par, await repo.existe_orden_ciclo(s.ciclo))
@@ -140,7 +148,7 @@ def _positivo(valor: Optional[int]) -> Optional[int]:
     return valor if valor is not None and valor > 0 else None
 
 
-async def registrar_cierre(repo: Repositorio, puente: PuenteMercado, alertas: Alertas, p: ParametrosCierre,
+async def registrar_cierre(repo: RepoCierre, puente: PuenteMercado, alertas: Alertas, p: ParametrosCierre,
                            c: Cierre) -> str:
     """Devuelve `recorded`, `duplicate`, `quarantined` o `ignored_open_deal`. Un cierre incoherente no llega a
     `trade_outcomes`: alerta crítica y ValueError."""
@@ -151,7 +159,7 @@ async def registrar_cierre(repo: Repositorio, puente: PuenteMercado, alertas: Al
         raise
 
 
-async def _registrar(repo: Repositorio, puente: PuenteMercado, alertas: Alertas, p: ParametrosCierre,
+async def _registrar(repo: RepoCierre, puente: PuenteMercado, alertas: Alertas, p: ParametrosCierre,
                      c: Cierre) -> str:
     if c.entrada_ts == c.salida_ts and c.pnl == 0 and c.pnl_pct == 0:
         return "ignored_open_deal"          # reporte de la apertura (DEAL_ENTRY_IN)
@@ -173,7 +181,7 @@ def motivos_manual(c: Cierre) -> list[str]:
             if si]
 
 
-async def _marcar_manual(repo: Repositorio, c: Cierre, estado: str) -> None:
+async def _marcar_manual(repo: Auditoria, c: Cierre, estado: str) -> None:
     """Decisión 3: se guarda como cualquier cierre y queda marcado con `cierre_manual`, una vez (no en el reintento)."""
     motivos = motivos_manual(c)
     if estado == "recorded" and motivos:
@@ -196,14 +204,14 @@ def _salida_valida(c: Cierre) -> float:
     return salida
 
 
-async def _cuarentena(repo: Repositorio, alertas: Alertas, c: Cierre, equity: float) -> None:
+async def _cuarentena(repo: Auditoria, alertas: Alertas, c: Cierre, equity: float) -> None:
     """Se guarda aparte; si la escritura falla, falla la petición y el EA reintenta."""
     await repo.auditar(str(c.deal_ticket), "trade_quarantined", {**asdict(c), "equity": equity})
     alertas.avisar(Nivel.CRITICO, "cierres",
                    f"cierre en cuarentena, deal {c.deal_ticket} {c.simbolo}: pnl {c.pnl} con equity {equity}")
 
 
-async def _guardar(repo: Repositorio, p: ParametrosCierre, c: Cierre, salida: float) -> bool:
+async def _guardar(repo: RepoCierre, p: ParametrosCierre, c: Cierre, salida: float) -> bool:
     volumen = await repo.volumen_orden(c.order_db_id) if c.order_db_id is not None else None
     simulada = (volumen or 0.0) * p.comision_por_lote_eur
     guardado = await repo.registrar_cierre(
@@ -222,7 +230,7 @@ async def _guardar(repo: Repositorio, p: ParametrosCierre, c: Cierre, salida: fl
 CAMPOS_COTIZACION = ("slippage_pips", "quote_bid", "quote_ask", "quote_time")
 
 
-async def _cotizacion(repo: Repositorio, p: ParametrosCierre, c: Cierre) -> dict:
+async def _cotizacion(repo: Ordenes, p: ParametrosCierre, c: Cierre) -> dict:
     """Bid, ask y hora de la decisión que abrió la orden, y el deslizamiento de la entrada. Sin dato, NULL: nunca 0."""
     q = await repo.cotizacion_orden(c.order_db_id) if c.order_db_id is not None else None
     if q is None:
@@ -239,7 +247,7 @@ def _deslizamiento(p: ParametrosCierre, c: Cierre, q: Cotizacion) -> Optional[fl
     return distancia_pips(c.precio_entrada, referencia, pip)
 
 
-async def _enlazar_orden(repo: Repositorio, alertas: Alertas, c: Cierre) -> None:
+async def _enlazar_orden(repo: Ordenes, alertas: Alertas, c: Cierre) -> None:
     """Guarda en la orden su ticket y su posición de MT5 y la cierra (idempotente). Sin `order_db_id` no se toca
     ninguna: casar por par y sentido podría asociar el cierre a otra orden (criterio de legacy)."""
     if c.order_db_id is None:
@@ -262,7 +270,7 @@ class DecisionEa:
     datos: dict
 
 
-async def registrar_decision_ea(repo: Repositorio, alertas: Alertas, d: DecisionEa) -> None:
+async def registrar_decision_ea(repo: RepoCierre, alertas: Alertas, d: DecisionEa) -> None:
     """Se audita lo que hizo el EA. Si no pudo colocar la orden aprobada, la orden del ciclo pasa a `rejected`: si no,
     se quedaría `pending` para siempre."""
     await repo.auditar(d.ciclo, "ea_decision", d.datos)

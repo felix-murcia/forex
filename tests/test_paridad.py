@@ -6,7 +6,7 @@ import pandas as pd
 import pytest
 
 from falsos import SIN_RUPTURA, RepoFalso, configuracion, sin_noticias
-from src.application.ciclo import ParCiclo, ParametrosCiclo, SolicitudCiclo, ciclo
+from src.application.ciclo import Ciclo, ParCiclo, ParametrosCiclo, SolicitudCiclo
 from src.application.probador import DatosHistoricos, DecisorHistorico, ParametrosPrueba
 from src.domain.riesgo import Par
 from src.domain.salidas import ParametrosSalida
@@ -83,7 +83,8 @@ def test_misma_decision_que_el_ciclo(marco, velas_n, par):
             precio = float(m1.loc[t, "open"])
             esperado = decisor(Punto(float(t.timestamp()), float(t.timestamp()), precio, i))
             s = SolicitudCiclo(par.simbolo, 0, precio, precio + 0.5 * par.pip_size, float(t.timestamp()))
-            r = asyncio.run(ciclo(RepoFalso(), PuenteParidad(par.simbolo, m1, t, cambio), sin_noticias, pares, params, "c", s))
+            decide = Ciclo(RepoFalso(), PuenteParidad(par.simbolo, m1, t, cambio), sin_noticias, pares, params)
+            r = asyncio.run(decide("c", s))
             if esperado is None:
                 assert r.decision == "HOLD", (t, r)
                 continue
@@ -116,7 +117,8 @@ def test_misma_decision_que_el_ciclo_en_cada_minuto(par, escala, cambio):
             precio = float(m1.loc[t, "open"])
             esperado = decisor(Punto(float(t.timestamp()), float(t.timestamp()), precio, i))
             s = SolicitudCiclo(par.simbolo, 0, precio, precio + 0.5 * par.pip_size, float(t.timestamp()))
-            r = asyncio.run(ciclo(RepoFalso(), PuenteParidad(par.simbolo, m1, t, m1_eur), sin_noticias, pares, params, "c", s))
+            decide = Ciclo(RepoFalso(), PuenteParidad(par.simbolo, m1, t, m1_eur), sin_noticias, pares, params)
+            r = asyncio.run(decide("c", s))
             if esperado is None:
                 assert r.decision == "HOLD", (t, r)
                 continue

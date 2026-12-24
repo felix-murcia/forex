@@ -4,6 +4,7 @@ import logging
 import sys
 import time
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 from typing import Awaitable, Callable
 from uuid import uuid4
@@ -14,13 +15,15 @@ import uvicorn
 from fastapi import FastAPI
 
 from src.application.alertas import AlertasLimitadas
+from src.application.ciclo import Ciclo
 from src.application.conciliacion import Conciliador
 from src.application.noticias import VigiaNoticias
+from src.application.ordenes import aprobar_orden, registrar_cierre, registrar_decision_ea
 from src.application.registro_diario import RegistroDiario, foto_equity
 from src.application.reloj import VigiaReloj
 from src.application.silencio import VigiaSilencio
 from src.infrastructure.alertas_log import AlertasLog
-from src.infrastructure.api.app import crear_app
+from src.infrastructure.api.app import CasosEa, crear_app
 from src.infrastructure.api.salud import anadir_salud, comprobaciones_salud
 from src.infrastructure.calendario_ff import CalendarioFF
 from src.infrastructure.config import Config, cargar, leer_env
@@ -71,9 +74,13 @@ def montar(cfg: Config, pool: asyncpg.Pool) -> Montaje:
     repo, alertas, puente = RepositorioPostgres(pool), crear_alertas(cfg), crear_puente(cfg)
     noticias = VigiaNoticias(CalendarioFF(cfg.noticias_url, cfg.noticias_timeout_s), alertas, cfg.parametros_noticias(),
                              time.time)
-    app = crear_app(repo, puente, alertas, VigiaReloj(repo, alertas, cfg.reloj_tolerancia_min, time.time), noticias,
-                    cfg.pares_ciclo(), cfg.parametros_ciclo(), cfg.parametros_cierre(), cfg.parametros_orden(),
-                    cfg.internal_token, lambda: uuid4().hex)
+    pares = cfg.pares_ciclo()
+    casos = CasosEa(VigiaReloj(repo, alertas, cfg.reloj_tolerancia_min, time.time),
+                    Ciclo(repo, puente, noticias, pares, cfg.parametros_ciclo()),
+                    partial(aprobar_orden, repo, puente, pares, cfg.parametros_orden()),
+                    partial(registrar_cierre, repo, puente, alertas, cfg.parametros_cierre()),
+                    partial(registrar_decision_ea, repo, alertas))
+    app = crear_app(casos, cfg.internal_token, lambda: uuid4().hex)
     conciliar = Conciliador(repo, puente, alertas, cfg.conciliacion_gracia_min, time.time)
     silencio = VigiaSilencio(repo, alertas, cfg.parametros_silencio(), time.time)
     anadir_salud(app, comprobaciones_salud(repo, puente, silencio), cfg.salud_timeout_s)

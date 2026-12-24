@@ -5,7 +5,7 @@ import pandas as pd
 import pytest
 
 from falsos import sin_noticias, ONDAS, SIN_RUPTURA, ahora_tras, agrupar, h1, VELAS, PuenteFalso, RepoFalso, pares
-from src.application.ciclo import ParametrosCiclo, SolicitudCiclo, ciclo
+from src.application.ciclo import Ciclo, ParametrosCiclo, SolicitudCiclo
 from src.domain.temporalidad import TEMPORALIDADES
 from src.domain.cuenta import Posicion
 from src.domain.cuenta import ParametrosCuenta
@@ -20,7 +20,7 @@ def pedir(n, **cambios):
 
 
 def correr(repo, puente, solicitud, mapa=None, ciclo_id="ciclo-1", params=VELAS, noticias=sin_noticias):
-    return asyncio.run(ciclo(repo, puente, noticias, mapa or pares(), params, ciclo_id, solicitud))
+    return asyncio.run(Ciclo(repo, puente, noticias, mapa or pares(), params)(ciclo_id, solicitud))
 
 
 def primera_compra(**kw):
@@ -220,3 +220,27 @@ def test_con_posicion_abierta_no_se_consulta_el_calendario():
     async def noticia(simbolo):
         raise AssertionError("no debe consultarse")
     assert correr(RepoFalso(), PuenteFalso(ONDAS[:100]), pedir(100, posicion=1), noticias=noticia).motivos == ["posición abierta"]
+
+
+class RepoSoloCiclo:
+    """Solo los puertos que pide el ciclo: auditoría y estado diario."""
+    def __init__(self):
+        self.estado, self.auditoria = None, []
+
+    async def leer_estado_cuenta(self):
+        return self.estado
+
+    async def guardar_estado_cuenta(self, dia, inicio, maxima):
+        self.estado = (dia, inicio, maxima)
+
+    async def auditar(self, ciclo, evento, datos):
+        self.auditoria.append((ciclo, evento, datos))
+
+
+def test_el_ciclo_solo_necesita_auditoria_y_estado_diario():
+    for n in range(60, 160):
+        repo = RepoSoloCiclo()
+        if correr(repo, PuenteFalso(ONDAS[:n]), pedir(n)).decision == "BUY":
+            assert repo.estado is not None and repo.auditoria[0][1] == "ai_predict_cycle"
+            return
+    pytest.fail("ninguna vela de la serie produjo una compra")

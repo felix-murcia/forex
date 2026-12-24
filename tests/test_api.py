@@ -1,7 +1,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from falsos import sin_noticias, ONDAS, VELAS, AlertasFalsas, PuenteFalso, RepoFalso, ahora_tras, pares
+from falsos import ONDAS, AlertasFalsas, PuenteFalso, RepoFalso, ahora_tras, casos_ea
 from src.application.ordenes import ParametrosCierre, ParametrosOrden
 from src.application.reloj import VigiaReloj
 from src.infrastructure.api.app import crear_app
@@ -16,8 +16,7 @@ CABECERA = {"X-Internal-Token": TOKEN}
 def cliente(cierres=ONDAS[:100], repo=None, alertas=None, utc=None, **puente):
     repo, alertas = repo or RepoFalso(), alertas or AlertasFalsas()
     vigia = VigiaReloj(repo, alertas, 5, lambda: utc if utc is not None else 0.0)
-    app = crear_app(repo, PuenteFalso(cierres, **puente), alertas, vigia, sin_noticias, pares(), VELAS, CIERRE, ORDEN,
-                    TOKEN,
+    app = crear_app(casos_ea(repo, PuenteFalso(cierres, **puente), alertas, vigia, CIERRE, ORDEN), TOKEN,
                     lambda: "ciclo-fijo")
     return TestClient(app), repo
 
