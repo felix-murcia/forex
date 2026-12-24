@@ -9,7 +9,7 @@ PERMITIDOS = {0, 1, 2, 100}
 def numeros_sueltos(carpeta: Path) -> list[str]:
     fallos = []
     for archivo in sorted(carpeta.rglob("*.py")):
-        for nodo in ast.walk(ast.parse(archivo.read_text())):
+        for nodo in ast.walk(ast.parse(archivo.read_text(encoding="utf-8"))):
             if isinstance(nodo, ast.Constant) and type(nodo.value) in (int, float) and nodo.value not in PERMITIDOS:
                 fallos.append(f"{archivo.name}:{nodo.lineno} {nodo.value}")
     return fallos

@@ -13,7 +13,7 @@ def importaciones_prohibidas(capa: str, carpeta: Path) -> list[str]:
     """Devuelve «archivo:línea importa X» por cada importación que cruza una frontera."""
     fallos = []
     for archivo in sorted(carpeta.rglob("*.py")):
-        for nodo in ast.walk(ast.parse(archivo.read_text())):
+        for nodo in ast.walk(ast.parse(archivo.read_text(encoding="utf-8"))):
             if isinstance(nodo, ast.Import):
                 nombres = [a.name for a in nodo.names]
             elif isinstance(nodo, ast.ImportFrom):
