@@ -1,5 +1,14 @@
 # Forex V3
 
+[![Python 3.12](https://img.shields.io/badge/python-3.12-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org/)
+[![MetaTrader 5](https://img.shields.io/badge/MetaTrader-5-1F5FAD)](https://www.metatrader5.com/)
+[![Plataforma: Windows](https://img.shields.io/badge/plataforma-Windows-0078D6?logo=windows&logoColor=white)](#requisitos)
+[![Tests: pytest](https://img.shields.io/badge/tests-pytest-0A9EDC?logo=pytest&logoColor=white)](#tests)
+[![Arquitectura hexagonal](https://img.shields.io/badge/arquitectura-hexagonal-6F42C1)](#estructura-del-proyecto)
+[![Último commit](https://img.shields.io/github/last-commit/felix-murcia/forex)](https://github.com/felix-murcia/forex/commits/main)
+
 Backend de decisión para un Expert Advisor (EA) de MetaTrader 5. El EA pregunta en cada consulta qué hacer con un par;
 V3 lee el mercado y la cuenta, aplica los filtros y el riesgo, y responde **BUY**, **SELL** o **HOLD** con el lote, el
 stop y el objetivo. El EA abre la orden, gestiona la salida (SL, TP, aseguramientos y trailing) y avisa del cierre.
