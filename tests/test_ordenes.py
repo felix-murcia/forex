@@ -112,6 +112,16 @@ def test_el_cierre_se_guarda_con_la_comision_simulada_y_cierra_la_orden():
     assert repo.cerradas == [1] and repo.auditoria[-1][1] == "trade_filled"
 
 
+def test_los_cierres_se_guardan_en_la_hora_del_broker_sin_convertir():
+    # Convenio heredado de legacy (decisión de Félix, 2026-12-24): trade_outcomes lleva el reloj del bróker en bruto,
+    # aunque se conozca el desfase. Lo que manda el EA (TimeCurrent) se guarda tal cual, marcado como UTC.
+    repo = RepoFalso(offset=2)
+    guardar(repo, cierre(entrada_ts=1_766_577_200.0, salida_ts=1_766_580_800.0))
+    g = repo.cierres[0]
+    assert g["entry_time"] == datetime.fromtimestamp(1_766_577_200.0, tz=timezone.utc)
+    assert g["exit_time"] == datetime.fromtimestamp(1_766_580_800.0, tz=timezone.utc)
+
+
 def test_un_cierre_repetido_no_se_duplica():
     repo = RepoFalso()
     repo.volumenes[1] = 0.2

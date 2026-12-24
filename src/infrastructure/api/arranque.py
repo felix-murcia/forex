@@ -12,6 +12,7 @@ import uvicorn
 from fastapi import FastAPI
 
 from src.application.alertas import AlertasLimitadas
+from src.application.reloj import VigiaReloj
 from src.infrastructure.alertas_log import AlertasLog
 from src.infrastructure.api.app import crear_app
 from src.infrastructure.config import Config, cargar, leer_env
@@ -50,7 +51,8 @@ def crear_alertas(cfg: Config) -> AlertasLimitadas:
 
 
 def app_desde_config(cfg: Config, pool: asyncpg.Pool) -> FastAPI:
-    return crear_app(RepositorioPostgres(pool), crear_puente(cfg), crear_alertas(cfg),
+    repo, alertas = RepositorioPostgres(pool), crear_alertas(cfg)
+    return crear_app(repo, crear_puente(cfg), alertas, VigiaReloj(repo, alertas, cfg.reloj_tolerancia_min, time.time),
                      cfg.pares_ciclo(), cfg.parametros_ciclo(), cfg.riesgo.comision_por_lote_eur,
                      cfg.internal_token, lambda: uuid4().hex)
 

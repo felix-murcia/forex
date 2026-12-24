@@ -8,6 +8,7 @@ from pydantic import BaseModel
 from src.application.ciclo import ParCiclo, ParametrosCiclo, SolicitudCiclo, ciclo
 from src.application.ordenes import Cierre, SolicitudOrden, aprobar_orden, registrar_cierre
 from src.application.puertos import Alertas, PuenteMercado, Repositorio
+from src.application.reloj import VigiaReloj
 
 
 class PeticionPredict(BaseModel):
@@ -56,8 +57,9 @@ class PeticionDecisionEa(BaseModel):
     mt5_time: Optional[float] = None
 
 
-def crear_app(repo: Repositorio, puente: PuenteMercado, alertas: Alertas, pares: Mapping[str, ParCiclo],
-              p: ParametrosCiclo, comision_por_lote_eur: float, token: str, nuevo_ciclo: Callable[[], str]) -> FastAPI:
+def crear_app(repo: Repositorio, puente: PuenteMercado, alertas: Alertas, vigia_reloj: VigiaReloj,
+              pares: Mapping[str, ParCiclo], p: ParametrosCiclo, comision_por_lote_eur: float, token: str,
+              nuevo_ciclo: Callable[[], str]) -> FastAPI:
     def autorizar(x_internal_token: Optional[str] = Header(default=None)) -> None:
         if x_internal_token is None or not hmac.compare_digest(x_internal_token, token):
             raise HTTPException(status.HTTP_401_UNAUTHORIZED, "token interno inválido")
@@ -66,6 +68,7 @@ def crear_app(repo: Repositorio, puente: PuenteMercado, alertas: Alertas, pares:
 
     @app.post("/api/v1/ai/predict")
     async def predict(q: PeticionPredict) -> dict:
+        await vigia_reloj(q.mt5_time)
         r = await ciclo(repo, puente, pares, p, nuevo_ciclo(),
                         SolicitudCiclo(q.symbol, q.position, q.bid, q.ask, q.mt5_time))
         return {"decision": r.decision, "cycle_id": r.ciclo, "volume": r.volumen, "sl_pips": r.sl_pips,

@@ -42,16 +42,17 @@ Las fases siguientes avisan a través de esta.
 
 Commit: `feat: alertas con nivel y limite de repeticion`.
 
-## Fase 3 — Reloj del bróker
+## Fase 3 — Reloj del bróker · HECHA (pendiente de desplegar)
 
 - **Convenio (decisión 1):** `trade_outcomes` sigue guardando la hora del bróker, como legacy. Se declara en
   `puertos.py`, en la columna de `docs/MIGRACION.md` y en un test que fija el convenio.
 - `src/domain/reloj.py` es el único módulo de conversión:
   - `desfase_horas(hora_broker_s, ahora_utc_s, tolerancia_min) -> Optional[int]`: horas enteras, o `None` si la
     diferencia no cae cerca de una hora entera.
-  - `hora_broker(ahora_utc_s, desfase_h)`.
-- El ciclo detecta el desfase en cada `/predict` y lo guarda en `broker_clock_state` cuando cambia. Si no es válido,
-  alerta `ERROR`.
+  - `hora_broker(ahora_utc_s, desfase_h)`: se escribe con su primer consumidor (fases 8 y 9), no antes.
+- `application/reloj.py`, `VigiaReloj`: en cada `/predict`, antes del ciclo, detecta el desfase con `mt5_time`
+  (`TimeCurrent` del EA) y el reloj UTC del equipo, y lo guarda en `broker_clock_state` (fuente `v3:predict`) cuando
+  cambia. Si no es válido, alerta `ERROR` con texto fijo, para que el limitador las agrupe.
 - Consumidores: el día del bróker del registro diario (fase 9) y `/salud` (fase 8), que corren sin una consulta del EA.
 - `.env`: `RELOJ_TOLERANCIA_MIN`.
 

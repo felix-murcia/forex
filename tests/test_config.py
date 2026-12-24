@@ -252,3 +252,11 @@ def test_la_ventana_de_las_alertas_es_obligatoria(tmp_path):
     del e["ALERTA_VENTANA_S"]
     with pytest.raises(ConfigError, match="ALERTA_VENTANA_S"):
         cargar(e)
+
+
+def test_la_tolerancia_del_reloj_es_obligatoria(tmp_path):
+    assert cargar(entorno(tmp_path)).reloj_tolerancia_min == 5.0
+    e = entorno(tmp_path)
+    del e["RELOJ_TOLERANCIA_MIN"]
+    with pytest.raises(ConfigError, match="RELOJ_TOLERANCIA_MIN"):
+        cargar(e)

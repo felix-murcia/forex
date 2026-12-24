@@ -2,6 +2,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from falsos import ONDAS, VELAS, AlertasFalsas, PuenteFalso, RepoFalso, ahora_tras, pares
+from src.application.reloj import VigiaReloj
 from src.infrastructure.api.app import crear_app
 
 TOKEN = "token-de-prueba"
@@ -9,9 +10,10 @@ COMISION = 5.0
 CABECERA = {"X-Internal-Token": TOKEN}
 
 
-def cliente(cierres=ONDAS[:100], repo=None, alertas=None, **puente):
-    repo = repo or RepoFalso()
-    app = crear_app(repo, PuenteFalso(cierres, **puente), alertas or AlertasFalsas(), pares(), VELAS, COMISION, TOKEN,
+def cliente(cierres=ONDAS[:100], repo=None, alertas=None, utc=None, **puente):
+    repo, alertas = repo or RepoFalso(), alertas or AlertasFalsas()
+    vigia = VigiaReloj(repo, alertas, 5, lambda: utc if utc is not None else 0.0)
+    app = crear_app(repo, PuenteFalso(cierres, **puente), alertas, vigia, pares(), VELAS, COMISION, TOKEN,
                     lambda: "ciclo-fijo")
     return TestClient(app), repo
 
@@ -121,3 +123,11 @@ def test_la_decision_del_ea_solo_se_audita():
     assert c.post("/api/v1/ai/ea/decision", json=cuerpo, headers=CABECERA).json() == {"status": "ok"}
     ciclo, evento, datos = repo.auditoria[-1]
     assert (ciclo, evento, datos["action"], datos["received_decision"]) == ("c1", "ea_decision", "opened", "BUY")
+
+
+def test_cada_predict_vigila_el_desfase_del_reloj_del_broker():
+    repo = RepoFalso()
+    cuerpo = predict(100)
+    c, _ = cliente(repo=repo, utc=cuerpo["mt5_time"] - 2 * 3600)
+    assert c.post("/api/v1/ai/predict", json=cuerpo, headers=CABECERA).status_code == 200
+    assert repo.offsets == [(2, "v3:predict")]

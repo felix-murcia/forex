@@ -75,8 +75,9 @@ class PuenteFalso:
 
 
 class RepoFalso:
-    def __init__(self, estado=None):
+    def __init__(self, estado=None, offset=None):
         self.estado, self.auditoria = estado, []
+        self.offset, self.offsets = offset, []
         self.ordenes, self.cierres, self.cerradas, self.volumenes, self.deals = [], [], [], {}, set()
 
     async def leer_estado_cuenta(self):
@@ -87,6 +88,13 @@ class RepoFalso:
 
     async def auditar(self, ciclo, evento, datos):
         self.auditoria.append((ciclo, evento, datos))
+
+    async def leer_offset_reloj(self):
+        return self.offset
+
+    async def guardar_offset_reloj(self, horas, fuente):
+        self.offset = horas
+        self.offsets.append((horas, fuente))
 
     async def existe_orden_ciclo(self, ciclo):
         return any(o[0] == ciclo for o in self.ordenes)
@@ -129,3 +137,13 @@ class AlertasFalsas:
 
     def avisar(self, nivel, componente, mensaje):
         self.avisos.append((nivel, componente, mensaje))
+
+
+class VigiaInerte:
+    """Vigía del reloj que no mira nada: para tests que no tratan del reloj."""
+
+    async def __call__(self, hora_broker_s):
+        return None
+
+
+VIGIA_INERTE = VigiaInerte()

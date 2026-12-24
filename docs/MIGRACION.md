@@ -409,3 +409,9 @@ bróker en `trade_outcomes`; la única conversión vive en `src/domain/reloj.py`
 - Despliegue (2026-12-24, 13:09:40 UTC): `master` avanza a la rama `refactor-clean-code` (refactor fases 0 y 1 y
   funcionalidades fase 2). `/docs` 200; los ciclos de USDJPY y AUDNZD de las 13:10 dan los mismos motivos que los de las
   13:09 con el código anterior.
+- Funcionalidades, fase 3 (2026-12-24): reloj del bróker. `domain/reloj.py` (`desfase_horas`, el único módulo de
+  conversión; mismo criterio que `timebase._offset_from_price` de legacy: horas enteras, ±12 h como máximo y
+  `RELOJ_TOLERANCIA_MIN` = 5, los 300 s de `QUOTE_MAX_AGE_S`) y `application/reloj.py` (`VigiaReloj`, en cada `/predict`,
+  guarda en `broker_clock_state` cuando cambia). Convenio declarado y fijado en un test: `trade_outcomes.entry_time` y
+  `exit_time` llevan la hora del bróker en bruto, como legacy. Legacy medía además con las velas H1 si faltaba el precio;
+  V3 siempre tiene `mt5_time`, así que no hace falta.
