@@ -90,6 +90,6 @@ class DecisorHistorico:
         d = decidir(mercado, c)
         if d.operacion is None or not d.operacion.ok:
             return None
-        atr_pips = float(atr(velas["high"], velas["low"], velas["close"], c.periodo_wilder)[-1]) / c.par.pip_size
+        atr_pips = float(atr(velas["high"], velas["low"], velas["close"], c.lectura.periodo_wilder)[-1]) / c.par.pip_size
         return a_orden(d.direccion, d.operacion, ppl_eur=valor_pip_eur(c.par, cambio), salida=self._salida,
                        bloqueo_eur=c.par.bloqueo_min_eur, atr_pips=atr_pips)

@@ -1,71 +1,67 @@
-import math
+from dataclasses import replace
 
-from src.domain.filtros import ParametrosFiltros, extension_en_precio, motivos_bloqueo
+from src.domain.filtros import (Contexto, FiltroAgotamiento, FiltroHorario, FiltroSeparacionDI, extension_en_precio,
+                                motivos_bloqueo)
+from src.domain.lectura import Lectura
 
-P = ParametrosFiltros(hora_desde=9, hora_hasta=21, agotamiento_max_atr=1.5, di_separacion_min=0.10)
-
-
-def motivos(direccion=1, hora=12, extension=0.0, separacion=0.5, lateral=False):
-    return motivos_bloqueo(direccion, hora, extension, separacion, lateral, P)
-
-
-def test_el_adx_ya_no_es_filtro():
-    import inspect
-    assert "adx" not in inspect.signature(motivos_bloqueo).parameters
-    assert not hasattr(P, "adx_min")
+BASE = Lectura(cierre=1.1, atr=0.001, mas_di=0.30, menos_di=0.10, ema=1.1, macd_hist=0.0, sma=1.1,
+               sma_referencia=1.1, cierre_referencia=1.1)
+FILTROS = (FiltroSeparacionDI(0.10), FiltroHorario(9, 21), FiltroAgotamiento(1.5))
 
 
-def test_el_rsi_ya_no_es_filtro():
-    import inspect
-    assert "rsi" not in inspect.signature(motivos_bloqueo).parameters
-    assert not hasattr(P, "rsi_max_compra") and not hasattr(P, "rsi_min_venta")
+class Fijo:
+    """Filtro de prueba que siempre da el mismo motivo."""
+    def __init__(self, motivo):
+        self._motivo = motivo
+
+    def motivo(self, c):
+        return self._motivo
+
+
+def contexto(direccion=1, hora=12, precio=None, **lectura):
+    l = replace(BASE, **lectura)
+    return Contexto(l, direccion, hora, l.cierre if precio is None else precio)
+
+
+def motivos(**kw):
+    return motivos_bloqueo(FILTROS, contexto(**kw))
 
 
 def test_sin_motivos_se_puede_abrir():
     assert motivos() == []
 
 
+def test_motivos_bloqueo_recorre_los_filtros_en_orden_y_acumula():
+    filtros = (Fijo("a"), Fijo(None), Fijo("b"))
+    assert motivos_bloqueo(filtros, contexto()) == ["a", "b"]
+
+
 def test_horario_incluye_el_inicio_y_excluye_el_final():
     assert motivos(hora=9) == [] and motivos(hora=20) == []
-    assert "horario" in motivos(hora=8)[0] and "horario" in motivos(hora=21)[0]
-
-
-def test_el_spread_ya_no_es_un_filtro_sino_parte_del_riesgo():
-    import inspect
-    assert "spread_pips" not in inspect.signature(motivos_bloqueo).parameters and not hasattr(P, "spread_max_pips")
-
-
-def test_motivos_bloqueo_no_acepta_tendencia():
-    import inspect
-    assert "tendencia" not in inspect.signature(motivos_bloqueo).parameters
+    assert motivos(hora=8) == ["fuera de horario: 8h del bróker (se abre de 9 a 21)"]
+    assert "horario" in motivos(hora=21)[0]
 
 
 def test_agotamiento_solo_en_la_direccion_de_la_senal():
-    assert "agotamiento" in motivos(direccion=1, extension=1.6)[0]
-    assert "agotamiento" in motivos(direccion=-1, extension=-1.6)[0]
-    assert motivos(direccion=1, extension=-1.6) == []
+    assert motivos(direccion=1, ema=1.1 - 0.0016) == ["agotamiento: 1.6 ATR de la EMA (máx. 1.5)"]
+    assert motivos(direccion=-1, ema=1.1 + 0.0016, mas_di=0.10, menos_di=0.30) == [
+        "agotamiento: 1.6 ATR de la EMA (máx. 1.5)"]
+    assert motivos(direccion=1, ema=1.1 + 0.0016) == []
 
 
-def test_lateral_va_primero_y_los_motivos_se_acumulan():
-    assert motivos(lateral=True, hora=3)[0].startswith("mercado lateral")
-    assert len(motivos(lateral=True, hora=3, extension=3.0)) == 3
+def test_el_agotamiento_se_mide_en_el_precio_de_entrada():
+    assert motivos(direccion=1, ema=1.1 - 0.0010, precio=1.1006) != []     # 1,0 ATR al cierre, 1,6 al precio
 
 
 def test_la_separacion_de_los_di_debe_superar_el_minimo():
-    assert motivos(separacion=0.11) == []
-    assert "separación DI" in motivos(separacion=0.10)[0]
-    assert "separación DI" in motivos(separacion=-0.3)[0]
-
-
-def test_sin_separacion_de_los_di_bloquea_y_se_nombra():
-    assert "sin dato: separación DI" in motivos(separacion=math.nan)
-    assert "sin dato: separación DI" in motivos(separacion=None)
+    assert motivos(mas_di=0.21) == []
+    assert motivos(mas_di=0.20) == ["separación DI 0.10 <= 0.1"]
+    assert "separación DI" in motivos(direccion=-1)[0]
 
 
 def test_un_dato_que_falta_bloquea_y_se_nombra():
-    for campo in ("extension", "lateral"):
-        valor = {campo: None if campo == "lateral" else math.nan}
-        assert f"sin dato: {campo}" in motivos(**valor)
+    assert motivos(mas_di=None) == ["sin dato: separación DI"]
+    assert motivos(atr=None) == ["sin dato: extension"]
 
 
 def test_extension_en_precio_solo_suma_si_el_precio_avanza_a_favor():

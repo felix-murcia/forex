@@ -83,12 +83,12 @@ def decisor(v, m1, cambio=1.10, conf=None, spread=0.5, temporalidad=H1):
                             spread_pips=spread, equity_eur=1000.0, m1=m1)
 
 
-def abierta(par=None, **filtros):
+def abierta(par=None, **horario):
     """Configuración de prueba sin mínimos de ganancia ni de bloqueo: estos tests miran la mecánica del probador."""
     from dataclasses import replace
-    from falsos import configuracion
+    from falsos import configuracion, filtros
     c = configuracion() if par is None else configuracion(par)
-    return replace(c, filtros=replace(c.filtros, **filtros), par=replace(c.par, bloqueo_min_eur=0.0),
+    return replace(c, filtros=filtros(**horario), par=replace(c.par, bloqueo_min_eur=0.0),
                    riesgo=replace(c.riesgo, ganancia_min_eur=0.0))
 
 
@@ -130,7 +130,7 @@ def test_el_decisor_decide_con_las_ultimas_n_velas_y_la_vela_en_formacion():
     d = decidir(m, conf)
     assert len(velas) == VENTANA and velas.index[-1] == v.index[i + 1]
     from src.domain.indicadores import atr
-    atr_pips = float(atr(velas["high"], velas["low"], velas["close"], conf.periodo_wilder)[-1]) / conf.par.pip_size
+    atr_pips = float(atr(velas["high"], velas["low"], velas["close"], conf.lectura.periodo_wilder)[-1]) / conf.par.pip_size
     assert orden == a_orden(d.direccion, d.operacion, ppl_eur=valor_pip_eur(conf.par, 1.10),
                             salida=ParametrosSalida(*SALIDA_ARGS), bloqueo_eur=conf.par.bloqueo_min_eur,
                             atr_pips=atr_pips)
@@ -147,8 +147,8 @@ def test_la_hora_del_broker_es_la_del_punto():
     from falsos import configuracion
     v, m1 = mundo("4h")
     # vela H4 que empieza a las 12:00; el punto es a las 14:30
-    abre_14 = abierta(hora_desde=14, hora_hasta=15)
-    abre_13 = abierta(hora_desde=13, hora_hasta=14)
+    abre_14 = abierta(desde=14, hasta=15)
+    abre_13 = abierta(desde=13, hasta=14)
     a_las_12 = lambda i: v.index[i + 1].hour == 12
     i, _ = primera_orden(decisor(v, m1, conf=abre_14, temporalidad=H4), v, m1, minuto=150, filtro=a_las_12)
     assert decisor(v, m1, conf=abre_13, temporalidad=H4)(punto(v, i, 150, m1)) is None

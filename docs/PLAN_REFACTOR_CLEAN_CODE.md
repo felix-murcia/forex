@@ -31,11 +31,13 @@ Medición de `src/` (2026-12-24): no hay dependencias prohibidas entre capas, pe
 - Sin cambios en el `.env`, en el EA ni en el esquema de la base de datos. Sin dependencias nuevas.
 - Composición con `Protocol` y `dataclass(frozen=True)`; sin herencia.
 
-## Fase 1 — Filtros y lateral por composición
+## Fase 1 — Filtros y lateral por composición · HECHA
 
 **Indicadores** (`src/domain/indicadores.py`), una función por dato:
 - `macd_histograma(cierre, rapida, lenta, senal) -> np.ndarray` (en precio).
-- `sma(valores, periodo) -> np.ndarray` (NaN durante el calentamiento).
+- `media_simple(valores, periodo, fin) -> Optional[float]`: la media de los `periodo` valores que acaban antes de
+  `fin`. Hecho así y no como serie `sma`: la lectura solo necesita dos valores, y la cuenta es la misma de antes
+  (la huella de decisiones no cambia).
 
 **Lectura** (`src/domain/lectura.py`, nuevo): la foto de indicadores, calculada una sola vez por decisión.
 - `ParametrosLectura(periodo_wilder, ema_periodo, macd_rapida, macd_lenta, macd_senal, sma_periodo, ventana_horas)`.
@@ -56,8 +58,9 @@ Medición de `src/` (2026-12-24): no hay dependencias prohibidas entre capas, pe
 - `FiltroLateral` da «sin dato: lateral» si alguna señal no tiene dato, y «mercado lateral» si se cumplen
   `senales_min`.
 
-**Montaje:** `Configuracion` cambia `filtros: ParametrosFiltros` y `lateral: ParametrosLateral` por
-`filtros: tuple[Filtro, ...]` y `lectura: ParametrosLectura`. `Config.pares_ciclo` arma la lista en el orden de hoy.
+**Montaje:** `Configuracion` cambia `filtros: ParametrosFiltros`, `lateral: ParametrosLateral`, `periodo_wilder` y
+`ema_periodo` por `filtros: tuple[Filtro, ...]` y `lectura: ParametrosLectura`. En `Config`, `lectura` y `lateral`
+(un `FiltroLateral` ya montado) sustituyen a `periodo_wilder`, `ema_periodo` y `ParametrosLateral`. `Config.pares_ciclo` arma la lista en el orden de hoy.
 Se borran `ParametrosFiltros`, `ParametrosLateral` y `es_lateral`.
 
 Tests nuevos: uno por indicador, uno por señal (con dato, sin dato y con un par JPY), uno por filtro, y el orden de
@@ -83,6 +86,7 @@ Commit: `refactor: decidir solo orquesta; calculos al dominio`.
 - **Riesgo:** `Entrada(direccion, precio, spread_pips)` y `Cuenta(equity, divisa_por_eur)`.
   - `preparar(par, p, e: Entrada, k: Cuenta, niveles: Niveles)`, con `Niveles(atr, alto, bajo)`.
   - `preparar_atr(par, p, e, k, sl_pips, tp_pips)`: los pips los calcula quien llama, con el ATR y los múltiplos.
+  - `niveles.nivel_mas_cercano` recibe `Niveles` en vez de sus piezas.
   - `_con_dinero(par, p, e, k, sl_pips, tp_pips)`.
   - `Operacion` no cambia.
 - **Simulador:** `Costes(pip, spread_pips, comision_lote, tolerancia_pips)`.
@@ -91,6 +95,8 @@ Commit: `refactor: decidir solo orquesta; calculos al dominio`.
 - **Probador:** `DecisorHistorico(datos: DatosHistoricos, conf, salida, prueba: ParametrosPrueba)`.
   - `DatosHistoricos(velas, m1, m1_eur)`.
   - `ParametrosPrueba(n_velas, temporalidad, spread_pips, equity_eur)`.
+- **Probador:** `a_orden` recibe la `Operacion` y un objeto con `ppl_eur`, `salida`, `bloqueo_eur` y `atr_pips`.
+- **CLI:** `cli.probar.ejecutar` recibe un objeto `Prueba` con sus argumentos y separa la lectura de datos del informe.
 - **Puerto:** `Repositorio.registrar_orden(o: OrdenNueva)`, con `OrdenNueva(ciclo, simbolo, tipo, entrada, sl, tp,
   volumen)`. El adaptador de Postgres y `RepoFalso` se adaptan.
 
@@ -124,6 +130,9 @@ Commit: `refactor: ciclo en pasos de una tarea y puertos segregados`.
 - **`registrar_cierre`:** `validar_cierre(c) -> None` (lanza `ValueError` con el mismo texto) y `_comision_simulada`.
 - **`crear_app`:** una función por grupo de rutas (`_rutas_ciclo` y `_rutas_ordenes`) y `a_cierre(q) -> Cierre`.
 - **`motivos_cuenta`:** una pieza por límite, con el mismo patrón que los filtros de la fase 1.
+- **También:** `simulador._bloque` y `_resolver`, `ordenes._rechazo_de_solicitud`, `riesgo._con_dinero`,
+  `niveles.nivel_mas_cercano` y `vela_parcial.puntos_intra` bajan a complejidad 6 o menos, con funciones de una
+  sola condición.
 
 Commit: `refactor: menos complejidad en simulador, cierres, api y cuenta`.
 
@@ -132,6 +141,7 @@ Commit: `refactor: menos complejidad en simulador, cierres, api y cuenta`.
 - **`src/infrastructure/config.py` pasa a ser el paquete `src/infrastructure/config/`:**
   - `entorno.py`: `leer_env`, `_leer_campos` y `ConfigError`.
   - `campos.py`: `CAMPOS`, `CAMPOS_PROBADOR` y los conversores con su validación (`_pares`, `_horas`, `_spreads`…).
+    `_pares` y `_horas` bajan a complejidad 6 o menos.
   - `montaje.py`: `Config`, `cargar` y `cargar_probador`. `cargar` se parte en `_lateral(v)`, `_riesgo(v)`,
     `_cuenta(v)`, `_salida(v)` y `_ruptura(v)`. Es la raíz de composición: el único sitio que crea los filtros.
 - Se cambian los imports en `src` y `tests`, sin reexportar lo viejo.

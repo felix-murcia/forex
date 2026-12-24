@@ -5,8 +5,9 @@ import pandas as pd
 from src.application.ciclo import ParCiclo, ParametrosCiclo
 from src.application.decision import Configuracion
 from src.domain.cuenta import ParametrosCuenta
-from src.domain.filtros import ParametrosFiltros
-from src.domain.lateral import ParametrosLateral
+from src.domain.filtros import FiltroAgotamiento, FiltroHorario, FiltroSeparacionDI
+from src.domain.lateral import FiltroLateral, SenalDesplazamiento, SenalMacdPlano, SenalSmaPlana
+from src.domain.lectura import ParametrosLectura
 from src.domain.riesgo import ParametrosRiesgo, Par
 from src.domain.ruptura import ParametrosRuptura
 from src.domain.simulador import Punto
@@ -15,10 +16,19 @@ from src.domain.temporalidad import TEMPORALIDADES
 PAR = Par("EURUSD", 0.0001, 100000, 0.01, 0.5, 0.01, 4.0)
 PAR_CHF = Par("USDCHF", 0.0001, 100000, 0.01, 0.5, 0.01, 4.0)
 RIESGO = ParametrosRiesgo(3.0, 5.0, 3.0, 0.0, 1000.0, 100.0, 5.0, 0.75, 120, 2, 100.0)   # topes del SL y del spread abiertos
-ABIERTO = ParametrosFiltros(hora_desde=0, hora_hasta=24, agotamiento_max_atr=100.0,
-                            di_separacion_min=0.0)
 CUENTA = ParametrosCuenta(0.05, 1.0, 1, 5, 5, 1.0)
-LATERAL = ParametrosLateral(14, 24, 1.5, 12, 26, 9, 0.15, 20, 0.5, 2)
+LECTURA = ParametrosLectura(periodo_wilder=14, ema_periodo=20, macd_rapida=12, macd_lenta=26, macd_senal=9,
+                            sma_periodo=20, ventana_horas=24)
+LATERAL = FiltroLateral((SenalDesplazamiento(1.5), SenalMacdPlano(0.15), SenalSmaPlana(0.5)), senales_min=2)
+
+
+def filtros(desde=0, hasta=24, agotamiento_max_atr=100.0, di_separacion_min=0.0):
+    """Los filtros de la operativa en su orden; por defecto, abiertos salvo el lateral."""
+    return (LATERAL, FiltroSeparacionDI(di_separacion_min), FiltroHorario(desde, hasta),
+            FiltroAgotamiento(agotamiento_max_atr))
+
+
+ABIERTO = filtros()
 # Oscilación dominante sobre una tendencia suave: cruces de DI y soportes y resistencias a los dos lados.
 ONDAS = 1.1 + 0.00015 * np.arange(160) + 0.004 * np.sin(np.arange(160) / 3 + 5.6)
 SIN_RUPTURA = ParametrosRuptura(velas=55, horas=(), entrada_min=60, sl_atr=2.0, tp_atr=2.0)   # nunca hay ventana
@@ -26,8 +36,7 @@ VELAS = ParametrosCiclo(TEMPORALIDADES["H1"], 500, 200, SIN_RUPTURA)
 
 
 def configuracion(par=PAR, cuenta=CUENTA):
-    return Configuracion(par=par, riesgo=RIESGO, filtros=ABIERTO, cuenta=cuenta, lateral=LATERAL,
-                         periodo_wilder=14, ema_periodo=20)
+    return Configuracion(par=par, riesgo=RIESGO, filtros=ABIERTO, cuenta=cuenta, lectura=LECTURA)
 
 
 def pares(cuenta=CUENTA, habilitado=True):

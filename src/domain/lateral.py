@@ -1,49 +1,54 @@
-"""Mercado lateral: al menos `senales_min` de las tres señales de lateralidad se cumplen."""
+"""Mercado lateral: bloquea si se cumplen al menos `senales_min` de sus señales. Cada señal es una pieza con
+`cumple(lectura)`: True si dice lateral, False si no, None si le falta su dato. Todas se miden en ATR."""
 from dataclasses import dataclass
-from typing import Optional
+from typing import Optional, Protocol
 
-import numpy as np
-import pandas as pd
+from src.domain.filtros import Contexto
+from src.domain.lectura import Lectura
 
-from src.domain.indicadores import atr, ema
+
+class Senal(Protocol):
+    def cumple(self, l: Lectura) -> Optional[bool]:
+        """True si la señal dice lateral, None si falta su dato."""
 
 
 @dataclass(frozen=True)
-class ParametrosLateral:
-    periodo_wilder: int
-    ventana_horas: int
-    desplazamiento_max_atr: float
-    macd_rapida: int
-    macd_lenta: int
-    macd_senal: int
-    macd_hist_max_atr: float   # MACD plano: |histograma| / ATR por debajo de este valor
-    sma_periodo: int
-    sma_pendiente_max_atr: float   # SMA plana: su cambio en `ventana_horas`, en ATR, no supera este valor
-    senales_min: int   # señales de lateralidad (de 3) que bastan para declarar lateral
+class SenalDesplazamiento:
+    max_atr: float   # el cierre apenas se ha movido desde el de hace la ventana
+
+    def cumple(self, l: Lectura) -> Optional[bool]:
+        if l.atr is None or l.cierre_referencia is None:
+            return None
+        return abs(l.cierre - l.cierre_referencia) / l.atr <= self.max_atr
 
 
-def es_lateral(h1: pd.DataFrame, p: ParametrosLateral) -> Optional[bool]:
-    """`h1`: velas de operar (índice horario; high, low, close), la última la actual.
+@dataclass(frozen=True)
+class SenalMacdPlano:
+    max_atr: float   # |histograma del MACD| por debajo de esto
 
-    Devuelve None si falta algún dato: no se decide, y el filtro bloquea."""
-    minimo = max(p.macd_lenta + p.macd_senal, p.periodo_wilder + 1, p.sma_periodo)
-    if len(h1) < minimo:
-        return None
-    c = h1["close"].to_numpy(float)
-    ultimo, rango = float(c[-1]), float(atr(h1["high"].to_numpy(float), h1["low"].to_numpy(float), c, p.periodo_wilder)[-1])
-    # k = velas de hace `ventana_horas` o más; la última de ellas es la referencia del desplazamiento y de la SMA
-    k = int(h1.index.searchsorted(h1.index[-1] - pd.Timedelta(hours=p.ventana_horas), side="right"))
-    if k == 0 or np.isnan(rango) or rango <= 0:
-        return None
-    macd = ema(c, p.macd_rapida) - ema(c, p.macd_lenta)
-    histograma = float((macd - ema(macd, p.macd_senal))[-1]) / rango
-    if k < p.sma_periodo:
-        return None
-    pendiente_sma = abs(float(c[-p.sma_periodo:].mean()) - float(c[k - p.sma_periodo:k].mean())) / rango
-    desplazamiento = abs(ultimo - float(c[k - 1])) / rango
-    senales = (
-        desplazamiento <= p.desplazamiento_max_atr,
-        abs(histograma) < p.macd_hist_max_atr,
-        pendiente_sma <= p.sma_pendiente_max_atr,
-    )
-    return bool(sum(senales) >= p.senales_min)
+    def cumple(self, l: Lectura) -> Optional[bool]:
+        if l.atr is None or l.macd_hist is None:
+            return None
+        return abs(l.macd_hist / l.atr) < self.max_atr
+
+
+@dataclass(frozen=True)
+class SenalSmaPlana:
+    max_atr: float   # la SMA apenas ha cambiado desde la de hace la ventana
+
+    def cumple(self, l: Lectura) -> Optional[bool]:
+        if l.atr is None or l.sma is None or l.sma_referencia is None:
+            return None
+        return abs(l.sma - l.sma_referencia) / l.atr <= self.max_atr
+
+
+@dataclass(frozen=True)
+class FiltroLateral:
+    senales: tuple
+    senales_min: int   # señales que bastan para declarar lateral
+
+    def motivo(self, c: Contexto) -> Optional[str]:
+        cumplen = [s.cumple(c.lectura) for s in self.senales]
+        if None in cumplen:
+            return "sin dato: lateral"
+        return "mercado lateral" if sum(cumplen) >= self.senales_min else None

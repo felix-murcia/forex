@@ -9,8 +9,9 @@ import pandas as pd
 from src.application.ciclo import ParCiclo, ParametrosCiclo
 from src.application.decision import Configuracion
 from src.domain.cuenta import ParametrosCuenta
-from src.domain.filtros import ParametrosFiltros
-from src.domain.lateral import ParametrosLateral
+from src.domain.filtros import Filtro, FiltroAgotamiento, FiltroHorario, FiltroSeparacionDI
+from src.domain.lateral import FiltroLateral, SenalDesplazamiento, SenalMacdPlano, SenalSmaPlana
+from src.domain.lectura import ParametrosLectura
 from src.domain.riesgo import Par, ParametrosRiesgo
 from src.domain.ruptura import ParametrosRuptura
 from src.domain.salidas import ParametrosSalida
@@ -186,11 +187,10 @@ class ParametrosProbador:
 @dataclass(frozen=True)
 class Config:
     historicos_dir: Path
-    periodo_wilder: int
+    lectura: ParametrosLectura
     di_separacion_min: float
-    ema_periodo: int
     agotamiento_max_atr: float
-    lateral: ParametrosLateral
+    lateral: FiltroLateral
     riesgo: ParametrosRiesgo
     cuenta: ParametrosCuenta
     lote_paso: float
@@ -218,12 +218,12 @@ class Config:
         return Par(e.simbolo, e.pip_size, e.tamano_contrato, self.lote_paso, self.lote_max,
                    self.riesgo_pct, self.bloqueo_min_eur)
 
-    def filtros_par(self, simbolo: str) -> ParametrosFiltros:
-        """Filtros de apertura del par: su horario y los límites globales. KeyError si no existe."""
+    def filtros_par(self, simbolo: str) -> tuple[Filtro, ...]:
+        """Filtros de apertura del par, en el orden de los motivos: su horario y los límites globales.
+        KeyError si no existe."""
         e = self.pares[simbolo]
-        return ParametrosFiltros(hora_desde=e.hora_desde, hora_hasta=e.hora_hasta,
-                                 agotamiento_max_atr=self.agotamiento_max_atr,
-                                 di_separacion_min=self.di_separacion_min)
+        return (self.lateral, FiltroSeparacionDI(self.di_separacion_min), FiltroHorario(e.hora_desde, e.hora_hasta),
+                FiltroAgotamiento(self.agotamiento_max_atr))
 
     def parametros_ciclo(self) -> ParametrosCiclo:
         velas = {"H1": self.velas_h1, "H4": self.velas_h4}
@@ -231,8 +231,7 @@ class Config:
 
     def pares_ciclo(self) -> dict[str, ParCiclo]:
         """Cada par del ciclo de decisión: sus parámetros de decisión, su símbolo de conversión y si está habilitado."""
-        return {s: ParCiclo(Configuracion(self.par(s), self.riesgo, self.filtros_par(s), self.cuenta, self.lateral,
-                                          self.periodo_wilder, self.ema_periodo),
+        return {s: ParCiclo(Configuracion(self.par(s), self.riesgo, self.filtros_par(s), self.cuenta, self.lectura),
                           e.simbolo_eur, e.habilitado)
                 for s, e in self.pares.items()}
 
@@ -273,17 +272,16 @@ def cargar(entorno: Mapping[str, str]) -> Config:
     v = _leer_campos(CAMPOS, entorno)
     return Config(
         historicos_dir=v["HISTORICOS_DIR"],
-        periodo_wilder=v["PERIODO_WILDER"],
+        lectura=ParametrosLectura(
+            periodo_wilder=v["PERIODO_WILDER"], ema_periodo=v["EMA_PERIODO"], macd_rapida=v["MACD_RAPIDA"],
+            macd_lenta=v["MACD_LENTA"], macd_senal=v["MACD_SENAL"], sma_periodo=v["LATERAL_SMA_PERIODO"],
+            ventana_horas=v["LATERAL_VENTANA_HORAS"]),
         di_separacion_min=v["DI_SEPARACION_MIN"],
-        ema_periodo=v["EMA_PERIODO"],
         agotamiento_max_atr=v["AGOTAMIENTO_MAX_ATR"],
-        lateral=ParametrosLateral(
-            periodo_wilder=v["PERIODO_WILDER"], ventana_horas=v["LATERAL_VENTANA_HORAS"],
-            desplazamiento_max_atr=v["LATERAL_DESPLAZAMIENTO_MAX_ATR"],
-            macd_rapida=v["MACD_RAPIDA"], macd_lenta=v["MACD_LENTA"], macd_senal=v["MACD_SENAL"],
-            sma_periodo=v["LATERAL_SMA_PERIODO"], sma_pendiente_max_atr=v["LATERAL_SMA_PENDIENTE_MAX_ATR"],
-            senales_min=v["LATERAL_SENALES_MIN"],
-            macd_hist_max_atr=v["LATERAL_MACD_HIST_MAX_ATR"]),
+        lateral=FiltroLateral(
+            (SenalDesplazamiento(v["LATERAL_DESPLAZAMIENTO_MAX_ATR"]), SenalMacdPlano(v["LATERAL_MACD_HIST_MAX_ATR"]),
+             SenalSmaPlana(v["LATERAL_SMA_PENDIENTE_MAX_ATR"])),
+            senales_min=v["LATERAL_SENALES_MIN"]),
         riesgo=ParametrosRiesgo(
             nivel_margen_pips=v["NIVEL_MARGEN_PIPS"], comision_por_lote_eur=v["COMISION_POR_LOTE_EUR"],
             ganancia_min_eur=v["GANANCIA_MIN_EUR"], sl_min_pips=v["SL_MIN_PIPS"], sl_max_pips=v["SL_MAX_PIPS"],

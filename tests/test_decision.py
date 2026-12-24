@@ -3,17 +3,13 @@ import pandas as pd
 
 from src.application.decision import Configuracion, Mercado, decidir
 from src.domain.cuenta import EstadoCuenta, ParametrosCuenta
-from src.domain.filtros import ParametrosFiltros
-from src.domain.lateral import ParametrosLateral
 from src.domain.riesgo import ParametrosRiesgo, Par
+from falsos import ABIERTO, LECTURA, filtros
 from falsos import ONDAS   # bajada y subida con ondas: hay cruce de DI y máximos por encima del precio
 
 PAR = Par("EURUSD", 0.0001, 100000, 0.01, 0.5, 0.01, 4.0)
 RIESGO = ParametrosRiesgo(3.0, 5.0, 3.0, 0.0, 1000.0, 100.0, 5.0, 0.75, 120, 2, 100.0)   # topes del SL y del spread abiertos
-ABIERTO = ParametrosFiltros(hora_desde=0, hora_hasta=24, agotamiento_max_atr=100.0,
-                            di_separacion_min=0.0)
 CUENTA = ParametrosCuenta(0.05, 1.0, 1, 5, 5, 1.0)
-LATERAL = ParametrosLateral(14, 24, 1.5, 12, 26, 9, 0.15, 20, 0.5, 2)
 SANA = EstadoCuenta(1000.0, 1000.0, 1000.0, 0, 0, 0, 0.0)
 
 
@@ -30,9 +26,8 @@ def mercado(cierres, **cambios):
     return Mercado(**{**base, **cambios})
 
 
-def config(filtros=ABIERTO):
-    return Configuracion(par=PAR, riesgo=RIESGO, filtros=filtros, cuenta=CUENTA, lateral=LATERAL,
-                         periodo_wilder=14, ema_periodo=20)
+def config(lista=ABIERTO):
+    return Configuracion(par=PAR, riesgo=RIESGO, filtros=lista, cuenta=CUENTA, lectura=LECTURA)
 
 
 
@@ -43,7 +38,7 @@ def test_sin_sentido_no_se_decide():
 
 
 def test_los_filtros_y_la_cuenta_se_acumulan_como_motivos():
-    cerrado = ParametrosFiltros(hora_desde=9, hora_hasta=21, agotamiento_max_atr=100.0, di_separacion_min=1.0)
+    cerrado = filtros(desde=9, hasta=21, di_separacion_min=1.0)
     sin_cupo = EstadoCuenta(1000.0, 1000.0, 1000.0, 1, 1, 0, 0.0)
     d = decidir(mercado(ONDAS, hora_broker=3, estado=sin_cupo), config(cerrado))
     assert d.operacion is None
@@ -91,8 +86,7 @@ def test_mercado_ya_no_distingue_velas_cerradas():
 
 
 def test_la_separacion_de_los_di_es_un_filtro():
-    from dataclasses import replace
-    exigente = config(replace(ABIERTO, di_separacion_min=1.0))   # los DI nunca se separan tanto
+    exigente = config(filtros(di_separacion_min=1.0))   # los DI nunca se separan tanto
     decisiones = [decidir(mercado(ONDAS[:n]), exigente) for n in range(60, 160)]
     con_sentido = [d for d in decisiones if d.direccion != 0]
     assert con_sentido and all(any("separación DI" in m for m in d.motivos) for d in con_sentido)

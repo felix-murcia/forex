@@ -119,3 +119,16 @@ def _paso_ema(previo: float, valor: float, periodo: int) -> float:
 def ema(valores: np.ndarray, periodo: int) -> np.ndarray:
     """Media exponencial con alfa = 2 / (periodo + 1), sembrada con el primer valor."""
     return _con_memoria("ema", valores, periodo, _ema_completa, _paso_ema)
+
+
+def macd_histograma(cierre, rapida: int, lenta: int, senal: int) -> np.ndarray:
+    """Histograma del MACD en precio: (EMA rápida − EMA lenta) menos su EMA de `senal`."""
+    macd = ema(cierre, rapida) - ema(cierre, lenta)
+    return macd - ema(macd, senal)
+
+
+def media_simple(valores, periodo: int, fin: int) -> Optional[float]:
+    """Media de los `periodo` valores que acaban justo antes de `fin`; None si no hay tantos."""
+    if fin < periodo:
+        return None
+    return float(np.asarray(valores, dtype=float)[fin - periodo:fin].mean())

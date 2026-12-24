@@ -395,3 +395,9 @@ bróker en `trade_outcomes`; la única conversión vive en `src/domain/reloj.py`
 
 - Refactor, fase 0 (2026-12-24): fuera `simulador.simular` y `simulador.puntos_h1`. Solo los usaban los tests; el probador
   decide en cada minuto con `simular_puntos`. Los tests construyen sus puntos con `falsos.puntos_al_cierre`.
+- Refactor, fase 1 (2026-12-24): filtros y lateral por composición. `domain/lectura.py` calcula los indicadores una sola
+  vez por decisión (`Lectura`, con `None` si falta un dato). Cada filtro (`FiltroLateral`, `FiltroSeparacionDI`,
+  `FiltroHorario`, `FiltroAgotamiento`) y cada señal del lateral (`SenalDesplazamiento`, `SenalMacdPlano`,
+  `SenalSmaPlana`) es una pieza con una sola responsabilidad; `motivos_bloqueo` las recorre en orden. Fuera
+  `ParametrosFiltros`, `ParametrosLateral` y `es_lateral`. Mismos motivos y misma huella de decisiones.
+  `tests/test_complejidad.py` fija complejidad ≤ 6, ≤ 25 líneas y ≤ 5 argumentos; las 38 excepciones llevan su fase.

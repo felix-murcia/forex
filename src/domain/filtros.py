@@ -1,18 +1,27 @@
-"""Filtros de apertura. Solo impiden abrir; cerrar siempre está permitido. La hora es la del bróker."""
+"""Filtros de apertura: cada uno es una pieza con `motivo(contexto)`. Solo impiden abrir; cerrar siempre está
+permitido. La hora es la del bróker. Un dato que falta bloquea y se nombra: nunca se rellena."""
 from dataclasses import dataclass
-from typing import Optional
+from typing import Optional, Protocol, Sequence
+
+from src.domain.lectura import Lectura
 
 
 @dataclass(frozen=True)
-class ParametrosFiltros:
-    hora_desde: int
-    hora_hasta: int  # excluida
-    agotamiento_max_atr: float
-    di_separacion_min: float   # el DI del sentido debe superar al contrario en más de esto (0 a 1)
+class Contexto:
+    lectura: Lectura
+    direccion: int      # 1 compra, -1 venta
+    hora_broker: int
+    precio: float       # precio de entrada (ask si compra, bid si vende)
 
 
-def _falta(valor: Optional[float]) -> bool:
-    return valor is None or valor != valor
+class Filtro(Protocol):
+    def motivo(self, c: Contexto) -> Optional[str]:
+        """El motivo para no abrir, o None si deja pasar."""
+
+
+def motivos_bloqueo(filtros: Sequence[Filtro], c: Contexto) -> list[str]:
+    """Todos los motivos para no abrir, en el orden de `filtros`."""
+    return [m for m in (f.motivo(c) for f in filtros) if m is not None]
 
 
 def extension_en_precio(extension_atr: float, direccion: int, ultimo_cierre: float, precio: float, atr: float) -> float:
@@ -21,27 +30,38 @@ def extension_en_precio(extension_atr: float, direccion: int, ultimo_cierre: flo
     return extension_atr + direccion * max(avance, 0.0)
 
 
-def motivos_bloqueo(
-    direccion: int, hora_broker: int, extension_atr: Optional[float],
-    separacion_di: Optional[float], lateral: Optional[bool], p: ParametrosFiltros,
-) -> list[str]:
-    """Todos los motivos para no abrir en `direccion` (1 compra, -1 venta), de más a menos restrictivo.
-    `separacion_di`: DI del sentido menos el contrario (+DI − −DI en compra, −DI − +DI en venta).
+@dataclass(frozen=True)
+class FiltroSeparacionDI:
+    minimo: float   # el DI del sentido debe superar al contrario en más de esto (0 a 1)
 
-    Un dato que falta bloquea y se nombra: nunca se rellena."""
-    motivos = []
-    if lateral is None:
-        motivos.append("sin dato: lateral")
-    elif lateral:
-        motivos.append("mercado lateral")
-    if _falta(separacion_di):
-        motivos.append("sin dato: separación DI")
-    elif separacion_di <= p.di_separacion_min:
-        motivos.append(f"separación DI {separacion_di:.2f} <= {p.di_separacion_min}")
-    if not p.hora_desde <= hora_broker < p.hora_hasta:
-        motivos.append(f"fuera de horario: {hora_broker}h del bróker (se abre de {p.hora_desde} a {p.hora_hasta})")
-    if _falta(extension_atr):
-        motivos.append("sin dato: extension")
-    elif extension_atr * direccion > p.agotamiento_max_atr:
-        motivos.append(f"agotamiento: {abs(extension_atr):.1f} ATR de la EMA (máx. {p.agotamiento_max_atr})")
-    return motivos
+    def motivo(self, c: Contexto) -> Optional[str]:
+        l = c.lectura
+        if l.mas_di is None or l.menos_di is None:
+            return "sin dato: separación DI"
+        separacion = c.direccion * (l.mas_di - l.menos_di)
+        return f"separación DI {separacion:.2f} <= {self.minimo}" if separacion <= self.minimo else None
+
+
+@dataclass(frozen=True)
+class FiltroHorario:
+    desde: int
+    hasta: int   # excluida
+
+    def motivo(self, c: Contexto) -> Optional[str]:
+        if self.desde <= c.hora_broker < self.hasta:
+            return None
+        return f"fuera de horario: {c.hora_broker}h del bróker (se abre de {self.desde} a {self.hasta})"
+
+
+@dataclass(frozen=True)
+class FiltroAgotamiento:
+    max_atr: float   # distancia máxima del precio de entrada a la EMA, en ATR, en el sentido de la señal
+
+    def motivo(self, c: Contexto) -> Optional[str]:
+        l = c.lectura
+        if l.atr is None:
+            return "sin dato: extension"
+        extension = extension_en_precio((l.cierre - l.ema) / l.atr, c.direccion, l.cierre, c.precio, l.atr)
+        if extension * c.direccion <= self.max_atr:
+            return None
+        return f"agotamiento: {abs(extension):.1f} ATR de la EMA (máx. {self.max_atr})"

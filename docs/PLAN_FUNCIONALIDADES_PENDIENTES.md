@@ -152,7 +152,7 @@ Commit: `feat: los cierres manuales quedan marcados`.
 
 ## Decisiones de Félix (2026-12-24)
 
-1. Acceso al código de legacy: `U:orex-ppo-llm`.
+1. Acceso al código de legacy: `U:\forex-ppo-llm`.
 2. Hora de los cierres: la del bróker, como legacy.
 3. Alertas: solo en el log.
 4. Cierres manuales: se registran marcados.

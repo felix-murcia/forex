@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.domain.indicadores import atr, di, direccion_di, ema, wilder
+from src.domain.indicadores import atr, di, direccion_di, ema, macd_histograma, media_simple, wilder
 
 
 def serie(valores):
@@ -81,3 +81,16 @@ def test_con_memoria_y_semilla_en_la_ultima_vela():
     serie = np.array([np.nan, 1.0, 2.0, 3.0])  # la semilla de periodo 3 cae justo en la última
     with con_memoria({}):
         assert np.array_equal(wilder(serie, 3), np.array([np.nan, np.nan, np.nan, 2.0]), equal_nan=True)
+
+
+def test_histograma_del_macd_es_el_macd_menos_su_senal_en_precio():
+    c = 1.1 + 0.001 * np.sin(np.arange(80) / 4)
+    macd = ema(c, 12) - ema(c, 26)
+    assert np.array_equal(macd_histograma(c, 12, 26, 9), macd - ema(macd, 9))
+    assert np.allclose(macd_histograma(c * 136.0, 12, 26, 9), 136.0 * macd_histograma(c, 12, 26, 9))   # JPY: escala
+
+
+def test_media_simple_de_los_valores_que_acaban_antes_de_fin():
+    v = np.array([1.0, 2.0, 3.0, 4.0, 5.0])
+    assert media_simple(v, 2, 5) == 4.5 and media_simple(v, 3, 3) == 2.0
+    assert media_simple(v, 3, 2) is None                       # no hay tantos valores antes de `fin`

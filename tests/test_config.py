@@ -2,6 +2,7 @@ from pathlib import Path
 
 import pytest
 
+from src.domain.filtros import FiltroAgotamiento, FiltroHorario, FiltroSeparacionDI
 from src.domain.ruptura import ParametrosRuptura
 from src.infrastructure.config import NOMBRES, NOMBRES_PROBADOR, ConfigError, cargar, cargar_probador, leer_env
 
@@ -12,16 +13,26 @@ def entorno(tmp_path, **cambios):
     return {**leer_env(EJEMPLO), "HISTORICOS_DIR": str(tmp_path), **cambios}
 
 
+def filtro(filtros, tipo):
+    return next(f for f in filtros if isinstance(f, tipo))
+
+
 def test_el_ejemplo_es_una_configuracion_valida(tmp_path):
     cfg = cargar(entorno(tmp_path))
     assert cfg.historicos_dir == tmp_path
-    assert cfg.periodo_wilder == 14 and cfg.ema_periodo == 20
+    assert cfg.lectura.periodo_wilder == 14 and cfg.lectura.ema_periodo == 20
     eurusd, usdjpy = cfg.filtros_par("EURUSD"), cfg.filtros_par("USDJPY")
-    assert (eurusd.hora_desde, eurusd.hora_hasta, usdjpy.hora_desde, usdjpy.hora_hasta) == (9, 21, 2, 21)
-    assert cfg.riesgo.spread_max_frac_sl == 0.10 and usdjpy.agotamiento_max_atr == eurusd.agotamiento_max_atr == 2.5
-    assert cfg.lateral.desplazamiento_max_atr == 1.5 and cfg.lateral.periodo_wilder == cfg.periodo_wilder
-    assert eurusd.di_separacion_min == 0.05
+    assert filtro(eurusd, FiltroHorario) == FiltroHorario(9, 21) and filtro(usdjpy, FiltroHorario) == FiltroHorario(2, 21)
+    assert cfg.riesgo.spread_max_frac_sl == 0.10
+    assert filtro(usdjpy, FiltroAgotamiento) == filtro(eurusd, FiltroAgotamiento) == FiltroAgotamiento(2.5)
+    assert cfg.lateral.senales[0].max_atr == 1.5 and filtro(eurusd, FiltroSeparacionDI).minimo == 0.05
     assert cfg.lateral.senales_min == 2
+
+
+def test_los_filtros_van_en_el_orden_de_los_motivos(tmp_path):
+    cfg = cargar(entorno(tmp_path))
+    assert [type(f) for f in cfg.filtros_par("EURUSD")] == [
+        type(cfg.lateral), FiltroSeparacionDI, FiltroHorario, FiltroAgotamiento]
 
 
 def test_si_falta_un_parametro_no_arranca_y_dice_cual(tmp_path):
@@ -137,7 +148,7 @@ def test_la_configuracion_monta_los_pares_del_ciclo(tmp_path):
     assert set(pares) == set(cfg.pares)
     chf = pares["USDCHF"]
     assert chf.simbolo_eur == "EURCHF" and chf.habilitado and chf.configuracion.par == cfg.par("USDCHF")
-    assert chf.configuracion.periodo_wilder == cfg.periodo_wilder and chf.configuracion.cuenta == cfg.cuenta
+    assert chf.configuracion.lectura == cfg.lectura and chf.configuracion.cuenta == cfg.cuenta
     assert not pares["AUDNZD"].habilitado
     assert cfg.velas_h1 > 0 and cfg.velas_h4 > 0
 
@@ -178,13 +189,13 @@ def test_el_rsi_ya_no_se_configura(tmp_path):
     e = entorno(tmp_path)
     for k in ("RSI_MAX_COMPRA", "RSI_MIN_VENTA"):
         e.pop(k, None)
-    assert not hasattr(cargar(e).filtros_par("EURUSD"), "rsi_max_compra")
+    assert not any(hasattr(f, "rsi_max_compra") for f in cargar(e).filtros_par("EURUSD"))
 
 
 def test_adx_min_ya_no_existe(tmp_path):
     e = entorno(tmp_path)
     e.pop("ADX_MIN", None)
-    assert not hasattr(cargar(e).filtros_par("EURUSD"), "adx_min")
+    assert not any(hasattr(f, "adx_min") for f in cargar(e).filtros_par("EURUSD"))
 
 
 def test_ya_no_hay_ventana_del_gatillo(tmp_path):
@@ -195,7 +206,7 @@ def test_ya_no_hay_ventana_del_gatillo(tmp_path):
 
 def test_la_separacion_de_los_di_es_un_filtro_obligatorio_y_llega_al_ciclo(tmp_path):
     cfg = cargar(entorno(tmp_path, DI_SEPARACION_MIN="0.25"))
-    assert all(p.configuracion.filtros.di_separacion_min == 0.25 for p in cfg.pares_ciclo().values())
+    assert all(filtro(p.configuracion.filtros, FiltroSeparacionDI).minimo == 0.25 for p in cfg.pares_ciclo().values())
     assert not hasattr(cfg.pares_ciclo()["EURUSD"].configuracion, "gatillo_di_separacion_min")
     e = entorno(tmp_path)
     del e["DI_SEPARACION_MIN"]
@@ -215,7 +226,8 @@ def test_el_horario_de_cada_par_llega_a_su_ciclo_y_ya_no_hay_horario_global(tmp_
     for k in ("HORA_APERTURA_DESDE", "HORA_APERTURA_HASTA"):
         e.pop(k, None)
     pares = cargar(e).pares_ciclo()
-    assert (pares["USDJPY"].configuracion.filtros.hora_desde, pares["EURUSD"].configuracion.filtros.hora_desde) == (2, 9)
+    horas = {s: filtro(pares[s].configuracion.filtros, FiltroHorario).desde for s in ("USDJPY", "EURUSD")}
+    assert horas == {"USDJPY": 2, "EURUSD": 9}
 
 
 def test_un_par_no_configurado_no_tiene_filtros(tmp_path):

@@ -6,9 +6,9 @@ from typing import Optional
 import pandas as pd
 
 from src.domain.cuenta import EstadoCuenta, ParametrosCuenta, motivos_cuenta
-from src.domain.filtros import ParametrosFiltros, extension_en_precio, motivos_bloqueo
-from src.domain.indicadores import atr, di, direccion_di, ema
-from src.domain.lateral import ParametrosLateral, es_lateral
+from src.domain.filtros import Contexto, Filtro, motivos_bloqueo
+from src.domain.indicadores import atr, direccion_di
+from src.domain.lectura import ParametrosLectura, leer
 from src.domain.riesgo import Operacion, ParametrosRiesgo, Par, preparar, preparar_atr
 from src.domain.ruptura import ParametrosRuptura
 
@@ -17,11 +17,9 @@ from src.domain.ruptura import ParametrosRuptura
 class Configuracion:
     par: Par
     riesgo: ParametrosRiesgo
-    filtros: ParametrosFiltros
+    filtros: tuple[Filtro, ...]   # en el orden en que se dan los motivos
     cuenta: ParametrosCuenta
-    lateral: ParametrosLateral
-    periodo_wilder: int
-    ema_periodo: int
+    lectura: ParametrosLectura
 
 
 @dataclass(frozen=True)
@@ -45,29 +43,21 @@ def sentido(velas: pd.DataFrame, c: Configuracion) -> int:
     """1 compra si +DI > −DI en la última vela (la de formación), -1 venta si −DI > +DI, 0 si empatan o falta
     calentamiento."""
     return int(direccion_di(velas["high"].to_numpy(float), velas["low"].to_numpy(float),
-                            velas["close"].to_numpy(float), c.periodo_wilder)[-1])
+                            velas["close"].to_numpy(float), c.lectura.periodo_wilder)[-1])
 
 
 def decidir(m: Mercado, c: Configuracion) -> Decision:
     direccion = sentido(m.velas, c)
     if direccion == 0:
         return Decision(0, None, ["sin dirección"])
-    alto, bajo, cierre = (m.velas[k].to_numpy(float) for k in ("high", "low", "close"))
-    rango = float(atr(alto, bajo, cierre, c.periodo_wilder)[-1])
-    media = float(ema(cierre, c.ema_periodo)[-1])
-    ultimo = float(cierre[-1])
-    extension = (ultimo - media) / rango if rango > 0 else None
-    if extension is not None:
-        extension = extension_en_precio(extension, direccion, ultimo, m.precio, rango)
-    mas, menos = di(alto, bajo, cierre, c.periodo_wilder)
-    separacion = direccion * float(mas[-1] - menos[-1])   # con la vela en formación, como los demás filtros
-    motivos = motivos_bloqueo(direccion, m.hora_broker, extension, separacion,
-                              es_lateral(m.velas, c.lateral), c.filtros)
+    lectura = leer(m.velas, c.lectura)   # con la vela en formación, como el sentido
+    motivos = motivos_bloqueo(c.filtros, Contexto(lectura, direccion, m.hora_broker, m.precio))
     motivos += motivos_cuenta(m.estado, c.cuenta)
     if motivos:
         return Decision(direccion, None, motivos)
-    op = preparar(c.par, c.riesgo, direccion, float(m.precio), m.estado.equity, rango, alto, bajo, m.divisa_por_eur,
-                 m.spread_pips)
+    alto, bajo = (m.velas[k].to_numpy(float) for k in ("high", "low"))
+    op = preparar(c.par, c.riesgo, direccion, float(m.precio), m.estado.equity, lectura.atr, alto, bajo,
+                  m.divisa_por_eur, m.spread_pips)
     return Decision(direccion, op, [] if op.ok else [op.motivo])
 
 
@@ -77,7 +67,7 @@ def decidir_ruptura(m: Mercado, direccion: int, c: Configuracion, r: ParametrosR
     motivos = motivos_cuenta(m.estado, c.cuenta)
     if motivos:
         return Decision(direccion, None, motivos)
-    rango = float(atr(m.velas["high"], m.velas["low"], m.velas["close"], c.periodo_wilder)[-1])
+    rango = float(atr(m.velas["high"], m.velas["low"], m.velas["close"], c.lectura.periodo_wilder)[-1])
     if rango != rango:
         return Decision(direccion, None, ["sin dato: ATR H4"])
     op = preparar_atr(c.par, c.riesgo, direccion, float(m.precio), m.estado.equity, rango, r.sl_atr, r.tp_atr,
