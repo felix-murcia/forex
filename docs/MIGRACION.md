@@ -385,9 +385,10 @@ con la base (qué escribía legacy hasta el 21-12 y qué escribe V3) y con los c
 | Cuarentena de cierres con PnL inverosímil (más de 1/5 del equity) | `trades._quarantine` | **Falta** |
 | Deslizamiento frente al precio de la decisión | `trades._slippage`, `decision_quote` | **Falta** (V3 guarda 0 por defecto) |
 | Validaciones al aprobar: precio dentro de rango, SL en pips dentro de límites, orden duplicada (mismo par y entrada ±1 pip) | `order_validator` | **Falta**: V3 tiene idempotencia por ciclo, geometría, volumen y cupos |
-| «Misma dirección» por exposición al USD (EURUSD compra y USDCHF venta son el mismo lado) | `usd_exposure`, `risk_guardian` | **Cambiado sin declarar**: V3 cuenta por sentido de la orden (hoy no bloquea: `MAX_MISMA_DIRECCION` = total) |
-| Panel web (`frontend/`, rutas `/now`, `/decisions`, `/results`) | `dashboard` | **Falta**; pendiente de saber si se usa |
+| «Misma dirección» por exposición al USD (EURUSD compra y USDCHF venta son el mismo lado) | `usd_exposure`, `risk_guardian` | **Cambiado y declarado** (Félix, 2026-12-24): V3 cuenta por compra y venta, no por exposición al USD |
+| Panel web (`frontend/`, rutas `/now`, `/decisions`, `/results`) | `dashboard` | **Descartado** (Félix, 2026-12-24: de momento no se usa) |
 | Métricas de latencia | `performance_metrics`, `/api/v1/metrics` | **Falta**; lo cubre el vigilante |
 
 Nota: legacy guardaba `trade_outcomes` en el reloj del bróker **a propósito** (`timebase.py`). No es una regresión de V3,
-pero choca con la regla de un único módulo de conversión.
+pero choca con la regla de un único módulo de conversión. Decisión de Félix (2026-12-24): se mantiene la hora del
+bróker en `trade_outcomes`; la única conversión vive en `src/domain/reloj.py`.

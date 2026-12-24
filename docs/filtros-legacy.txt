@@ -1,0 +1,30 @@
+Esto sale del AGENTS.md de legacy, con estado a 2026-12-21. No lo he contrastado hoy con el código.
+
+Filtros de apertura (src/domain/rules/entry_filters.py)
+- Tendencia: se bloquea todo lo que vaya contra DI+/DI−, igual en compras y ventas. Umbral > 0,20.
+- Horario: solo se abre de 09:00 a 21:00 hora bróker. Está activo siempre, aunque ENTRY_FILTERS_ENABLED sea false.
+- Spread: máximo 2 pips.
+- RSI de Wilder 14: no se compra por encima de 60 ni se vende por debajo de 40.
+- Agotamiento: no se abre si el cierre está a más de 1,5 ATR de la EMA20 en la dirección de la señal. También se mide con el precio de entrada (ask o bid).
+- Mercado lateral: no se abre en lateral. Se aplica también con ENTRY_FILTERS_ENABLED=false.
+  - Se considera lateral si el desplazamiento en 24 h es ≤ 1,5 ATR, o la SMA200 es plana.
+  - Además no debe haber extremo de Bollinger, volatilidad alta ni MACD en expansión.
+  - Con ADX H4 ≥ 0,25 no se considera lateral.
+- Sin nivel objetivo: una compra necesita una resistencia por delante y una venta un soporte. El TP nunca se inventa. Un nivel cuenta a partir de 0,75 ATR.
+- Valores en vivo: tendencia, RSI y agotamiento se calculan en cada sondeo, incluyendo la vela H1 en curso.
+- Activación: ENTRY_FILTERS_ENABLED activa solo tendencia, agotamiento y spread. El horario y el lateral van aparte.
+
+Contrato de apertura y riesgo
+- Costes en SL/TP: el spread entra en SL y TP, y cualquier cierre con menos de 3 € de beneficio cuenta como pérdida.
+- Comisión: 5 € por lote (ida y vuelta), descontada del TP neto.
+- Lote: se calcula por riesgo (LLM_RISK_PCT = 0,5 % del equity ÷ stop × valor del pip), con paso de 0,01 y tope por par.
+
+Reglas de decisión
+- Confianza mínima: MIN_ENTRY_CONFIDENCE es 0,20. La estrategia sola no la usa.
+- Varios actores: si hay más de uno en DIRECTION_SOURCE, solo se abre con unanimidad de BUY o SELL.
+- Sesgo del LLM: exige una diferencia de votos ≥ 2.
+- Posición abierta: el LLM no se consulta con posición abierta, y con posición manda el PPO si participa (si no, HOLD).
+- Cierres: solo SL y TP cierran una posición. El backend nunca envía CLOSE y cerrar siempre está permitido.
+- Sin espera ni retroceso: no hay espera tras un cierre. La entrada con retroceso está desactivada desde 2026-12-11.
+
+Diferencia con V3: V3 solo conserva tendencia DI+/DI−, horario, spread, agotamiento, lateral y RSI. El RSI de V3 es ahora una banda con pendiente: compra entre 0,40 y 0,55 y subiendo, venta entre 0,45 y 0,60 y bajando. Legacy sigue con el techo de 60 para compras y el suelo de 40 para ventas, sin pendiente.

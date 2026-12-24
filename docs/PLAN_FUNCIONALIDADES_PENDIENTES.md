@@ -2,7 +2,7 @@
 
 Rama `refactor-clean-code`, un commit por fase. Fecha: 2026-12-24. Va junto a `docs/PLAN_REFACTOR_CLEAN_CODE.md`.
 
-**Estado:** fase 1 (inventario) hecha; el resto pendiente de revisión por Félix.
+**Estado:** fase 1 (inventario) hecha; decisiones de Félix tomadas el 2026-12-24; el resto pendiente.
 
 ## Punto de partida
 
@@ -33,27 +33,24 @@ sin declarar** es lo que recoge este plan. Pruebas principales:
 
 Las fases siguientes avisan a través de esta.
 - Puerto `Alertas` con `avisar(nivel, componente, mensaje)` y niveles `AVISO`, `ERROR` y `CRITICO`.
-- Adaptadores:
-  - log: siempre;
-  - Telegram: si Félix lo quiere, con `TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHAT_ID`.
+- Un solo adaptador: el log (decisión 2).
 - La misma alerta (nivel, componente y huella del mensaje) no se repite antes de `ALERTA_VENTANA_S`; las repeticiones
   se cuentan y se anexan a la siguiente. `CRITICO` nunca se limita.
-- `.env`: `ALERTA_VENTANA_S` (y los de Telegram, si aplica).
+- `.env`: `ALERTA_VENTANA_S`.
 
 Commit: `feat: alertas con nivel y limite de repeticion`.
 
 ## Fase 3 — Reloj del bróker
 
-- `src/domain/reloj.py`:
+- **Convenio (decisión 1):** `trade_outcomes` sigue guardando la hora del bróker, como legacy. Se declara en
+  `puertos.py`, en la columna de `docs/MIGRACION.md` y en un test que fija el convenio.
+- `src/domain/reloj.py` es el único módulo de conversión:
   - `desfase_horas(hora_broker_s, ahora_utc_s, tolerancia_min) -> Optional[int]`: horas enteras, o `None` si la
     diferencia no cae cerca de una hora entera.
-  - `a_utc(hora_broker_s, desfase_h) -> datetime`: la única conversión de V3.
-- El ciclo detecta el desfase en cada `/predict` y lo guarda en `broker_clock_state` cuando cambia. Si no hay desfase
-  válido, alerta `ERROR`.
-- **Según decida Félix (decisión 2):**
-  - convertir a UTC `entry_time` y `exit_time` de `trade_outcomes` (regla de `CLAUDE.md`);
-  - o mantener el convenio de legacy (reloj del bróker) y declararlo en `puertos.py` y en la documentación.
-  - Si se convierte y no hay desfase conocido, `/trade/filled` responde 503 y el EA reintenta desde su cola.
+  - `hora_broker(ahora_utc_s, desfase_h)`.
+- El ciclo detecta el desfase en cada `/predict` y lo guarda en `broker_clock_state` cuando cambia. Si no es válido,
+  alerta `ERROR`.
+- Consumidores: el día del bróker del registro diario (fase 9) y `/salud` (fase 8), que corren sin una consulta del EA.
 - `.env`: `RELOJ_TOLERANCIA_MIN`.
 
 Commit: `feat: desfase del reloj del broker detectado y guardado`.
@@ -88,7 +85,7 @@ Commit: `feat: conciliacion de ordenes frente a MT5`.
 - Al cerrar, con el `cycle_id` de la orden se guardan `quote_bid`, `quote_ask`, `quote_time` y `slippage_pips`
   = |`entry_price` − ask (compra) o bid (venta)| / pip, como legacy. Se prueba con un par JPY.
 - Sin dato, `NULL` explícito, nunca el 0 por defecto.
-- Los 17 ceros de V3 pasan a `NULL` (decisión 5).
+- Los 17 ceros de V3 pasan a `NULL` en la base real (decisión 4), con la consulta anotada en `docs/MIGRACION.md`.
 
 Commit: `feat: deslizamiento de cada cierre frente al precio de la decision`.
 
@@ -137,44 +134,37 @@ Commit: `feat: curva de equity y registro diario inmutable`.
   actuales de MT5. Sustituye a los rangos fijos por símbolo de legacy.
 - **Orden duplicada:** se rechaza si hay otra orden viva del mismo par con la entrada a menos de 1 pip, creada en las
   últimas `ORDEN_EDAD_MAX_H` horas. Cubre el hueco entre aprobar y ver la posición en MT5.
-- **SL en pips:** según decida Félix (decisión 8), porque la ruptura H4 no tiene topes.
+- **SL en pips:** no se valida al aprobar (decisión 7).
 - `.env`: `ORDEN_DESVIO_MAX_PIPS` y `ORDEN_EDAD_MAX_H`.
 
 Commit: `feat: validaciones de precio y duplicado al aprobar la orden`.
 
 ## Fase 11 — Cierres manuales
 
-`PeticionCierre` acepta `magic_match` y `opening_magic`. Lo que se hace con un cierre manual depende de la
-decisión 4.
+- `PeticionCierre` acepta `magic_match` y `opening_magic`.
+- Un cierre manual (`opening_magic` distinto del magic del EA) se registra en `trade_outcomes` como cualquier otro
+  (decisión 3).
+- Queda marcado con el evento `cierre_manual` en `audit_log`, enlazado por `deal_ticket`, sin cambiar el esquema. La
+  consulta para separarlos se anota en `docs/MIGRACION.md`.
+- No cuenta como cierre ausente ni para la conciliación.
 
-Commit: `feat: los cierres manuales se distinguen de los del sistema`.
+Commit: `feat: los cierres manuales quedan marcados`.
 
-## Fase 12 — «Misma dirección» y panel
+## Decisiones de Félix (2026-12-24)
 
-- **Misma dirección**, según la decisión 6:
-  - por exposición al USD, como legacy;
-  - o por sentido de la orden, como hoy, declarándolo.
-- **Panel:** solo si Félix lo usa (decisión 7). Si lo usa, se reescribe sobre los datos de V3 (ciclos, motivos,
-  resultados y equity). Si no, queda descartado y anotado.
-
-Commit: según lo decidido.
-
-## Decisiones de Félix
-
-1. ~~Acceso al código de legacy~~: hecho (`U:\forex-ppo-llm`).
-2. **Hora de los cierres:** convertir a UTC (regla de `CLAUDE.md`) o mantener el reloj del bróker como legacy. Si se
-   convierte, qué hacer con las 93 filas ya guardadas.
-3. **Alertas:** solo en el log, o también por Telegram. ¿Legacy tenía Telegram configurado y lo leías?
-4. **Cierres manuales:** registrarlos marcados o no registrarlos.
-5. **Los 17 deslizamientos a 0 de V3:** pasarlos a `NULL`.
-6. **«Misma dirección»:** por exposición al USD o por sentido de la orden.
-7. **Panel web de legacy:** ¿lo usabas?
-8. **SL en pips al aprobar:** validarlo solo para la entrada DI, o no validarlo (la ruptura H4 no tiene topes).
+1. Acceso al código de legacy: `U:orex-ppo-llm`.
+2. Hora de los cierres: la del bróker, como legacy.
+3. Alertas: solo en el log.
+4. Cierres manuales: se registran marcados.
+5. Los 17 deslizamientos a 0 de V3 pasan a `NULL`.
+6. «Misma dirección»: por compra y venta, como ahora. Queda declarado en `docs/MIGRACION.md`.
+7. Panel web: de momento no se usa. Descartado y anotado.
+8. SL en pips al aprobar: no se valida.
 
 ## Orden
 
 1. Fases 0 y 1 del refactor.
-2. Este plan, de la fase 2 a la 12.
+2. Este plan, de la fase 2 a la 11.
 3. Fases 2 a 6 del refactor.
 
 El refactor no cambia el comportamiento y puede esperar; estas carencias pierden datos o protecciones cada día.
