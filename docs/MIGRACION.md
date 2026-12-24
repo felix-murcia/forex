@@ -436,3 +436,5 @@ bróker en `trade_outcomes`; la única conversión vive en `src/domain/reloj.py`
   Tras ello, la conciliación en seco no da ningún cierre ausente.
 - `/ea/decision` con `error_buy` o `error_sell`: la orden del ciclo pasa a `rejected` (`registrar_decision_ea`) con alerta
   `ERROR`. Funcionalidad nueva: legacy tampoco lo hacía y de ahí salieron las nueve huérfanas.
+- Despliegue (2026-12-24, 13:34:03 UTC): conciliación y rechazo por error del EA. `/docs` 200; los `/predict` de las 13:35
+  responden 200 con los motivos de siempre; la primera conciliación no da ningún `cierre_ausente`.

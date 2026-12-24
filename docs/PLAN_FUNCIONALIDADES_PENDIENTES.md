@@ -74,7 +74,7 @@ Commit: `feat: desfase del reloj del broker detectado y guardado`.
 
 Commit: `feat: cierre enlazado con MT5 y cuarentena de cierres inverosimiles`.
 
-## Fase 5 — Conciliación · HECHA (pendiente de desplegar)
+## Fase 5 — Conciliación · HECHA (desplegada el 2026-12-24)
 
 - `application/conciliacion.py`, `Conciliador`: por par y sentido, si hay más órdenes `pending` que posiciones abiertas
   en MT5, sobran las más antiguas; las de más de `CONCILIACION_GRACIA_MIN` minutos son **cierres ausentes**. Se audita
