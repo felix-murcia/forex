@@ -19,6 +19,7 @@ def test_el_ejemplo_es_una_configuracion_valida(tmp_path):
     assert (eurusd.hora_desde, eurusd.hora_hasta, usdjpy.hora_desde, usdjpy.hora_hasta) == (9, 21, 2, 21)
     assert eurusd.spread_max_pips == 2.0 and usdjpy.agotamiento_max_atr == eurusd.agotamiento_max_atr == 2.5
     assert cfg.lateral.desplazamiento_max_atr == 1.5 and cfg.lateral.periodo_wilder == cfg.periodo_wilder
+    assert eurusd.di_separacion_min == 0.05
 
 
 def test_si_falta_un_parametro_no_arranca_y_dice_cual(tmp_path):
