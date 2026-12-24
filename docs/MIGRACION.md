@@ -493,3 +493,5 @@ egistro_diario.jsonl`, solo añadiendo. Prueba en seco con
   de ADX, «sin dato: ADX»). Vuelve el ADX que quitó `03ef476`, ahora con `<` (antes `<=`) y como filtro propio. Se
   borra `test_adx_min_ya_no_existe`. Referencia H1 2025–2026 (EURUSD, USDCHF, GBPCAD, EURJPY): mediana 0,23–0,24;
   por debajo de 0,20 el 34–39 % de las velas.
+- Despliegue (2026-12-24, 15:34 UTC): filtro de ADX mínimo con `ADX_MIN=0`. `/salud` 200; 15 `/predict` con 200 de
+  15:35 a 15:37, sin motivos de ADX.
