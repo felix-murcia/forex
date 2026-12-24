@@ -9,7 +9,8 @@ from src.domain.cuenta import EstadoCuenta, ParametrosCuenta, motivos_cuenta
 from src.domain.filtros import ParametrosFiltros, extension_en_precio, motivos_bloqueo
 from src.domain.indicadores import atr, di, direccion_di, ema
 from src.domain.lateral import ParametrosLateral, es_lateral
-from src.domain.riesgo import Operacion, ParametrosRiesgo, Par, preparar
+from src.domain.riesgo import Operacion, ParametrosRiesgo, Par, preparar, preparar_atr
+from src.domain.ruptura import ParametrosRuptura
 
 
 @dataclass(frozen=True)
@@ -67,4 +68,18 @@ def decidir(m: Mercado, c: Configuracion) -> Decision:
         return Decision(direccion, None, motivos)
     op = preparar(c.par, c.riesgo, direccion, float(m.precio), m.estado.equity, rango, alto, bajo, m.divisa_por_eur,
                  m.spread_pips)
+    return Decision(direccion, op, [] if op.ok else [op.motivo])
+
+
+def decidir_ruptura(m: Mercado, direccion: int, c: Configuracion, r: ParametrosRuptura) -> Decision:
+    """Entrada en contra de la ruptura H4 (`m.velas` son las H4 cerradas): solo la cuenta y el riesgo, con SL y TP
+    fijos en ATR de H4. Ni lateral, ni agotamiento, ni separación de los DI."""
+    motivos = motivos_cuenta(m.estado, c.cuenta)
+    if motivos:
+        return Decision(direccion, None, motivos)
+    rango = float(atr(m.velas["high"], m.velas["low"], m.velas["close"], c.periodo_wilder)[-1])
+    if rango != rango:
+        return Decision(direccion, None, ["sin dato: ATR H4"])
+    op = preparar_atr(c.par, c.riesgo, direccion, float(m.precio), m.estado.equity, rango, r.sl_atr, r.tp_atr,
+                      m.divisa_por_eur, m.spread_pips)
     return Decision(direccion, op, [] if op.ok else [op.motivo])

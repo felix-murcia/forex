@@ -4,11 +4,13 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from falsos import ONDAS, ahora_tras, VELAS, PuenteFalso, RepoFalso, pares
+from falsos import ONDAS, SIN_RUPTURA, ahora_tras, agrupar, h1, VELAS, PuenteFalso, RepoFalso, pares
 from src.application.ciclo import ParametrosCiclo, SolicitudCiclo, ciclo
 from src.domain.temporalidad import TEMPORALIDADES
 from src.application.puertos import Posicion
 from src.domain.cuenta import ParametrosCuenta
+from src.domain.indicadores import atr
+from src.domain.ruptura import ParametrosRuptura
 
 
 def pedir(n, **cambios):
@@ -75,7 +77,7 @@ def test_cada_consulta_decide_aunque_no_haya_cruce_reciente():
     assert "sin dirección" not in r.motivos and r.motivos
 
 
-H4 = ParametrosCiclo(TEMPORALIDADES["H4"], 500)
+H4 = ParametrosCiclo(TEMPORALIDADES["H4"], 500, 200, SIN_RUPTURA)
 CIERRES_H4 = np.repeat(ONDAS, 4)
 
 
@@ -147,3 +149,51 @@ def test_una_posicion_ajena_sin_stop_cuenta_con_su_riesgo_maximo():
     cuenta = ParametrosCuenta(0.05, 1.0, 1, 5, 5, 0.005)   # presupuesto 5 EUR; el máximo del par es 10 EUR
     r = correr(RepoFalso(), PuenteFalso(ONDAS[:n], posiciones=sin_stop), pedir(n), pares(cuenta))
     assert r.decision == "HOLD" and any("riesgo agregado" in m for m in r.motivos)
+
+
+RUPTURA = ParametrosRuptura(velas=55, horas=(20, 0), entrada_min=60, sl_atr=2.0, tp_atr=2.0)
+CON_RUPTURA = ParametrosCiclo(TEMPORALIDADES["H1"], 500, 200, RUPTURA)
+# 12 días planos; la vela H4 de las 20 h del último día (cierra el 17 a las 0:00) rompe al alza
+ROMPE = np.append(np.full(284, 1.1), np.full(4, 1.103))
+
+
+def pedir_ruptura(minutos=5):
+    return SolicitudCiclo("EURUSD", 0, 1.103, 1.10305, ahora_tras(288) + (minutos - 5) * 60)
+
+
+def test_en_la_ventana_una_ruptura_al_alza_vende_con_sl_y_tp_a_2_atr_h4():
+    repo = RepoFalso()
+    r = correr(repo, PuenteFalso(ROMPE), pedir_ruptura(), params=CON_RUPTURA)
+    v = agrupar(h1(ROMPE), "4h")
+    sl = 2.0 * float(atr(v["high"], v["low"], v["close"], 14)[-1]) / 0.0001
+    assert r.decision == "SELL" and r.sl_pips == pytest.approx(sl) and r.tp_pips == pytest.approx(sl)
+    assert r.sl_precio == pytest.approx(1.103 + sl * 0.0001)
+    assert repo.auditoria[-1][2]["estrategia"] == "ruptura_h4"
+
+
+def test_fuera_de_la_ventana_ni_se_piden_velas_h4():
+    puente, repo = PuenteFalso(ROMPE), RepoFalso()
+    correr(repo, puente, pedir_ruptura(minutos=60), params=CON_RUPTURA)
+    assert ("velas", "EURUSD", "H4") not in puente.llamadas
+    assert repo.auditoria[-1][2]["estrategia"] == "di" and "ruptura_h4" not in repo.auditoria[-1][2]
+
+
+def test_si_la_ruptura_no_abre_decide_la_entrada_actual_y_se_audita_por_que():
+    repo = RepoFalso()
+    sin_tp = ParametrosCiclo(TEMPORALIDADES["H1"], 500, 200, ParametrosRuptura(55, (20, 0), 60, 2.0, 0.0))
+    r = correr(repo, PuenteFalso(ROMPE), pedir_ruptura(), params=sin_tp)
+    datos = repo.auditoria[-1][2]
+    assert datos["estrategia"] == "di" and datos["ruptura_h4"] == ["tp_no_paga"] and r.decision != "SELL"
+
+
+def test_la_ruptura_respeta_los_cupos_de_la_cuenta():
+    repo = RepoFalso()
+    abierta = [Posicion("EURUSD", 1, 0.1, 1.1, 1.09)]
+    r = correr(repo, PuenteFalso(ROMPE, posiciones=abierta), pedir_ruptura(), params=CON_RUPTURA)
+    assert r.decision == "HOLD" and any("por par" in m for m in repo.auditoria[-1][2]["ruptura_h4"])
+
+
+def test_sin_la_vela_h4_que_acaba_de_cerrar_la_ruptura_no_tiene_dato():
+    repo = RepoFalso()
+    correr(repo, PuenteFalso(ROMPE[:284]), pedir_ruptura(), params=CON_RUPTURA)
+    assert repo.auditoria[-1][2]["ruptura_h4"] == ["sin dato: velas H4"]

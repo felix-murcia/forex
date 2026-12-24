@@ -12,6 +12,7 @@ from src.domain.cuenta import ParametrosCuenta
 from src.domain.filtros import ParametrosFiltros
 from src.domain.lateral import ParametrosLateral
 from src.domain.riesgo import Par, ParametrosRiesgo
+from src.domain.ruptura import ParametrosRuptura
 from src.domain.salidas import ParametrosSalida
 from src.domain.temporalidad import TEMPORALIDADES
 
@@ -50,6 +51,18 @@ _HORAS_DIA = int(pd.Timedelta(days=1) / pd.Timedelta(hours=1))
 def _horario_valido(desde, hasta) -> bool:
     enteros = all(isinstance(h, int) and not isinstance(h, bool) for h in (desde, hasta))
     return enteros and 0 <= desde < hasta <= _HORAS_DIA
+
+
+def _horas(texto: str) -> tuple:
+    try:
+        horas = json.loads(texto)
+    except json.JSONDecodeError as error:
+        raise ValueError(f"lista de horas mal formada ({error!r})")
+    validas = isinstance(horas, list) and all(isinstance(h, int) and not isinstance(h, bool) and 0 <= h < _HORAS_DIA
+                                              for h in horas)
+    if not validas:
+        raise ValueError("se espera una lista JSON de horas enteras de 0 a 23, p. ej. [20, 0]")
+    return tuple(horas)
 
 
 def _pares(texto: str) -> dict[str, EntradaPar]:
@@ -118,6 +131,11 @@ CAMPOS: dict[str, Callable[[str], object]] = {
     "TEMPORALIDAD": _temporalidad,
     "VELAS_H1": int,
     "VELAS_H4": int,
+    "RUPTURA_VELAS": int,
+    "RUPTURA_HORAS": _horas,
+    "RUPTURA_ENTRADA_MIN": int,
+    "RUPTURA_SL_ATR": float,
+    "RUPTURA_TP_ATR": float,
     "PAIRS": _pares,
     "MT5_PUENTE": str,
     "MT5_HTTP_URL": str,
@@ -184,6 +202,7 @@ class Config:
     temporalidad: str
     velas_h1: int
     velas_h4: int
+    ruptura: ParametrosRuptura
     pares: dict
     mt5_puente: str
     mt5_http_url: str
@@ -208,7 +227,7 @@ class Config:
 
     def parametros_ciclo(self) -> ParametrosCiclo:
         velas = {"H1": self.velas_h1, "H4": self.velas_h4}
-        return ParametrosCiclo(TEMPORALIDADES[self.temporalidad], velas[self.temporalidad])
+        return ParametrosCiclo(TEMPORALIDADES[self.temporalidad], velas[self.temporalidad], self.velas_h4, self.ruptura)
 
     def pares_ciclo(self) -> dict[str, ParCiclo]:
         """Cada par del ciclo de decisión: sus parámetros de decisión, su símbolo de conversión y si está habilitado."""
@@ -283,7 +302,11 @@ def cargar(entorno: Mapping[str, str]) -> Config:
             temprano_eur=v["BLOQUEO_TEMPRANO_EUR"], trail_frac=v["TRAIL_FRAC"], trail_min_pips=v["TRAIL_MIN_PIPS"],
             trail_atr_mult=v["TRAIL_ATR_MULT"]),
         tolerancia_pips=v["TOLERANCIA_PIPS"],
-        temporalidad=v["TEMPORALIDAD"], velas_h1=v["VELAS_H1"], velas_h4=v["VELAS_H4"], pares=v["PAIRS"], mt5_puente=v["MT5_PUENTE"], mt5_http_url=v["MT5_HTTP_URL"], mt5_http_timeout_s=v["MT5_HTTP_TIMEOUT_S"],
+        temporalidad=v["TEMPORALIDAD"], velas_h1=v["VELAS_H1"], velas_h4=v["VELAS_H4"],
+        ruptura=ParametrosRuptura(
+            velas=v["RUPTURA_VELAS"], horas=v["RUPTURA_HORAS"], entrada_min=v["RUPTURA_ENTRADA_MIN"],
+            sl_atr=v["RUPTURA_SL_ATR"], tp_atr=v["RUPTURA_TP_ATR"]),
+        pares=v["PAIRS"], mt5_puente=v["MT5_PUENTE"], mt5_http_url=v["MT5_HTTP_URL"], mt5_http_timeout_s=v["MT5_HTTP_TIMEOUT_S"],
         api_host=v["API_HOST"], api_puerto=v["API_PORT"],
         internal_token=v["INTERNAL_TOKEN"], database_url=v["DATABASE_URL"],
     )

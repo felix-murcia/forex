@@ -36,13 +36,18 @@ def _rompe(v: pd.DataFrame, fin: int, velas: int) -> int:
     return int(cierre > float(previas["high"].max())) - int(cierre < float(previas["low"].min()))
 
 
+def cerradas(h4: pd.DataFrame, ahora: pd.Timestamp) -> pd.DataFrame:
+    """Velas H4 ya cerradas en `ahora` (la de formación fuera)."""
+    return h4[h4.index + H4 <= ahora]
+
+
 def direccion_contra_ruptura(h4: pd.DataFrame, ahora: pd.Timestamp, p: ParametrosRuptura) -> Optional[int]:
     """-1 (venta) si la última vela H4 cerrada rompe al alza, 1 (compra) si a la baja, 0 si no rompe o ya rompía la
     anterior. None si falta la vela que acaba de cerrar o no hay velas suficientes."""
-    cerradas = h4[h4.index + H4 <= ahora]
-    if len(cerradas) < p.velas + 2 or cerradas.index[-1] != _apertura_ultima_cerrada(ahora):
+    v = cerradas(h4, ahora)
+    if len(v) < p.velas + 2 or v.index[-1] != _apertura_ultima_cerrada(ahora):
         return None
-    ultima = _rompe(cerradas, len(cerradas) - 1, p.velas)
-    if ultima == _rompe(cerradas, len(cerradas) - 2, p.velas):
+    ultima = _rompe(v, len(v) - 1, p.velas)
+    if ultima == _rompe(v, len(v) - 2, p.velas):
         return 0
     return -ultima

@@ -2,6 +2,7 @@ from pathlib import Path
 
 import pytest
 
+from src.domain.ruptura import ParametrosRuptura
 from src.infrastructure.config import NOMBRES, NOMBRES_PROBADOR, ConfigError, cargar, cargar_probador, leer_env
 
 EJEMPLO = Path(__file__).resolve().parent.parent / ".env.example"
@@ -139,6 +140,18 @@ def test_la_configuracion_monta_los_pares_del_ciclo(tmp_path):
     assert chf.configuracion.periodo_wilder == cfg.periodo_wilder and chf.configuracion.cuenta == cfg.cuenta
     assert not pares["AUDNZD"].habilitado
     assert cfg.velas_h1 > 0 and cfg.velas_h4 > 0
+
+
+def test_la_ruptura_h4_llega_al_ciclo(tmp_path):
+    p = cargar(entorno(tmp_path)).parametros_ciclo()
+    assert p.ruptura == ParametrosRuptura(velas=55, horas=(20, 0), entrada_min=60, sl_atr=2.0, tp_atr=2.0)
+    assert p.velas_h4 == 200
+
+
+@pytest.mark.parametrize("horas", ["20", "[24]", "[-1]", "[20.5]", '["20"]'])
+def test_horas_de_ruptura_mal_formadas_no_arrancan(tmp_path, horas):
+    with pytest.raises(ConfigError, match="RUPTURA_HORAS"):
+        cargar(entorno(tmp_path, RUPTURA_HORAS=horas))
 
 
 def test_la_temporalidad_es_obligatoria_y_llega_al_ciclo(tmp_path):

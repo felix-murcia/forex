@@ -8,6 +8,7 @@ from src.domain.cuenta import ParametrosCuenta
 from src.domain.filtros import ParametrosFiltros
 from src.domain.lateral import ParametrosLateral
 from src.domain.riesgo import ParametrosRiesgo, Par
+from src.domain.ruptura import ParametrosRuptura
 from src.domain.temporalidad import TEMPORALIDADES
 
 PAR = Par("EURUSD", 0.0001, 100000, 0.01, 0.5, 0.01, 4.0)
@@ -19,7 +20,8 @@ CUENTA = ParametrosCuenta(0.05, 1.0, 1, 5, 5, 1.0)
 LATERAL = ParametrosLateral(14, 24, 1.5, 12, 26, 9, 0.15, 20, 0.5, 2)
 # Oscilación dominante sobre una tendencia suave: cruces de DI y soportes y resistencias a los dos lados.
 ONDAS = 1.1 + 0.00015 * np.arange(160) + 0.004 * np.sin(np.arange(160) / 3 + 5.6)
-VELAS = ParametrosCiclo(TEMPORALIDADES["H1"], 500)
+SIN_RUPTURA = ParametrosRuptura(velas=55, horas=(), entrada_min=60, sl_atr=2.0, tp_atr=2.0)   # nunca hay ventana
+VELAS = ParametrosCiclo(TEMPORALIDADES["H1"], 500, 200, SIN_RUPTURA)
 
 
 def configuracion(par=PAR, cuenta=CUENTA):

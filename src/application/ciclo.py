@@ -3,16 +3,20 @@
 Se opera en la temporalidad de `.env` (H1 o H4) y se decide en cada consulta del EA con la vela en formación,
 como el probador; el sentido (DI dominante) y los filtros salen de esas mismas velas. No hay gatillo. Nunca se pide
 cerrar: solo SL/TP cierran una posición.
+
+En los minutos tras el cierre de ciertas velas H4 se prueba antes la entrada en contra de la ruptura H4; si no abre,
+decide la entrada de siempre. La auditoría dice cuál (`estrategia`).
 """
 from dataclasses import dataclass, field
 from typing import Mapping, Optional
 
 import pandas as pd
 
-from src.application.decision import Configuracion, Mercado, decidir, sentido
+from src.application.decision import Configuracion, Decision, Mercado, decidir, decidir_ruptura, sentido
 from src.application.puertos import Posicion, PuenteMercado, Repositorio
 from src.domain.cuenta import EstadoCuenta
 from src.domain.riesgo import valor_pip_eur
+from src.domain.ruptura import ParametrosRuptura, cerradas, direccion_contra_ruptura, en_ventana
 from src.domain.temporalidad import Temporalidad
 
 TIPOS = {1: "BUY", -1: "SELL"}
@@ -29,6 +33,8 @@ class ParCiclo:
 class ParametrosCiclo:
     temporalidad: Temporalidad
     velas: int                  # velas de la temporalidad de operar que se piden (la última puede estar en formación)
+    velas_h4: int               # velas H4 que se piden para la ruptura
+    ruptura: ParametrosRuptura
 
 
 @dataclass(frozen=True)
@@ -81,10 +87,42 @@ async def estado_cuenta(puente: PuenteMercado, pares: Mapping[str, ParCiclo], si
 
 
 async def _responder(repo: Repositorio, id_ciclo: str, s: SolicitudCiclo, spread_pips: Optional[float],
-                     respuesta: RespuestaCiclo) -> RespuestaCiclo:
+                     respuesta: RespuestaCiclo, **extra) -> RespuestaCiclo:
     await repo.auditar(id_ciclo, "ai_predict_cycle", {"symbol": s.simbolo, "decision": respuesta.decision,
-                                                      "reasons": respuesta.motivos, "spread_pips": spread_pips})
+                                                      "reasons": respuesta.motivos, "spread_pips": spread_pips,
+                                                      **extra})
     return respuesta
+
+
+def _orden(id_ciclo: str, d: Decision) -> RespuestaCiclo:
+    o = d.operacion
+    return RespuestaCiclo(TIPOS[d.direccion], id_ciclo, o.lotes, o.sl_pips, o.tp_pips, o.precio_sl)
+
+
+def _abre(d: Decision) -> bool:
+    return d.operacion is not None and d.operacion.ok
+
+
+async def _mercado(repo: Repositorio, puente: PuenteMercado, pares: Mapping[str, ParCiclo], s: SolicitudCiclo,
+                   spread: float, ahora: pd.Timestamp, velas: pd.DataFrame, direccion: int) -> Mercado:
+    par = pares[s.simbolo]
+    equity, _ = await puente.cuenta()
+    inicio, maxima = await _estado_diario(repo, equity, ahora.date())
+    estado = await estado_cuenta(puente, pares, s.simbolo, direccion, equity, inicio, maxima)
+    cambio = float((await puente.velas(par.simbolo_eur, "H1", 1))["close"].iloc[-1])
+    return Mercado(velas, ahora.hour, spread, s.ask if direccion == 1 else s.bid, cambio, estado)
+
+
+async def _ruptura(repo: Repositorio, puente: PuenteMercado, pares: Mapping[str, ParCiclo], p: ParametrosCiclo,
+                   s: SolicitudCiclo, spread: float, ahora: pd.Timestamp) -> Decision:
+    h4 = (await puente.velas(s.simbolo, "H4", p.velas_h4))[["high", "low", "close"]]
+    direccion = direccion_contra_ruptura(h4, ahora, p.ruptura)
+    if direccion is None:
+        return Decision(0, None, ["sin dato: velas H4"])
+    if direccion == 0:
+        return Decision(0, None, ["sin ruptura"])
+    mercado = await _mercado(repo, puente, pares, s, spread, ahora, cerradas(h4, ahora), direccion)
+    return decidir_ruptura(mercado, direccion, pares[s.simbolo].configuracion, p.ruptura)
 
 
 async def ciclo(repo: Repositorio, puente: PuenteMercado, pares: Mapping[str, ParCiclo], p: ParametrosCiclo,
@@ -103,20 +141,17 @@ async def ciclo(repo: Repositorio, puente: PuenteMercado, pares: Mapping[str, Pa
     if s.posicion != 0:
         return await _responder(repo, id_ciclo, s, spread, hold("posición abierta"))
     ahora = pd.Timestamp(s.hora_ts, unit="s")
-    t = p.temporalidad
-    velas = (await puente.velas(s.simbolo, t.nombre, p.velas))[["high", "low", "close"]]
+    extra = {"estrategia": "di"}
+    if en_ventana(ahora, p.ruptura):
+        r = await _ruptura(repo, puente, pares, p, s, spread, ahora)
+        if _abre(r):
+            return await _responder(repo, id_ciclo, s, spread, _orden(id_ciclo, r), estrategia="ruptura_h4")
+        extra["ruptura_h4"] = r.motivos
+    velas = (await puente.velas(s.simbolo, p.temporalidad.nombre, p.velas))[["high", "low", "close"]]
     direccion = sentido(velas, c)
     if direccion == 0:
-        return await _responder(repo, id_ciclo, s, spread, hold("sin dirección"))
-    equity, _ = await puente.cuenta()
-    inicio, maxima = await _estado_diario(repo, equity, ahora.date())
-    estado = await estado_cuenta(puente, pares, s.simbolo, direccion, equity, inicio, maxima)
-    cambio = float((await puente.velas(par.simbolo_eur, "H1", 1))["close"].iloc[-1])
-    mercado = Mercado(velas, ahora.hour, spread, s.ask if direccion == 1 else s.bid,
-                      cambio, estado)
-    d = decidir(mercado, c)
-    if d.operacion is None or not d.operacion.ok:
-        return await _responder(repo, id_ciclo, s, spread, hold(*d.motivos))
-    o = d.operacion
-    return await _responder(repo, id_ciclo, s, spread,
-                            RespuestaCiclo(TIPOS[direccion], id_ciclo, o.lotes, o.sl_pips, o.tp_pips, o.precio_sl))
+        return await _responder(repo, id_ciclo, s, spread, hold("sin dirección"), **extra)
+    d = decidir(await _mercado(repo, puente, pares, s, spread, ahora, velas, direccion), c)
+    if not _abre(d):
+        return await _responder(repo, id_ciclo, s, spread, hold(*d.motivos), **extra)
+    return await _responder(repo, id_ciclo, s, spread, _orden(id_ciclo, d), **extra)

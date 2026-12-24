@@ -5,7 +5,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from falsos import RepoFalso, configuracion
+from falsos import SIN_RUPTURA, RepoFalso, configuracion
 from src.application.ciclo import ParCiclo, ParametrosCiclo, SolicitudCiclo, ciclo
 from src.application.probador import DecisorHistorico
 from src.domain.riesgo import Par
@@ -74,7 +74,7 @@ def test_misma_decision_que_el_ciclo(marco, velas_n, par):
                                conf, SALIDA, n_velas=N_VELAS, temporalidad=tf, spread_pips=0.5, equity_eur=1000.0,
                                m1=m1)
     pares = {par.simbolo: ParCiclo(conf, "EURXXX", True)}
-    params = ParametrosCiclo(tf, N_VELAS)
+    params = ParametrosCiclo(tf, N_VELAS, N_VELAS, SIN_RUPTURA)
     paso = max(1, (len(velas) - N_VELAS) // 40)
     ordenes = 0
     for i in range(N_VELAS - 1, len(velas) - 1, paso):
@@ -108,7 +108,7 @@ def test_misma_decision_que_el_ciclo_en_cada_minuto(par, escala, cambio):
     decisor = DecisorHistorico(velas, m1_eur, conf, SALIDA, n_velas=N_VELAS, temporalidad=tf, spread_pips=0.5,
                                equity_eur=1000.0, m1=m1)
     pares = {par.simbolo: ParCiclo(conf, "EURXXX", True)}
-    params = ParametrosCiclo(tf, N_VELAS)
+    params = ParametrosCiclo(tf, N_VELAS, N_VELAS, SIN_RUPTURA)
     ordenes = 0
     for i in range(N_VELAS + 20, N_VELAS + 23):
         for minuto in range(60):
