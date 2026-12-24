@@ -529,3 +529,6 @@ egistro_diario.jsonl`, solo añadiendo. Prueba en seco con
   por ruptura H4) el resto de la vela del cierre y `BLOQUEO_TRAS_PERDIDA_VELAS` velas enteras más. Se activa con
   `BLOQUEO_TRAS_PERDIDA=true`. El probador lo aplica con sus propias pérdidas (`DecisorHistorico.cerrada`). Legacy no
   lo tenía. Probador EURUSD 2-16/11/2026 cada 15 min: con bloqueo 17 operaciones y −21,24 EUR; sin él, 20 y −4,75.
+- Despliegue (2026-12-24, 16:50 UTC): bloqueo tras pérdida activo (`BLOQUEO_TRAS_PERDIDA=true`, 2 velas) y `.env`
+  ordenado por bloques con un comentario por variable. `/salud` 200; 15 `/predict` con 200 de 16:51 a 16:53, sin
+  respuestas distintas de 200. USDCHF llegó al riesgo (consulta de su última pérdida, del 21/12: no bloquea).
