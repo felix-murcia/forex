@@ -116,10 +116,12 @@ Decisiones de Félix (2026-12-24), que corrigen lo de abajo:
 - Solo impacto High (`NOTICIAS_IMPACTOS=["High"]`); legacy bloqueaba también Medium.
 - Puerta en el ciclo, no filtro de la composición: `ciclo` pregunta a `VigiaNoticias` tras «posición abierta» y antes
   de la ruptura H4 y de la DI. Los filtros puros y el probador no cambian (no hay histórico del calendario: sin medir).
-- Si la descarga falla, vale el último calendario bueno mientras le queden eventos por llegar (`cubre`); si no,
-  «sin dato: noticias». Cada fallo, alerta `ERROR`.
-- Añadido: `NOTICIAS_REINTENTO_MIN` = 10. El espejo responde 429 si se le pide a menudo; sin calendario no se abre, así
-  que tras un fallo no se esperan las 4 h de la caché.
+- Si la descarga falla, vale el último calendario bueno mientras le queden eventos por llegar (`cubre`); si no, se
+  opera sin calendario. Cada fallo, alerta `ERROR`. **Félix (2026-12-24): «el calendario no debe bloquear la
+  aplicación. No podemos depender de una api externa»**: sustituye a «sin dato: noticias» de abajo y es una excepción
+  explícita a la regla «un dato que falta no se rellena: no se abre».
+- Añadido: `NOTICIAS_REINTENTO_MIN` = 10. El espejo responde 429 si se le pide a menudo; tras un fallo no se esperan
+  las 4 h de la caché para volver a tener calendario.
 - Un calendario con un evento ilegible (sin zona horaria, sin campo) no se usa a medias: `CalendarioNoDisponible`.
 
 

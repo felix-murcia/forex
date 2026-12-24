@@ -1,4 +1,5 @@
-"""Puerta de noticias del ciclo: antes de cualquier estrategia, una noticia cercana de una divisa del par es HOLD."""
+"""Puerta de noticias del ciclo: antes de cualquier estrategia, una noticia cercana de una divisa del par es HOLD.
+Sin calendario se opera sin él (decisión de Félix, 2026-12-24: una API externa no para la operativa); se alerta."""
 import asyncio
 from dataclasses import dataclass
 from typing import Callable, Optional
@@ -8,9 +9,6 @@ import pandas as pd
 from src.application.alertas import Nivel
 from src.application.puertos import Alertas, Calendario, CalendarioNoDisponible
 from src.domain.noticias import Evento, cubre, divisas_par, noticia_cercana
-
-SIN_DATO = "sin dato: noticias"
-
 
 @dataclass(frozen=True)
 class ParametrosNoticias:
@@ -33,16 +31,14 @@ class VigiaNoticias:
         self._cerrojo = asyncio.Lock()                    # los pares llegan a la vez: una sola descarga
 
     async def __call__(self, simbolo: str) -> Optional[str]:
-        """El motivo para no abrir, o None."""
+        """El motivo para no abrir, o None (también si no hay calendario)."""
         ahora = self._reloj_utc()
         eventos = await self._vigentes(ahora)
-        if eventos is None:
-            return SIN_DATO
-        e = noticia_cercana(eventos, divisas_par(simbolo), self._p.impactos, ahora, self._ventana_s)
+        e = None if eventos is None else noticia_cercana(eventos, divisas_par(simbolo), self._p.impactos, ahora, self._ventana_s)
         return None if e is None else f"noticia: {e.titulo}"
 
     async def _vigentes(self, ahora: float) -> Optional[list[Evento]]:
-        """La descarga de ahora; si falló, la última buena mientras cubra este momento; si no, None."""
+        """La descarga de ahora; si falló, la última buena mientras cubra este momento; si no, None (sin calendario)."""
         async with self._cerrojo:
             if self._toca_descargar(ahora):
                 await self._descargar(ahora)

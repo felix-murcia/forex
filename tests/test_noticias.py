@@ -89,10 +89,11 @@ def test_cinco_pares_a_la_vez_descargan_una_sola_vez():
     assert cal.llamadas == 1
 
 
-def test_sin_calendario_no_se_abre_y_se_alerta():
+def test_sin_calendario_se_opera_sin_el_y_se_alerta():
+    # decisión de Félix (2026-12-24): una API externa no puede parar la operativa
     alertas = AlertasFalsas()
     v = vigia(CalendarioFalso(CalendarioNoDisponible("HTTP 503")), Reloj(T), alertas)
-    assert motivo(v) == "sin dato: noticias"
+    assert motivo(v) is None
     (nivel, componente, mensaje), = alertas.avisos
     assert (nivel, componente) == (Nivel.ERROR, "noticias") and "HTTP 503" in mensaje
 
@@ -104,18 +105,18 @@ def test_si_falla_la_descarga_sirve_el_ultimo_calendario_mientras_cubra_el_momen
     reloj.ahora = T - 5 * MIN                          # pasada la caché, la descarga falla
     assert motivo(v) == "noticia: Core PCE Price Index m/m" and len(alertas.avisos) == 1
     reloj.ahora = T + 241 * MIN                        # el último evento ya pasó: ese calendario no vale
-    assert motivo(v) == "sin dato: noticias"
+    assert motivo(v) is None
 
 
 def test_tras_un_fallo_se_reintenta_pasado_el_reintento_y_no_la_cache():
-    # el espejo responde 429 si se le pide a menudo; sin calendario no se abre: no se esperan las 4 h de la caché
-    cal, reloj = CalendarioFalso(CalendarioNoDisponible("429"), [PCE]), Reloj(T - 300 * MIN)
-    v = vigia(cal, reloj)
-    assert motivo(v) == "sin dato: noticias" and motivo(v) == "sin dato: noticias" and cal.llamadas == 1
+    # el espejo responde 429 si se le pide a menudo: no se esperan las 4 h de la caché para volver a tenerlo
+    cal, reloj = CalendarioFalso(CalendarioNoDisponible("429"), [PCE]), Reloj(T - 5 * MIN)
+    v = vigia(cal, reloj)                              # PCE dentro de la ventana, pero aún sin calendario
+    assert motivo(v) is None and motivo(v) is None and cal.llamadas == 1
     reloj.ahora += 9 * MIN
-    assert motivo(v) == "sin dato: noticias" and cal.llamadas == 1
+    assert motivo(v) is None and cal.llamadas == 1
     reloj.ahora += 2 * MIN
-    assert motivo(v) is None and cal.llamadas == 2
+    assert motivo(v) == "noticia: Core PCE Price Index m/m" and cal.llamadas == 2
 
 
 def test_una_descarga_buena_sin_eventos_futuros_no_bloquea():

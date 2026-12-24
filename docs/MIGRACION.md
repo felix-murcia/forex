@@ -450,4 +450,5 @@ bróker en `trade_outcomes`; la única conversión vive en `src/domain/reloj.py`
   4 h y, si fallaba, abría igual (fail-open). V3: `domain/noticias.py` (`Evento`, `noticia_cercana`, `cubre`; las
   divisas salen del símbolo en lugar de la tabla de legacy), `application/noticias.py` (`VigiaNoticias`, un cerrojo
   para que los 5 pares hagan una sola descarga), `infrastructure/calendario_ff.py`. Solo High, puerta antes de las dos
-  estrategias, último calendario válido si falla la descarga, reintento a los 10 min.
+  estrategias, último calendario válido si falla la descarga y, si no lo hay, se opera sin él (como legacy, por
+  decisión de Félix: una API externa no puede parar la operativa), reintento a los 10 min.
