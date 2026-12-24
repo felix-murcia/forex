@@ -68,7 +68,7 @@ Tests nuevos: uno por indicador, uno por señal (con dato, sin dato y con un par
 
 Commit: `refactor: filtros y senales del lateral por composicion`.
 
-## Fase 2 — `decidir` solo orquesta · HECHA (pendiente de desplegar)
+## Fase 2 — `decidir` solo orquesta · HECHA (desplegada el 2026-12-24)
 
 Hecho como abajo, con estos detalles:
 - `Decision` lleva `atr` como cuarto campo, sin valor por defecto; `None` cuando no hay lectura (ruptura sin H4).

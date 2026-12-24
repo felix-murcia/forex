@@ -505,3 +505,7 @@ egistro_diario.jsonl`, solo añadiendo. Prueba en seco con
 - Refactor, fase 2 (2026-12-24): `decidir` solo orquesta. `sentido(Lectura)` en `domain/sentido.py`; `Mercado` lleva
   la `Lectura`, que el ciclo y el probador calculan una vez; `Decision.atr`; `Posicion` y `riesgo_posicion_eur` en
   `domain/cuenta.py`. Se borra `direccion_di`. Huella de `test_decision` sin cambios (`5269828e…`).
+- Despliegue (2026-12-24, 15:48 UTC): refactor fase 2. `/salud` 200; 15 `/predict` con 200 de 15:49 a 15:51. Ese
+  arranque cargó también los cambios de Félix en el `.env` de las 15:48 UTC: `DI_SEPARACION_MIN=0.05`,
+  `RSI_MAX_COMPRA=0.68`, `RSI_MIN_VENTA=0.32`. A las 15:51 abrió la orden 107 (EURUSD BUY a 1,07081, SL 13,6 pips,
+  TP 6,9 pips).
