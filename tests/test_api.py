@@ -154,3 +154,27 @@ def test_un_error_del_ea_al_colocar_rechaza_la_orden_del_ciclo():
     cuerpo = {"cycle_id": "c9", "symbol": "EURUSD", "received_decision": "SELL", "action": "error_sell"}
     assert c.post("/api/v1/ai/ea/decision", json=cuerpo, headers=CABECERA).json() == {"status": "ok"}
     assert repo.rechazadas == [1]
+
+
+def test_salud_no_pide_el_token_y_las_rutas_del_ea_si():
+    from src.infrastructure.api.salud import anadir_salud
+    c, _ = cliente()
+
+    async def bien():
+        return True
+    anadir_salud(c.app, {"base": bien}, timeout_s=1.0)
+    assert c.get("/salud").status_code == 200
+    assert c.post("/api/v1/ai/predict", json=predict(100)).status_code == 401
+
+
+class RepoSinBase(RepoFalso):
+    async def registrar_cierre(self, **c):
+        raise OSError("la base no responde")
+
+
+def test_con_la_base_caida_el_cierre_no_responde_200_y_el_ea_lo_conserva():
+    c, _ = cliente(repo=RepoSinBase())
+    c = TestClient(c.app, raise_server_exceptions=False)
+    cuerpo = {"symbol": "EURUSD", "entry_time": 1000, "exit_time": 2000, "pnl": 1.0, "pnl_pct": 0.1,
+              "direction": "BUY", "sl_hit": False, "tp_hit": True, "exit_reason": "tp", "deal_ticket": 9}
+    assert c.post("/api/v1/ai/trade/filled", json=cuerpo, headers=CABECERA).status_code == 500

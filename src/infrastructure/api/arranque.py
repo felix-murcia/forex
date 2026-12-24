@@ -17,12 +17,15 @@ from src.application.alertas import AlertasLimitadas
 from src.application.conciliacion import Conciliador
 from src.application.noticias import VigiaNoticias
 from src.application.reloj import VigiaReloj
+from src.application.silencio import VigiaSilencio
 from src.infrastructure.alertas_log import AlertasLog
 from src.infrastructure.api.app import crear_app
+from src.infrastructure.api.salud import anadir_salud, comprobaciones_salud
 from src.infrastructure.calendario_ff import CalendarioFF
 from src.infrastructure.config import Config, cargar, leer_env
 from src.infrastructure.mt5_directo import PuenteMt5Directo
 from src.infrastructure.mt5_http import PuenteMt5Http
+from src.infrastructure.registro import configurar_log
 from src.infrastructure.repositorio_postgres import RepositorioPostgres
 from src.infrastructure.tareas import avisar_si_para, repetir
 
@@ -44,15 +47,9 @@ def crear_puente(cfg: Config, importar_mt5: Callable = _importar_mt5):
 
 
 def crear_alertas(cfg: Config) -> AlertasLimitadas:
-    """Alertas al logger `alertas`, en UTC, hacia stderr (la tarea programada lo lleva a su log)."""
+    """Alertas al logger `alertas`; llegan al log rotado de V3 (`registro.configurar_log`)."""
     logger = logging.getLogger("alertas")
-    if not logger.handlers:
-        salida = logging.StreamHandler()
-        formato = logging.Formatter("%(asctime)s UTC %(levelname)s %(message)s")
-        formato.converter = time.gmtime
-        salida.setFormatter(formato)
-        logger.addHandler(salida)
-        logger.setLevel(logging.WARNING)
+    logger.setLevel(logging.WARNING)
     return AlertasLimitadas(AlertasLog(logger), cfg.alerta_ventana_s, time.monotonic)
 
 
@@ -61,6 +58,7 @@ class Montaje:
     app: FastAPI
     conciliar: Conciliador
     noticias: VigiaNoticias
+    silencio: VigiaSilencio
     puente: object
     alertas: AlertasLimitadas
 
@@ -74,24 +72,34 @@ def montar(cfg: Config, pool: asyncpg.Pool) -> Montaje:
                     cfg.pares_ciclo(), cfg.parametros_ciclo(), cfg.parametros_cierre(),
                     cfg.internal_token, lambda: uuid4().hex)
     conciliar = Conciliador(repo, puente, alertas, cfg.conciliacion_gracia_min, time.time)
-    return Montaje(app, conciliar, noticias, puente, alertas)
+    silencio = VigiaSilencio(repo, alertas, cfg.parametros_silencio(), time.time)
+    anadir_salud(app, comprobaciones_salud(repo, puente, silencio), cfg.salud_timeout_s)
+    return Montaje(app, conciliar, noticias, silencio, puente, alertas)
 
 
 def app_desde_config(cfg: Config, pool: asyncpg.Pool) -> FastAPI:
     return montar(cfg, pool).app
 
 
+def _tarea(cada_min: float, tarea, alertas: AlertasLimitadas, componente: str) -> asyncio.Task:
+    cada_s = pd.Timedelta(minutes=cada_min).total_seconds()
+    t = asyncio.create_task(repetir(cada_s, tarea, alertas, componente))
+    t.add_done_callback(avisar_si_para(alertas, componente))
+    return t
+
+
 async def servir(cfg: Config) -> None:
+    configurar_log(cfg.log_ruta, cfg.log_max_bytes, cfg.log_copias)
     pool = await asyncpg.create_pool(cfg.database_url)
     m = montar(cfg, pool)
-    cada_s = pd.Timedelta(minutes=cfg.conciliacion_cada_min).total_seconds()
-    conciliacion = asyncio.create_task(repetir(cada_s, m.conciliar, m.alertas, "conciliacion"))
-    conciliacion.add_done_callback(avisar_si_para(m.alertas, "conciliacion"))
+    tareas = [_tarea(cfg.conciliacion_cada_min, m.conciliar, m.alertas, "conciliacion"),
+              _tarea(cfg.silencio_cada_min, m.silencio, m.alertas, "silencio")]
     try:
-        servidor = uvicorn.Server(uvicorn.Config(m.app, host=cfg.api_host, port=cfg.api_puerto))
-        await servidor.serve()
+        config = uvicorn.Config(m.app, host=cfg.api_host, port=cfg.api_puerto, log_config=None)  # todo al log rotado
+        await uvicorn.Server(config).serve()
     finally:
-        conciliacion.cancel()
+        for t in tareas:
+            t.cancel()
         await pool.close()
 
 

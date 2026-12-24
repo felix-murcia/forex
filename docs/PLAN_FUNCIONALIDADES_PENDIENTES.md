@@ -137,7 +137,23 @@ Decisiones de Félix (2026-12-24), que corrigen lo de abajo:
 
 Commit: `feat: bloqueo de aperturas por noticias de alto impacto`.
 
-## Fase 8 — Vigilancia
+## Fase 8 — Vigilancia · HECHA (pendiente de desplegar)
+
+Decisiones de Félix (2026-12-24), que corrigen lo de abajo:
+- Vigilante del proceso colgado: «de momento pasamos de esto». Queda `GET /salud`, sin vigilante que la consulte.
+- `GET /salud` sin token y con respuesta mínima: `{"ok", "base", "mt5", "reloj", "ciclo"}` con `ok`/`fallo`; 200 o 503.
+- V3 escribe y rota su propio log (`registro.configurar_log`, todo al registro raíz, uvicorn con `log_config=None`);
+  la tarea `forex-v3` lleva la salida suelta (tracebacks de arranque) a `v3.salida.log`.
+
+Hecho:
+- `domain/reloj.py`: `hora_broker` (el consumidor que faltaba) y `mercado_cerrado`. En hora del bróker el mercado
+  cierra el sábado 00:00 y abre el lunes 00:00 (medido en las M1 del 18 al 21 de diciembre): `MERCADO_CIERRE=[5, 0]`,
+  `MERCADO_APERTURA=[0, 0]`.
+- `application/silencio.py`, `VigiaSilencio`: cada `SILENCIO_CADA_MIN`, alerta `ERROR` si el último `ai_predict_cycle`
+  tiene más de `SILENCIO_MAX_MIN`, salvo con el mercado cerrado ahora o hace `SILENCIO_MAX_MIN` (margen tras la
+  apertura). Sin desfase conocido se avisa igual. Los festivos (25 de diciembre, 1 de enero) no se conocen: avisará.
+- `LOG_MAX_MB` pasa a `LOG_MAX_BYTES` (la regla de números sueltos no deja escribir 1024).
+- Test de base caída: `/trade/filled` responde 500 y el EA conserva el cierre.
 
 - **Silencio del EA:** tarea cada `SILENCIO_CADA_MIN`. Si el último `ai_predict_cycle` tiene más de
   `SILENCIO_MAX_MIN`, alerta `ERROR`, salvo con el mercado cerrado (desde el viernes a la hora de cierre hasta el

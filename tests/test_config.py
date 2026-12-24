@@ -5,13 +5,14 @@ import pytest
 from src.domain.filtros import FiltroAgotamiento, FiltroHorario, FiltroSeparacionDI
 from src.domain.ruptura import ParametrosRuptura
 from src.application.noticias import ParametrosNoticias
+from src.application.silencio import ParametrosSilencio
 from src.infrastructure.config import NOMBRES, NOMBRES_PROBADOR, ConfigError, cargar, cargar_probador, leer_env
 
 EJEMPLO = Path(__file__).resolve().parent.parent / ".env.example"
 
 
 def entorno(tmp_path, **cambios):
-    return {**leer_env(EJEMPLO), "HISTORICOS_DIR": str(tmp_path), **cambios}
+    return {**leer_env(EJEMPLO), "HISTORICOS_DIR": str(tmp_path), "LOG_RUTA": str(tmp_path / "v3.log"), **cambios}
 
 
 def filtro(filtros, tipo):
@@ -303,3 +304,30 @@ def test_las_noticias_se_configuran_enteras(tmp_path, nombre):
 def test_los_impactos_son_una_lista_de_los_del_calendario(tmp_path, impactos):
     with pytest.raises(ConfigError, match="NOTICIAS_IMPACTOS"):
         cargar(entorno(tmp_path, NOTICIAS_IMPACTOS=impactos))
+
+
+VIGILANCIA = ["SILENCIO_CADA_MIN", "SILENCIO_MAX_MIN", "MERCADO_CIERRE", "MERCADO_APERTURA", "SALUD_TIMEOUT_S",
+              "LOG_RUTA", "LOG_MAX_BYTES", "LOG_COPIAS"]
+
+
+@pytest.mark.parametrize("nombre", VIGILANCIA)
+def test_la_vigilancia_se_configura_entera(tmp_path, nombre):
+    cfg = cargar(entorno(tmp_path))
+    assert cfg.parametros_silencio() == ParametrosSilencio(10.0, (5, 0), (0, 0))
+    assert (cfg.silencio_cada_min, cfg.salud_timeout_s, cfg.log_max_bytes, cfg.log_copias) == (5.0, 5.0, 10_000_000, 5)
+    assert cfg.log_ruta == tmp_path / "v3.log"
+    e = entorno(tmp_path)
+    del e[nombre]
+    with pytest.raises(ConfigError, match=nombre):
+        cargar(e)
+
+
+@pytest.mark.parametrize("valor", ["5", "[5]", "[7, 0]", "[5, 24]", "[5.5, 0]", '["sabado", 0]'])
+def test_el_cierre_del_mercado_es_dia_y_hora_del_broker(tmp_path, valor):
+    with pytest.raises(ConfigError, match="MERCADO_CIERRE"):
+        cargar(entorno(tmp_path, MERCADO_CIERRE=valor))
+
+
+def test_la_carpeta_del_log_debe_existir(tmp_path):
+    with pytest.raises(ConfigError, match="LOG_RUTA"):
+        cargar(entorno(tmp_path, LOG_RUTA=str(tmp_path / "no" / "v3.log")))

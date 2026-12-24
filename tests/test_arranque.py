@@ -78,3 +78,10 @@ def test_el_montaje_da_a_la_app_el_vigia_de_noticias(tmp_path):
     from src.application.noticias import VigiaNoticias
     from src.infrastructure.api.arranque import montar
     assert isinstance(montar(cargar(entorno(tmp_path)), pool=None).noticias, VigiaNoticias)
+
+
+def test_el_montaje_da_la_vigilancia_del_silencio_y_la_ruta_de_salud(tmp_path):
+    from src.application.silencio import VigiaSilencio
+    from src.infrastructure.api.arranque import montar
+    m = montar(cargar(entorno(tmp_path)), pool=None)
+    assert isinstance(m.silencio, VigiaSilencio) and "/salud" in {getattr(r, "path", None) for r in m.app.routes}

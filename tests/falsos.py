@@ -79,6 +79,7 @@ class RepoFalso:
         self.estado, self.auditoria = estado, []
         self.offset, self.offsets = offset, []
         self.confirmadas, self.vivas, self.rechazadas, self.cotizaciones = [], [], [], {}
+        self.ultimo_ciclo = None
         self.ordenes, self.cierres, self.cerradas, self.volumenes, self.deals = [], [], [], {}, set()
 
     async def leer_estado_cuenta(self):
@@ -112,6 +113,12 @@ class RepoFalso:
 
     async def ordenes_abiertas(self):
         return self.vivas
+
+    async def ultimo_ciclo_s(self):
+        return self.ultimo_ciclo
+
+    async def ping(self):
+        return None
 
     async def cotizacion_orden(self, id_orden):
         return self.cotizaciones.get(id_orden)

@@ -2,7 +2,7 @@
 import hmac
 from typing import Awaitable, Callable, Mapping, Optional
 
-from fastapi import Depends, FastAPI, Header, HTTPException, status
+from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, status
 from pydantic import BaseModel
 
 from src.application.ciclo import ParCiclo, ParametrosCiclo, SolicitudCiclo, ciclo
@@ -66,9 +66,9 @@ def crear_app(repo: Repositorio, puente: PuenteMercado, alertas: Alertas, vigia_
         if x_internal_token is None or not hmac.compare_digest(x_internal_token, token):
             raise HTTPException(status.HTTP_401_UNAUTHORIZED, "token interno inválido")
 
-    app = FastAPI(dependencies=[Depends(autorizar)])
+    app, ea = FastAPI(), APIRouter(dependencies=[Depends(autorizar)])   # /salud se añade aparte, sin token
 
-    @app.post("/api/v1/ai/predict")
+    @ea.post("/api/v1/ai/predict")
     async def predict(q: PeticionPredict) -> dict:
         await vigia_reloj(q.mt5_time)
         r = await ciclo(repo, puente, noticias, pares, p, nuevo_ciclo(),
@@ -76,14 +76,14 @@ def crear_app(repo: Repositorio, puente: PuenteMercado, alertas: Alertas, vigia_
         return {"decision": r.decision, "cycle_id": r.ciclo, "volume": r.volumen, "sl_pips": r.sl_pips,
                 "tp_pips": r.tp_pips, "sl_price": r.sl_precio, "reasons": r.motivos}
 
-    @app.post("/v1/orders/prepare")
+    @ea.post("/v1/orders/prepare")
     async def prepare(q: PeticionOrden) -> dict:
         r = await aprobar_orden(repo, puente, pares,
                                 SolicitudOrden(q.cycle_id, q.symbol, q.type, q.entry, q.sl, q.tp, q.volume))
         return {"approved": r.aprobada, "order_db_id": r.id_orden or 0,
                 "approved_volume": r.volumen_aprobado or 0.0, "rejection_reason": r.motivo}
 
-    @app.post("/api/v1/ai/trade/filled")
+    @ea.post("/api/v1/ai/trade/filled")
     async def filled(q: PeticionCierre) -> dict:
         cierre = Cierre(q.symbol, q.direction, q.entry_time, q.exit_time, q.pnl, q.pnl_pct, q.exit_reason,
                         q.sl_hit, q.tp_hit, q.deal_ticket, q.position_id, q.order_db_id, q.entry_price,
@@ -93,10 +93,11 @@ def crear_app(repo: Repositorio, puente: PuenteMercado, alertas: Alertas, vigia_
         except ValueError as error:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(error))
 
-    @app.post("/api/v1/ai/ea/decision")
+    @ea.post("/api/v1/ai/ea/decision")
     async def decision_ea(q: PeticionDecisionEa) -> dict:
         await registrar_decision_ea(repo, alertas, DecisionEa(q.cycle_id, q.symbol, q.action,
                                                               q.model_dump(exclude={"cycle_id"})))
         return {"status": "ok"}
 
+    app.include_router(ea)
     return app

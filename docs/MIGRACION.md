@@ -452,3 +452,10 @@ bróker en `trade_outcomes`; la única conversión vive en `src/domain/reloj.py`
   para que los 5 pares hagan una sola descarga), `infrastructure/calendario_ff.py`. Solo High, puerta antes de las dos
   estrategias, último calendario válido si falla la descarga y, si no lo hay, se opera sin él (como legacy, por
   decisión de Félix: una API externa no puede parar la operativa), reintento a los 10 min.
+- Arreglo (2026-12-24, 14:32 UTC): la fase 6 mandaba `slippage_pips` y `quote_*` a `registrar_cierre` y el repositorio
+  Postgres los rechazaba (`CAMPOS_CIERRE`): los cierres de las 13:45–13:51 (órdenes 100, 102 y 103) dieron 422. El EA
+  solo reintenta el último: el de la 102 entró tras el arreglo; los de la 100 (deal 11815904732, SL) y la 103
+  (deal 11815991624, TP) siguen fuera de `trade_outcomes` por decisión de Félix. La conciliación los detectó.
+  Test nuevo: todo lo que se guarda de un cierre está en `CAMPOS_CIERRE` (el repositorio falso aceptaba cualquier campo).
+- Funcionalidades, fase 8 (2026-12-24): silencio del EA, `GET /salud`, log rotado y test de base caída (ver el plan).
+  Legacy lo hacía con `monitor_nocturno.py` externo; V3 lo hace dentro del servicio, sin vigilante del proceso colgado.

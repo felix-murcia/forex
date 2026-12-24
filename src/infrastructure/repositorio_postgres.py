@@ -96,6 +96,13 @@ class RepositorioPostgres:
         await self._pool.execute("INSERT INTO audit_log (cycle_id, event, data) VALUES ($1,$2,$3::jsonb)",
                                  ciclo, evento, json.dumps(datos))
 
+    async def ultimo_ciclo_s(self) -> Optional[float]:
+        hora = await self._pool.fetchval("SELECT max(created_at) FROM audit_log WHERE event = 'ai_predict_cycle'")
+        return None if hora is None else hora.timestamp()
+
+    async def ping(self) -> None:
+        await self._pool.fetchval("SELECT 1")
+
     async def foto_equity(self, equity, balance, flotante) -> None:
         await self._pool.execute("INSERT INTO equity_snapshots (equity, balance, floating) VALUES ($1,$2,$3)",
                                  equity, balance, flotante)

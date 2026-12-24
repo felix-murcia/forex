@@ -6,7 +6,9 @@ from typing import Optional
 import pandas as pd
 
 HORA_S = pd.Timedelta(hours=1).total_seconds()
-DESFASE_MAX_H = int(pd.Timedelta(days=1) / pd.Timedelta(hours=1)) // 2   # ningún huso pasa de ±12 h
+HORAS_DIA = int(pd.Timedelta(days=1) / pd.Timedelta(hours=1))
+MINUTOS_HORA = pd.Timedelta(hours=1) / pd.Timedelta(minutes=1)
+DESFASE_MAX_H = HORAS_DIA // 2                                    # ningún huso pasa de ±12 h
 
 
 def desfase_horas(hora_broker_s: float, ahora_utc_s: float, tolerancia_min: float) -> Optional[int]:
@@ -18,3 +20,21 @@ def desfase_horas(hora_broker_s: float, ahora_utc_s: float, tolerancia_min: floa
     if abs(horas) > DESFASE_MAX_H or abs(sobra_s) > pd.Timedelta(minutes=tolerancia_min).total_seconds():
         return None
     return horas
+
+
+def hora_broker(ahora_utc_s: float, desfase_h: int) -> pd.Timestamp:
+    """La hora del bróker (sin zona) a partir de UTC y del desfase detectado."""
+    return pd.Timestamp(ahora_utc_s + desfase_h * HORA_S, unit="s")
+
+
+def _hora_semana(dia: int, hora: float) -> float:
+    return dia * HORAS_DIA + hora
+
+
+def mercado_cerrado(hora_broker_ts: pd.Timestamp, cierre: tuple[int, int], apertura: tuple[int, int]) -> bool:
+    """Si la hora del bróker cae entre el cierre y la apertura, dados como (día 0 = lunes, hora) del bróker."""
+    h = _hora_semana(hora_broker_ts.day_of_week, hora_broker_ts.hour + hora_broker_ts.minute / MINUTOS_HORA)
+    desde, hasta = _hora_semana(*cierre), _hora_semana(*apertura)
+    if desde <= hasta:
+        return desde <= h < hasta
+    return h >= desde or h < hasta

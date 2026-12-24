@@ -9,6 +9,7 @@ import pandas as pd
 from src.application.ciclo import ParCiclo, ParametrosCiclo
 from src.application.decision import Configuracion
 from src.application.noticias import ParametrosNoticias
+from src.application.silencio import ParametrosSilencio
 from src.application.ordenes import ParametrosCierre
 from src.domain.cuenta import ParametrosCuenta
 from src.domain.filtros import Filtro, FiltroAgotamiento, FiltroHorario, FiltroSeparacionDI
@@ -66,6 +67,36 @@ def _horas(texto: str) -> tuple:
     if not validas:
         raise ValueError("se espera una lista JSON de horas enteras de 0 a 23, p. ej. [20, 0]")
     return tuple(horas)
+
+
+_DIAS_SEMANA = int(pd.Timedelta(weeks=1) / pd.Timedelta(days=1))
+
+
+def _dia_hora(texto: str) -> tuple:
+    try:
+        valor = json.loads(texto)
+    except json.JSONDecodeError as error:
+        raise ValueError(f"día y hora mal formados ({error!r})")
+    if not _es_dia_hora(valor):
+        raise ValueError("se espera [día, hora] del bróker: día 0 (lunes) a 6, hora 0 a 23, p. ej. [5, 0]")
+    return tuple(valor)
+
+
+def _entero(v) -> bool:
+    return isinstance(v, int) and not isinstance(v, bool)
+
+
+def _es_dia_hora(valor) -> bool:
+    if not (isinstance(valor, list) and len(valor) == 2 and all(map(_entero, valor))):
+        return False
+    return 0 <= valor[0] < _DIAS_SEMANA and 0 <= valor[1] < _HORAS_DIA
+
+
+def _archivo(texto: str) -> Path:
+    ruta = Path(texto).expanduser()
+    if not ruta.parent.is_dir():
+        raise ValueError(f"no existe la carpeta: {ruta.parent}")
+    return ruta
 
 
 IMPACTOS_CALENDARIO = ("High", "Medium", "Low", "Holiday")
@@ -167,6 +198,14 @@ CAMPOS: dict[str, Callable[[str], object]] = {
     "NOTICIAS_VENTANA_MIN": float,
     "NOTICIAS_CACHE_MIN": float,
     "NOTICIAS_REINTENTO_MIN": float,
+    "SILENCIO_CADA_MIN": float,
+    "SILENCIO_MAX_MIN": float,
+    "MERCADO_CIERRE": _dia_hora,
+    "MERCADO_APERTURA": _dia_hora,
+    "SALUD_TIMEOUT_S": float,
+    "LOG_RUTA": _archivo,
+    "LOG_MAX_BYTES": int,
+    "LOG_COPIAS": int,
     "API_HOST": str,
     "API_PORT": int,
     "INTERNAL_TOKEN": str,
@@ -244,6 +283,14 @@ class Config:
     noticias_ventana_min: float
     noticias_cache_min: float
     noticias_reintento_min: float
+    silencio_cada_min: float
+    silencio_max_min: float
+    mercado_cierre: tuple
+    mercado_apertura: tuple
+    salud_timeout_s: float
+    log_ruta: Path
+    log_max_bytes: int
+    log_copias: int
     api_host: str
     api_puerto: int
     internal_token: str
@@ -269,6 +316,9 @@ class Config:
     def parametros_noticias(self) -> ParametrosNoticias:
         return ParametrosNoticias(self.noticias_impactos, self.noticias_ventana_min, self.noticias_cache_min,
                                   self.noticias_reintento_min)
+
+    def parametros_silencio(self) -> ParametrosSilencio:
+        return ParametrosSilencio(self.silencio_max_min, self.mercado_cierre, self.mercado_apertura)
 
     def parametros_ciclo(self) -> ParametrosCiclo:
         velas = {"H1": self.velas_h1, "H4": self.velas_h4}
@@ -356,6 +406,9 @@ def cargar(entorno: Mapping[str, str]) -> Config:
         noticias_url=v["NOTICIAS_URL"], noticias_timeout_s=v["NOTICIAS_TIMEOUT_S"],
         noticias_impactos=v["NOTICIAS_IMPACTOS"], noticias_ventana_min=v["NOTICIAS_VENTANA_MIN"],
         noticias_cache_min=v["NOTICIAS_CACHE_MIN"], noticias_reintento_min=v["NOTICIAS_REINTENTO_MIN"],
+        silencio_cada_min=v["SILENCIO_CADA_MIN"], silencio_max_min=v["SILENCIO_MAX_MIN"],
+        mercado_cierre=v["MERCADO_CIERRE"], mercado_apertura=v["MERCADO_APERTURA"], salud_timeout_s=v["SALUD_TIMEOUT_S"],
+        log_ruta=v["LOG_RUTA"], log_max_bytes=v["LOG_MAX_BYTES"], log_copias=v["LOG_COPIAS"],
         api_host=v["API_HOST"], api_puerto=v["API_PORT"],
         internal_token=v["INTERNAL_TOKEN"], database_url=v["DATABASE_URL"],
     )
