@@ -4,7 +4,7 @@ import pandas as pd
 from src.domain.lateral import ParametrosLateral, es_lateral
 
 P = ParametrosLateral(periodo_wilder=14, ventana_horas=24, desplazamiento_max_atr=1.5,
-                      macd_rapida=12, macd_lenta=26, macd_senal=9, macd_hist_max=0.0002, sma_periodo=200,
+                      macd_rapida=12, macd_lenta=26, macd_senal=9, macd_hist_max_atr=0.15, sma_periodo=200,
                       sma_pendiente_max_atr=0.5, senales_min=2)
 
 
@@ -32,6 +32,17 @@ def test_basta_con_las_senales_minimas():
 def test_una_tendencia_limpia_no_es_lateral():
     # desplazamiento grande y SMA con pendiente: dos señales de tendencia; el MACD solo no basta
     assert es_lateral(h1(1.1 + np.arange(300) * 0.001), P) is False
+
+
+def test_el_histograma_del_macd_se_mide_en_atr_y_no_depende_del_nivel_del_precio():
+    from dataclasses import replace
+    solo_macd = replace(P, senales_min=3)                     # en el rango, desplazamiento y SMA ya son laterales
+    assert es_lateral(h1(rango()), replace(solo_macd, macd_hist_max_atr=1e-9)) is False
+    assert es_lateral(h1(rango()), replace(solo_macd, macd_hist_max_atr=10.0)) is True
+    for umbral in np.logspace(-8, 1, 46):                      # mismo rango a otro nivel de precio: mismo resultado
+        p = replace(solo_macd, macd_hist_max_atr=umbral)
+        assert es_lateral(h1(rango()), p) == es_lateral(h1(rango() + 100.0), p)
+    assert not hasattr(P, "macd_hist_max")
 
 
 def test_bollinger_ya_no_es_senal_del_lateral():

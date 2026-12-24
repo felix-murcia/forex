@@ -84,7 +84,7 @@ CAMPOS: dict[str, Callable[[str], object]] = {
     "MACD_RAPIDA": int,
     "MACD_LENTA": int,
     "MACD_SENAL": int,
-    "LATERAL_MACD_HIST_MAX": float,
+    "LATERAL_MACD_HIST_MAX_ATR": float,
     "NIVEL_MARGEN_PIPS": float,
     "COMISION_POR_LOTE_EUR": float,
     "GANANCIA_MIN_EUR": float,
@@ -265,7 +265,7 @@ def cargar(entorno: Mapping[str, str]) -> Config:
             macd_rapida=v["MACD_RAPIDA"], macd_lenta=v["MACD_LENTA"], macd_senal=v["MACD_SENAL"],
             sma_periodo=v["LATERAL_SMA_PERIODO"], sma_pendiente_max_atr=v["LATERAL_SMA_PENDIENTE_MAX_ATR"],
             senales_min=v["LATERAL_SENALES_MIN"],
-            macd_hist_max=v["LATERAL_MACD_HIST_MAX"]),
+            macd_hist_max_atr=v["LATERAL_MACD_HIST_MAX_ATR"]),
         riesgo=ParametrosRiesgo(
             nivel_margen_pips=v["NIVEL_MARGEN_PIPS"], comision_por_lote_eur=v["COMISION_POR_LOTE_EUR"],
             ganancia_min_eur=v["GANANCIA_MIN_EUR"], sl_min_pips=v["SL_MIN_PIPS"], sl_max_pips=v["SL_MAX_PIPS"],
