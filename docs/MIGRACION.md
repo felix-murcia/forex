@@ -485,3 +485,5 @@ egistro_diario.jsonl`, solo añadiendo. Prueba en seco con
   con las M1 de MT5: hoy la bloquean este filtro y `DI_SEPARACION_MIN=0.10`. Sobre velas H1 completas de 2025–2026
   (EURUSD, USDCHF, GBPCAD, EURJPY), una caída de más de 0,05 se da en el 6 % de las que pasan la separación mínima.
   Sin dato de la vela cerrada, no se abre. Lo usan por igual la operativa y el probador (`filtros_par`).
+- Despliegue (2026-12-24, 15:26 UTC): filtro de caída de la separación de los DI. `/salud` 200; 15 `/predict` con 200
+  de 15:27 a 15:29, todos HOLD por otros motivos (el filtro nuevo aún no ha saltado).
