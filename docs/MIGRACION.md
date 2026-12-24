@@ -477,3 +477,4 @@ egistro_diario.jsonl`, solo añadiendo. Prueba en seco con
 - Funcionalidades, fase 11 (2026-12-24): cierres manuales marcados con `cierre_manual` en `audit_log`. Para separarlos:
   `SELECT t.* FROM trade_outcomes t JOIN audit_log a ON a.event = 'cierre_manual' AND a.cycle_id = t.deal_ticket::text`.
   Hasta hoy hay 20 cierres con `exit_reason` `manual` y un solo evento (orden 27); los anteriores no se marcan.
+- Despliegue (2026-12-24, 15:12 UTC): cierres manuales marcados. `/salud` 200; `/predict` 200.

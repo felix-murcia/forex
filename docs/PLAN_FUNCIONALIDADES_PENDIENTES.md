@@ -213,7 +213,7 @@ Hecho, con dos cambios sobre lo de abajo:
 
 Commit: `feat: validaciones de precio y duplicado al aprobar la orden`.
 
-## Fase 11 — Cierres manuales · HECHA (pendiente de desplegar)
+## Fase 11 — Cierres manuales · HECHA (desplegada el 2026-12-24)
 
 Hecho, con un cambio sobre lo de abajo:
 - Se usa el `magic_match` que ya calcula el EA contra su `MagicNumber`, no el magic copiado al `.env`: el número
