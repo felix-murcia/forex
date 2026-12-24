@@ -349,3 +349,12 @@ probador.
   (marca el 11 % de las velas frente al 40 %). No se añade. «3 de 3» se descartó antes de desplegarlo: es más
   permisivo y no habría parado la compra de GBPCAD de las 12:13 en pleno rango (solo 1 de 3 señales decía lateral).
   Sigue `LATERAL_SENALES_MIN=2`.
+
+## Entrada en contra de la ruptura H4 (2026-12-24)
+
+Plan: `docs/PLAN_RUPTURA_H4.md`. Segunda entrada junto a la del DI dominante, sin cambiar `decidir` ni el probador:
+en los 60 minutos tras el cierre de las velas H4 de las 20 h y las 0 h (bróker), si esa vela rompe el máximo o el
+mínimo de las 55 anteriores (solo la primera), se entra en contra con SL y TP a 2 ATR de H4; solo cuenta y riesgo.
+Si no abre, decide la entrada de siempre. Simplificaciones: sin tabla ni columna nuevas (la auditoría del ciclo lleva
+`estrategia` y se llega a la orden y al cierre por el `cycle_id`); reutiliza el contrato de dinero de `preparar`
+(`_con_dinero`). Pendiente fuera de alcance: el EA les aplica el mismo bloqueo y trailing que a las demás.

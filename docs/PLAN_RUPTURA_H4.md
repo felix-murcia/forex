@@ -2,7 +2,7 @@
 
 Rama `plan-ruptura-h4`, un commit por fase. Fecha: 2026-12-24. Sigue a `docs/PLAN_SIN_GATILLO.md`.
 
-**Estado:** pendiente.
+**Estado:** fases 1 a 4 hechas; desplegado el 2026-12-24.
 
 ## Punto de partida
 
