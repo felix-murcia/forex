@@ -5,7 +5,8 @@ import pytest
 
 from falsos import ONDAS, AlertasFalsas, PuenteFalso, RepoFalso, pares
 from src.application.alertas import Nivel
-from src.application.ordenes import Cierre, ParametrosCierre, SolicitudOrden, aprobar_orden, registrar_cierre
+from src.application.ordenes import (Cierre, DecisionEa, ParametrosCierre, SolicitudOrden, aprobar_orden,
+                                     registrar_cierre, registrar_decision_ea)
 from src.application.puertos import Posicion
 from src.domain.cuenta import ParametrosCuenta
 
@@ -202,3 +203,26 @@ def test_si_la_cuarentena_no_se_puede_escribir_la_peticion_falla_y_el_ea_reinten
     with pytest.raises(RuntimeError):
         guardar(repo, cierre(pnl=500.0))
     assert repo.cierres == [] and repo.cerradas == []
+
+
+def decision_ea(repo, alertas, accion, ciclo="c1"):
+    d = DecisionEa(ciclo, "EURUSD", accion, {"action": accion, "symbol": "EURUSD"})
+    asyncio.run(registrar_decision_ea(repo, alertas, d))
+
+
+@pytest.mark.parametrize("accion", ["error_buy", "error_sell"])
+def test_si_el_ea_no_pudo_colocar_la_orden_queda_rechazada_y_se_alerta(accion):
+    repo, alertas = RepoFalso(), AlertasFalsas()
+    repo.ordenes.append(("c1", "EURUSD", "BUY", 1.1, 1.09, 1.12, 0.1))
+    decision_ea(repo, alertas, accion)
+    assert repo.rechazadas == [1] and repo.auditoria[-1][:2] == ("c1", "ea_decision")
+    (nivel, componente, mensaje), = alertas.avisos
+    assert (nivel, componente) == (Nivel.ERROR, "ordenes") and "c1" in mensaje and accion in mensaje
+
+
+@pytest.mark.parametrize("accion", ["buy", "sell", "rejected_by_gate", "hold"])
+def test_cualquier_otra_decision_del_ea_solo_se_audita(accion):
+    repo, alertas = RepoFalso(), AlertasFalsas()
+    repo.ordenes.append(("c1", "EURUSD", "BUY", 1.1, 1.09, 1.12, 0.1))
+    decision_ea(repo, alertas, accion)
+    assert repo.rechazadas == [] and alertas.avisos == [] and repo.auditoria[-1][1] == "ea_decision"

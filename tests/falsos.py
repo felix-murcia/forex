@@ -78,7 +78,7 @@ class RepoFalso:
     def __init__(self, estado=None, offset=None):
         self.estado, self.auditoria = estado, []
         self.offset, self.offsets = offset, []
-        self.confirmadas, self.vivas = [], []
+        self.confirmadas, self.vivas, self.rechazadas = [], [], []
         self.ordenes, self.cierres, self.cerradas, self.volumenes, self.deals = [], [], [], {}, set()
 
     async def leer_estado_cuenta(self):
@@ -112,6 +112,11 @@ class RepoFalso:
 
     async def ordenes_abiertas(self):
         return self.vivas
+
+    async def rechazar_orden_ciclo(self, ciclo):
+        ids = [i + 1 for i, o in enumerate(self.ordenes) if o[0] == ciclo and i + 1 not in self.rechazadas]
+        self.rechazadas += ids
+        return ids
 
     async def confirmar_orden(self, id_orden, id_mt5, id_posicion):
         self.confirmadas.append((id_orden, id_mt5, id_posicion))

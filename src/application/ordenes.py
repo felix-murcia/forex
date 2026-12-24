@@ -186,3 +186,25 @@ async def _enlazar_orden(repo: Repositorio, alertas: Alertas, c: Cierre) -> None
     ticket = _positivo(c.orden_mt5)
     await repo.confirmar_orden(c.order_db_id, None if ticket is None else str(ticket), _positivo(c.position_id))
     await repo.cerrar_orden(c.order_db_id)
+
+
+ACCIONES_FALLIDAS = ("error_buy", "error_sell")   # el EA tenía la orden aprobada y MT5 no la colocó
+
+
+@dataclass(frozen=True)
+class DecisionEa:
+    ciclo: str
+    simbolo: str
+    accion: str
+    datos: dict
+
+
+async def registrar_decision_ea(repo: Repositorio, alertas: Alertas, d: DecisionEa) -> None:
+    """Se audita lo que hizo el EA. Si no pudo colocar la orden aprobada, la orden del ciclo pasa a `rejected`: si no,
+    se quedaría `pending` para siempre."""
+    await repo.auditar(d.ciclo, "ea_decision", d.datos)
+    if d.accion not in ACCIONES_FALLIDAS:
+        return
+    rechazadas = await repo.rechazar_orden_ciclo(d.ciclo)
+    alertas.avisar(Nivel.ERROR, "ordenes", f"el EA no pudo colocar la orden del ciclo {d.ciclo} ({d.simbolo}, "
+                                           f"{d.accion}): rechazadas {rechazadas}")

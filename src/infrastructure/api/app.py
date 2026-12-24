@@ -6,7 +6,8 @@ from fastapi import Depends, FastAPI, Header, HTTPException, status
 from pydantic import BaseModel
 
 from src.application.ciclo import ParCiclo, ParametrosCiclo, SolicitudCiclo, ciclo
-from src.application.ordenes import Cierre, ParametrosCierre, SolicitudOrden, aprobar_orden, registrar_cierre
+from src.application.ordenes import (Cierre, DecisionEa, ParametrosCierre, SolicitudOrden, aprobar_orden,
+                                     registrar_cierre, registrar_decision_ea)
 from src.application.puertos import Alertas, PuenteMercado, Repositorio
 from src.application.reloj import VigiaReloj
 
@@ -94,7 +95,8 @@ def crear_app(repo: Repositorio, puente: PuenteMercado, alertas: Alertas, vigia_
 
     @app.post("/api/v1/ai/ea/decision")
     async def decision_ea(q: PeticionDecisionEa) -> dict:
-        await repo.auditar(q.cycle_id, "ea_decision", q.model_dump(exclude={"cycle_id"}))
+        await registrar_decision_ea(repo, alertas, DecisionEa(q.cycle_id, q.symbol, q.action,
+                                                              q.model_dump(exclude={"cycle_id"})))
         return {"status": "ok"}
 
     return app

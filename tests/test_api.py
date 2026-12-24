@@ -146,3 +146,11 @@ def test_filled_con_un_pnl_inverosimil_queda_en_cuarentena():
     c, repo = cliente()                                       # equity del puente falso: 1000
     r = c.post("/api/v1/ai/trade/filled", json={**FILLED, "pnl": "250"}, headers=CABECERA)
     assert r.json() == {"status": "quarantined"} and repo.cierres == []
+
+
+def test_un_error_del_ea_al_colocar_rechaza_la_orden_del_ciclo():
+    c, repo = cliente()
+    repo.ordenes.append(("c9", "EURUSD", "SELL", 1.1, 1.11, 1.09, 0.1))
+    cuerpo = {"cycle_id": "c9", "symbol": "EURUSD", "received_decision": "SELL", "action": "error_sell"}
+    assert c.post("/api/v1/ai/ea/decision", json=cuerpo, headers=CABECERA).json() == {"status": "ok"}
+    assert repo.rechazadas == [1]

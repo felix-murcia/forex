@@ -431,3 +431,8 @@ bróker en `trade_outcomes`; la única conversión vive en `src/domain/reloj.py`
   `CONCILIACION_CADA_MIN` = 5 con gracia `CONCILIACION_GRACIA_MIN` = 10; cuenta por par y sentido y señala las órdenes
   `pending` más antiguas que sobran como `cierre_ausente` (audit_log y alerta `CRITICO`), sin cerrarlas.
   `ordenes_abiertas` devuelve `OrdenViva`. Prueba en seco con datos reales: las 10 huérfanas del 1 de diciembre.
+- Datos (2026-12-24, decisión de Félix): órdenes 18–26 `cancelled` (el EA informó `error_buy`, nunca llegaron a MT5);
+  cierre manual de la 27 guardado en `trade_outcomes` (+0,07 €, deal 11445305272). Script: `ops/resolver_huerfanas_2026-12-24.py` (local, sin versionar).
+  Tras ello, la conciliación en seco no da ningún cierre ausente.
+- `/ea/decision` con `error_buy` o `error_sell`: la orden del ciclo pasa a `rejected` (`registrar_decision_ea`) con alerta
+  `ERROR`. Funcionalidad nueva: legacy tampoco lo hacía y de ahí salieron las nueve huérfanas.

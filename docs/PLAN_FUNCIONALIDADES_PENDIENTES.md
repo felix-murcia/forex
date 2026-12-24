@@ -84,7 +84,14 @@ Commit: `feat: cierre enlazado con MT5 y cuarentena de cierres inverosimiles`.
 - `infrastructure/tareas.py`: tarea periódica cada `CONCILIACION_CADA_MIN`. Un fallo pasajero de MT5 o de la base se
   alerta `ERROR` y sigue; cualquier otro error la para con alerta `CRITICO`.
 - Prueba en seco (2026-12-24) con la base y MT5 reales: salen justo las 10 huérfanas (18–27); 100, 102 y 103 no.
-- Las 10 huérfanas del 1 de diciembre se revisan en el historial de MT5 (¿se ejecutaron?) y se resuelven con Félix.
+- Las 10 huérfanas del 1 de diciembre, resueltas con Félix (2026-12-24) con `ops/resolver_huerfanas_2026-12-24.py` (local; `ops/` no se versiona):
+  - 18 a 26: el EA informó `error_buy` y MT5 no tiene ninguna operación `AIQ:18`…`AIQ:26` → `cancelled`, con evento
+    `orden_cancelada`.
+  - 27: se ejecutó y se cerró a mano un minuto después (+0,07 €, operación 11445305272) sin llegar a `trade_outcomes` →
+    guardado con `registrar_cierre` (motivo `manual`, sin comisión simulada, como legacy entonces) y evento
+    `cierre_manual`.
+- **Nueva (Félix, 2026-12-24):** si el EA informa `error_buy` o `error_sell` en `/ea/decision`, la orden del ciclo pasa a
+  `rejected` y se alerta `ERROR`. Así nacieron las nueve huérfanas; ni legacy ni V3 lo hacían.
 - `.env`: `CONCILIACION_CADA_MIN` y `CONCILIACION_GRACIA_MIN`.
 
 Commit: `feat: conciliacion de ordenes frente a MT5`.

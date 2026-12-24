@@ -39,6 +39,11 @@ class RepositorioPostgres:
     async def cerrar_orden(self, id_orden) -> None:
         await self._pool.execute("UPDATE orders SET status='filled' WHERE id=$1", id_orden)
 
+    async def rechazar_orden_ciclo(self, ciclo) -> list[int]:
+        filas = await self._pool.fetch(
+            "UPDATE orders SET status='rejected' WHERE cycle_id=$1 AND status='pending' RETURNING id", ciclo)
+        return [f["id"] for f in filas]
+
     async def ordenes_abiertas(self) -> list[OrdenViva]:
         filas = await self._pool.fetch(
             "SELECT id, cycle_id, symbol, type, created_at FROM orders WHERE status='pending' ORDER BY id")
