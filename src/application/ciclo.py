@@ -8,7 +8,7 @@ En los minutos tras el cierre de ciertas velas H4 se prueba antes la entrada en 
 decide la entrada de siempre. La auditoría dice cuál (`estrategia`).
 """
 from dataclasses import dataclass, field
-from typing import Mapping, Optional
+from typing import Awaitable, Callable, Mapping, Optional
 
 import pandas as pd
 
@@ -125,7 +125,8 @@ async def _ruptura(repo: Repositorio, puente: PuenteMercado, pares: Mapping[str,
     return decidir_ruptura(mercado, direccion, pares[s.simbolo].configuracion, p.ruptura)
 
 
-async def ciclo(repo: Repositorio, puente: PuenteMercado, pares: Mapping[str, ParCiclo], p: ParametrosCiclo,
+async def ciclo(repo: Repositorio, puente: PuenteMercado, noticias: Callable[[str], Awaitable[Optional[str]]],
+                pares: Mapping[str, ParCiclo], p: ParametrosCiclo,
                 id_ciclo: str, s: SolicitudCiclo) -> RespuestaCiclo:
     par = pares.get(s.simbolo)
     if par is None:
@@ -140,6 +141,9 @@ async def ciclo(repo: Repositorio, puente: PuenteMercado, pares: Mapping[str, Pa
         return await _responder(repo, id_ciclo, s, spread, hold("par deshabilitado"))
     if s.posicion != 0:
         return await _responder(repo, id_ciclo, s, spread, hold("posición abierta"))
+    noticia = await noticias(s.simbolo)        # antes de la ruptura H4 y de la DI: vale para las dos
+    if noticia is not None:
+        return await _responder(repo, id_ciclo, s, spread, hold(noticia))
     ahora = pd.Timestamp(s.hora_ts, unit="s")
     extra = {"estrategia": "di"}
     if en_ventana(ahora, p.ruptura):

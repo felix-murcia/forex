@@ -72,3 +72,9 @@ def test_el_montaje_da_la_app_y_la_conciliacion_con_el_mismo_puente(tmp_path):
     from src.infrastructure.api.arranque import montar
     m = montar(cargar(entorno(tmp_path)), pool=None)
     assert isinstance(m.conciliar, Conciliador) and m.conciliar._puente is m.puente
+
+
+def test_el_montaje_da_a_la_app_el_vigia_de_noticias(tmp_path):
+    from src.application.noticias import VigiaNoticias
+    from src.infrastructure.api.arranque import montar
+    assert isinstance(montar(cargar(entorno(tmp_path)), pool=None).noticias, VigiaNoticias)

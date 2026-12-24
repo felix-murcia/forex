@@ -446,3 +446,8 @@ bróker en `trade_outcomes`; la única conversión vive en `src/domain/reloj.py`
     → 18 filas (ids 77–94: los 17 ceros de V3 y el cierre manual de la 27). Quedan 5 ceros de legacy con cotización.
 - Despliegue (2026-12-24, 13:43:11 UTC): deslizamiento. `/docs` 200; los 5 `/predict` de las 13:44 responden 200 con los
   motivos de siempre y su `ai_predict_cycle` ya lleva `bid`, `ask` y `mt5_time`.
+- Funcionalidades, fase 7 (2026-12-24): noticias. Legacy (`services/news_filter.py`): High y Medium, ±15 min, caché de
+  4 h y, si fallaba, abría igual (fail-open). V3: `domain/noticias.py` (`Evento`, `noticia_cercana`, `cubre`; las
+  divisas salen del símbolo en lugar de la tabla de legacy), `application/noticias.py` (`VigiaNoticias`, un cerrojo
+  para que los 5 pares hagan una sola descarga), `infrastructure/calendario_ff.py`. Solo High, puerta antes de las dos
+  estrategias, último calendario válido si falla la descarga, reintento a los 10 min.

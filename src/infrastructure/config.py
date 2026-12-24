@@ -8,6 +8,7 @@ import pandas as pd
 
 from src.application.ciclo import ParCiclo, ParametrosCiclo
 from src.application.decision import Configuracion
+from src.application.noticias import ParametrosNoticias
 from src.application.ordenes import ParametrosCierre
 from src.domain.cuenta import ParametrosCuenta
 from src.domain.filtros import Filtro, FiltroAgotamiento, FiltroHorario, FiltroSeparacionDI
@@ -65,6 +66,19 @@ def _horas(texto: str) -> tuple:
     if not validas:
         raise ValueError("se espera una lista JSON de horas enteras de 0 a 23, p. ej. [20, 0]")
     return tuple(horas)
+
+
+IMPACTOS_CALENDARIO = ("High", "Medium", "Low", "Holiday")
+
+
+def _impactos(texto: str) -> tuple:
+    try:
+        impactos = json.loads(texto)
+    except json.JSONDecodeError as error:
+        raise ValueError(f"lista de impactos mal formada ({error!r})")
+    if not (isinstance(impactos, list) and impactos and all(i in IMPACTOS_CALENDARIO for i in impactos)):
+        raise ValueError(f"se espera una lista JSON no vacía de {list(IMPACTOS_CALENDARIO)}, p. ej. [\"High\"]")
+    return tuple(impactos)
 
 
 def _pares(texto: str) -> dict[str, EntradaPar]:
@@ -147,6 +161,12 @@ CAMPOS: dict[str, Callable[[str], object]] = {
     "CIERRE_PNL_MAX_FRAC_EQUITY": float,
     "CONCILIACION_CADA_MIN": float,
     "CONCILIACION_GRACIA_MIN": float,
+    "NOTICIAS_URL": str,
+    "NOTICIAS_TIMEOUT_S": float,
+    "NOTICIAS_IMPACTOS": _impactos,
+    "NOTICIAS_VENTANA_MIN": float,
+    "NOTICIAS_CACHE_MIN": float,
+    "NOTICIAS_REINTENTO_MIN": float,
     "API_HOST": str,
     "API_PORT": int,
     "INTERNAL_TOKEN": str,
@@ -218,6 +238,12 @@ class Config:
     cierre_pnl_max_frac_equity: float
     conciliacion_cada_min: float
     conciliacion_gracia_min: float
+    noticias_url: str
+    noticias_timeout_s: float
+    noticias_impactos: tuple
+    noticias_ventana_min: float
+    noticias_cache_min: float
+    noticias_reintento_min: float
     api_host: str
     api_puerto: int
     internal_token: str
@@ -239,6 +265,10 @@ class Config:
     def parametros_cierre(self) -> ParametrosCierre:
         pips = {s: par.configuracion.par.pip_size for s, par in self.pares_ciclo().items()}
         return ParametrosCierre(self.riesgo.comision_por_lote_eur, self.cierre_pnl_max_frac_equity, pips)
+
+    def parametros_noticias(self) -> ParametrosNoticias:
+        return ParametrosNoticias(self.noticias_impactos, self.noticias_ventana_min, self.noticias_cache_min,
+                                  self.noticias_reintento_min)
 
     def parametros_ciclo(self) -> ParametrosCiclo:
         velas = {"H1": self.velas_h1, "H4": self.velas_h4}
@@ -323,6 +353,9 @@ def cargar(entorno: Mapping[str, str]) -> Config:
         alerta_ventana_s=v["ALERTA_VENTANA_S"], reloj_tolerancia_min=v["RELOJ_TOLERANCIA_MIN"],
         cierre_pnl_max_frac_equity=v["CIERRE_PNL_MAX_FRAC_EQUITY"],
         conciliacion_cada_min=v["CONCILIACION_CADA_MIN"], conciliacion_gracia_min=v["CONCILIACION_GRACIA_MIN"],
+        noticias_url=v["NOTICIAS_URL"], noticias_timeout_s=v["NOTICIAS_TIMEOUT_S"],
+        noticias_impactos=v["NOTICIAS_IMPACTOS"], noticias_ventana_min=v["NOTICIAS_VENTANA_MIN"],
+        noticias_cache_min=v["NOTICIAS_CACHE_MIN"], noticias_reintento_min=v["NOTICIAS_REINTENTO_MIN"],
         api_host=v["API_HOST"], api_puerto=v["API_PORT"],
         internal_token=v["INTERNAL_TOKEN"], database_url=v["DATABASE_URL"],
     )

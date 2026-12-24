@@ -110,7 +110,18 @@ Commit: `feat: conciliacion de ordenes frente a MT5`.
 
 Commit: `feat: deslizamiento de cada cierre frente al precio de la decision`.
 
-## Fase 7 — Bloqueo por noticias
+## Fase 7 — Bloqueo por noticias · HECHA (pendiente de desplegar)
+
+Decisiones de Félix (2026-12-24), que corrigen lo de abajo:
+- Solo impacto High (`NOTICIAS_IMPACTOS=["High"]`); legacy bloqueaba también Medium.
+- Puerta en el ciclo, no filtro de la composición: `ciclo` pregunta a `VigiaNoticias` tras «posición abierta» y antes
+  de la ruptura H4 y de la DI. Los filtros puros y el probador no cambian (no hay histórico del calendario: sin medir).
+- Si la descarga falla, vale el último calendario bueno mientras le queden eventos por llegar (`cubre`); si no,
+  «sin dato: noticias». Cada fallo, alerta `ERROR`.
+- Añadido: `NOTICIAS_REINTENTO_MIN` = 10. El espejo responde 429 si se le pide a menudo; sin calendario no se abre, así
+  que tras un fallo no se esperan las 4 h de la caché.
+- Un calendario con un evento ilegible (sin zona horaria, sin campo) no se usa a medias: `CalendarioNoDisponible`.
+
 
 - Puerto `Calendario` con `eventos(desde, hasta) -> list[Evento]`, donde `Evento(hora_utc, divisa, impacto,
   titulo)`.

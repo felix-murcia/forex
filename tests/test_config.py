@@ -4,6 +4,7 @@ import pytest
 
 from src.domain.filtros import FiltroAgotamiento, FiltroHorario, FiltroSeparacionDI
 from src.domain.ruptura import ParametrosRuptura
+from src.application.noticias import ParametrosNoticias
 from src.infrastructure.config import NOMBRES, NOMBRES_PROBADOR, ConfigError, cargar, cargar_probador, leer_env
 
 EJEMPLO = Path(__file__).resolve().parent.parent / ".env.example"
@@ -281,3 +282,24 @@ def test_la_conciliacion_se_configura_entera(tmp_path, nombre):
     del e[nombre]
     with pytest.raises(ConfigError, match=nombre):
         cargar(e)
+
+
+NOTICIAS = ["NOTICIAS_URL", "NOTICIAS_TIMEOUT_S", "NOTICIAS_IMPACTOS", "NOTICIAS_VENTANA_MIN", "NOTICIAS_CACHE_MIN",
+            "NOTICIAS_REINTENTO_MIN"]
+
+
+@pytest.mark.parametrize("nombre", NOTICIAS)
+def test_las_noticias_se_configuran_enteras(tmp_path, nombre):
+    cfg = cargar(entorno(tmp_path))
+    assert cfg.parametros_noticias() == ParametrosNoticias(("High",), 15.0, 240.0, 10.0)
+    assert cfg.noticias_url.startswith("https://") and cfg.noticias_timeout_s > 0
+    e = entorno(tmp_path)
+    del e[nombre]
+    with pytest.raises(ConfigError, match=nombre):
+        cargar(e)
+
+
+@pytest.mark.parametrize("impactos", ["High", "[]", '["Alto"]', "[1]"])
+def test_los_impactos_son_una_lista_de_los_del_calendario(tmp_path, impactos):
+    with pytest.raises(ConfigError, match="NOTICIAS_IMPACTOS"):
+        cargar(entorno(tmp_path, NOTICIAS_IMPACTOS=impactos))

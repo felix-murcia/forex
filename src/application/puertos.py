@@ -5,6 +5,8 @@ from typing import Optional, Protocol
 
 import pandas as pd
 
+from src.domain.noticias import Evento
+
 
 class Repositorio(Protocol):
     async def registrar_orden(self, ciclo: str, simbolo: str, tipo: str, entrada: float, sl: float,
@@ -23,6 +25,14 @@ class Repositorio(Protocol):
     async def guardar_offset_reloj(self, horas: int, fuente: str) -> None: ...
     async def auditar(self, ciclo: str, evento: str, datos: dict) -> None: ...
     async def foto_equity(self, equity: float, balance: float, flotante: float) -> None: ...
+
+
+class CalendarioNoDisponible(Exception):
+    """El calendario de noticias no se pudo leer entero."""
+
+
+class Calendario(Protocol):
+    async def eventos(self) -> list[Evento]: ...       # los de la semana; CalendarioNoDisponible si no se puede
 
 
 class Alertas(Protocol):

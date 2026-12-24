@@ -1,6 +1,6 @@
 """Adaptador HTTP del EA: las cuatro rutas que MT5 ya conoce. Traduce JSON a casos de uso y no decide nada."""
 import hmac
-from typing import Callable, Mapping, Optional
+from typing import Awaitable, Callable, Mapping, Optional
 
 from fastapi import Depends, FastAPI, Header, HTTPException, status
 from pydantic import BaseModel
@@ -60,7 +60,7 @@ class PeticionDecisionEa(BaseModel):
 
 
 def crear_app(repo: Repositorio, puente: PuenteMercado, alertas: Alertas, vigia_reloj: VigiaReloj,
-              pares: Mapping[str, ParCiclo], p: ParametrosCiclo, p_cierre: ParametrosCierre, token: str,
+              noticias: Callable[[str], Awaitable[Optional[str]]], pares: Mapping[str, ParCiclo], p: ParametrosCiclo, p_cierre: ParametrosCierre, token: str,
               nuevo_ciclo: Callable[[], str]) -> FastAPI:
     def autorizar(x_internal_token: Optional[str] = Header(default=None)) -> None:
         if x_internal_token is None or not hmac.compare_digest(x_internal_token, token):
@@ -71,7 +71,7 @@ def crear_app(repo: Repositorio, puente: PuenteMercado, alertas: Alertas, vigia_
     @app.post("/api/v1/ai/predict")
     async def predict(q: PeticionPredict) -> dict:
         await vigia_reloj(q.mt5_time)
-        r = await ciclo(repo, puente, pares, p, nuevo_ciclo(),
+        r = await ciclo(repo, puente, noticias, pares, p, nuevo_ciclo(),
                         SolicitudCiclo(q.symbol, q.position, q.bid, q.ask, q.mt5_time))
         return {"decision": r.decision, "cycle_id": r.ciclo, "volume": r.volumen, "sl_pips": r.sl_pips,
                 "tp_pips": r.tp_pips, "sl_price": r.sl_precio, "reasons": r.motivos}

@@ -162,3 +162,7 @@ class VigiaInerte:
 
 
 VIGIA_INERTE = VigiaInerte()
+
+
+async def sin_noticias(simbolo):
+    return None

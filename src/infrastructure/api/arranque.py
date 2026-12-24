@@ -15,9 +15,11 @@ from fastapi import FastAPI
 
 from src.application.alertas import AlertasLimitadas
 from src.application.conciliacion import Conciliador
+from src.application.noticias import VigiaNoticias
 from src.application.reloj import VigiaReloj
 from src.infrastructure.alertas_log import AlertasLog
 from src.infrastructure.api.app import crear_app
+from src.infrastructure.calendario_ff import CalendarioFF
 from src.infrastructure.config import Config, cargar, leer_env
 from src.infrastructure.mt5_directo import PuenteMt5Directo
 from src.infrastructure.mt5_http import PuenteMt5Http
@@ -58,6 +60,7 @@ def crear_alertas(cfg: Config) -> AlertasLimitadas:
 class Montaje:
     app: FastAPI
     conciliar: Conciliador
+    noticias: VigiaNoticias
     puente: object
     alertas: AlertasLimitadas
 
@@ -65,10 +68,13 @@ class Montaje:
 def montar(cfg: Config, pool: asyncpg.Pool) -> Montaje:
     """Un solo repositorio, un solo puente y unas solas alertas para la API y las tareas periódicas."""
     repo, alertas, puente = RepositorioPostgres(pool), crear_alertas(cfg), crear_puente(cfg)
-    app = crear_app(repo, puente, alertas, VigiaReloj(repo, alertas, cfg.reloj_tolerancia_min, time.time),
+    noticias = VigiaNoticias(CalendarioFF(cfg.noticias_url, cfg.noticias_timeout_s), alertas, cfg.parametros_noticias(),
+                             time.time)
+    app = crear_app(repo, puente, alertas, VigiaReloj(repo, alertas, cfg.reloj_tolerancia_min, time.time), noticias,
                     cfg.pares_ciclo(), cfg.parametros_ciclo(), cfg.parametros_cierre(),
                     cfg.internal_token, lambda: uuid4().hex)
-    return Montaje(app, Conciliador(repo, puente, alertas, cfg.conciliacion_gracia_min, time.time), puente, alertas)
+    conciliar = Conciliador(repo, puente, alertas, cfg.conciliacion_gracia_min, time.time)
+    return Montaje(app, conciliar, noticias, puente, alertas)
 
 
 def app_desde_config(cfg: Config, pool: asyncpg.Pool) -> FastAPI:

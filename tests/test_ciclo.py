@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from falsos import ONDAS, SIN_RUPTURA, ahora_tras, agrupar, h1, VELAS, PuenteFalso, RepoFalso, pares
+from falsos import sin_noticias, ONDAS, SIN_RUPTURA, ahora_tras, agrupar, h1, VELAS, PuenteFalso, RepoFalso, pares
 from src.application.ciclo import ParametrosCiclo, SolicitudCiclo, ciclo
 from src.domain.temporalidad import TEMPORALIDADES
 from src.application.puertos import Posicion
@@ -19,8 +19,8 @@ def pedir(n, **cambios):
     return SolicitudCiclo(**{**base, **cambios})
 
 
-def correr(repo, puente, solicitud, mapa=None, ciclo_id="ciclo-1", params=VELAS):
-    return asyncio.run(ciclo(repo, puente, mapa or pares(), params, ciclo_id, solicitud))
+def correr(repo, puente, solicitud, mapa=None, ciclo_id="ciclo-1", params=VELAS, noticias=sin_noticias):
+    return asyncio.run(ciclo(repo, puente, noticias, mapa or pares(), params, ciclo_id, solicitud))
 
 
 def primera_compra(**kw):
@@ -199,3 +199,24 @@ def test_sin_la_vela_h4_que_acaba_de_cerrar_la_ruptura_no_tiene_dato():
     repo = RepoFalso()
     correr(repo, PuenteFalso(ROMPE[:284]), pedir_ruptura(), params=CON_RUPTURA)
     assert repo.auditoria[-1][2]["ruptura_h4"] == ["sin dato: velas H4"]
+
+
+def test_una_noticia_cercana_es_hold_antes_de_cualquier_estrategia():
+    n, _ = primera_compra()
+    consultados = []
+
+    async def noticia(simbolo):
+        consultados.append(simbolo)
+        return "noticia: Core PCE Price Index m/m"
+    repo = RepoFalso()
+    r = correr(repo, PuenteFalso(ONDAS[:n]), pedir(n), noticias=noticia)
+    assert (r.decision, r.motivos, consultados) == ("HOLD", ["noticia: Core PCE Price Index m/m"], ["EURUSD"])
+    assert repo.auditoria[-1][2]["reasons"] == ["noticia: Core PCE Price Index m/m"]
+    r = correr(RepoFalso(), PuenteFalso(ONDAS[:160]), pedir_ruptura(), noticias=noticia)   # en la ventana de ruptura
+    assert r.motivos == ["noticia: Core PCE Price Index m/m"]
+
+
+def test_con_posicion_abierta_no_se_consulta_el_calendario():
+    async def noticia(simbolo):
+        raise AssertionError("no debe consultarse")
+    assert correr(RepoFalso(), PuenteFalso(ONDAS[:100]), pedir(100, posicion=1), noticias=noticia).motivos == ["posición abierta"]
