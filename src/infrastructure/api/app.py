@@ -69,13 +69,13 @@ class CasosEa:
     registrar_decision: Callable[[DecisionEa], Awaitable[None]]
 
 
-def crear_app(casos: CasosEa, token: str, nuevo_ciclo: Callable[[], str]) -> FastAPI:
-    def autorizar(x_internal_token: Optional[str] = Header(default=None)) -> None:
-        if x_internal_token is None or not hmac.compare_digest(x_internal_token, token):
-            raise HTTPException(status.HTTP_401_UNAUTHORIZED, "token interno inválido")
+def a_cierre(q: PeticionCierre) -> Cierre:
+    return Cierre(q.symbol, q.direction, q.entry_time, q.exit_time, q.pnl, q.pnl_pct, q.exit_reason, q.sl_hit, q.tp_hit,
+                  q.deal_ticket, q.position_id, q.order_db_id, q.entry_price, q.commission or 0.0, q.fee or 0.0,
+                  q.opening_order_ticket, q.magic_match, q.opening_magic)
 
-    app, ea = FastAPI(), APIRouter(dependencies=[Depends(autorizar)])   # /salud se añade aparte, sin token
 
+def _rutas_ciclo(ea: APIRouter, casos: CasosEa, nuevo_ciclo: Callable[[], str]) -> None:
     @ea.post("/api/v1/ai/predict")
     async def predict(q: PeticionPredict) -> dict:
         await casos.vigia_reloj(q.mt5_time)
@@ -83,6 +83,13 @@ def crear_app(casos: CasosEa, token: str, nuevo_ciclo: Callable[[], str]) -> Fas
         return {"decision": r.decision, "cycle_id": r.ciclo, "volume": r.volumen, "sl_pips": r.sl_pips,
                 "tp_pips": r.tp_pips, "sl_price": r.sl_precio, "reasons": r.motivos}
 
+    @ea.post("/api/v1/ai/ea/decision")
+    async def decision_ea(q: PeticionDecisionEa) -> dict:
+        await casos.registrar_decision(DecisionEa(q.cycle_id, q.symbol, q.action, q.model_dump(exclude={"cycle_id"})))
+        return {"status": "ok"}
+
+
+def _rutas_ordenes(ea: APIRouter, casos: CasosEa) -> None:
     @ea.post("/v1/orders/prepare")
     async def prepare(q: PeticionOrden) -> dict:
         r = await casos.aprobar_orden(SolicitudOrden(q.cycle_id, q.symbol, q.type, q.entry, q.sl, q.tp, q.volume))
@@ -91,18 +98,19 @@ def crear_app(casos: CasosEa, token: str, nuevo_ciclo: Callable[[], str]) -> Fas
 
     @ea.post("/api/v1/ai/trade/filled")
     async def filled(q: PeticionCierre) -> dict:
-        cierre = Cierre(q.symbol, q.direction, q.entry_time, q.exit_time, q.pnl, q.pnl_pct, q.exit_reason,
-                        q.sl_hit, q.tp_hit, q.deal_ticket, q.position_id, q.order_db_id, q.entry_price,
-                        q.commission or 0.0, q.fee or 0.0, q.opening_order_ticket, q.magic_match, q.opening_magic)
         try:
-            return {"status": await casos.registrar_cierre(cierre)}
+            return {"status": await casos.registrar_cierre(a_cierre(q))}
         except ValueError as error:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(error))
 
-    @ea.post("/api/v1/ai/ea/decision")
-    async def decision_ea(q: PeticionDecisionEa) -> dict:
-        await casos.registrar_decision(DecisionEa(q.cycle_id, q.symbol, q.action, q.model_dump(exclude={"cycle_id"})))
-        return {"status": "ok"}
 
+def crear_app(casos: CasosEa, token: str, nuevo_ciclo: Callable[[], str]) -> FastAPI:
+    def autorizar(x_internal_token: Optional[str] = Header(default=None)) -> None:
+        if x_internal_token is None or not hmac.compare_digest(x_internal_token, token):
+            raise HTTPException(status.HTTP_401_UNAUTHORIZED, "token interno inválido")
+
+    app, ea = FastAPI(), APIRouter(dependencies=[Depends(autorizar)])   # /salud se añade aparte, sin token
+    _rutas_ciclo(ea, casos, nuevo_ciclo)
+    _rutas_ordenes(ea, casos)
     app.include_router(ea)
     return app

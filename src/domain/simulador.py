@@ -29,22 +29,44 @@ class Costes:
     tolerancia_pips: float    # un precio a menos de esto del nivel cuenta como tocado
 
 
-def _resolver(barras, k, orden, entrada, spread_precio, pip, tol):
+@dataclass(frozen=True)
+class _Abierta:
+    orden: Orden
+    entrada: float            # precio de entrada: el bid, más el spread si es una compra
+
+
+def _extremos(barras, j: int, d: int, spread_precio: float) -> tuple[float, float]:
+    """(favorable, adverso) de la vela `j` para el lado `d`: la venta se cierra al ask."""
+    alto, bajo = barras["h"][j], barras["l"][j]
+    return (alto, bajo) if d == 1 else (bajo + spread_precio, alto + spread_precio)
+
+
+def _dispara(mejor_pips: float, disparo: float, asegura: float, tol_pips: float) -> bool:
+    return mejor_pips >= disparo - tol_pips and asegura < mejor_pips
+
+
+def _parada_asegurada(a: _Abierta, parada: float, mejor_pips: float, c: "Costes") -> float:
+    """La parada tras los aseguramientos que ha disparado lo mejor visto (`mejor_pips`); nunca retrocede."""
+    d, pip, tol = a.orden.direccion, c.pip, c.tolerancia_pips * c.pip
+    for disparo, asegura in a.orden.bloqueos:
+        nueva = a.entrada + d * asegura * pip
+        if _dispara(mejor_pips, disparo, asegura, tol / pip) and d * (nueva - parada) > 0:
+            parada = nueva
+    return parada
+
+
+def _resolver(barras, k: int, a: _Abierta, c: "Costes"):
     """(razon, pips, indice_de_la_vela_de_cierre) o None si no cierra antes de acabar las velas."""
-    d = orden.direccion
-    parada = entrada - d * orden.sl_pips * pip
-    objetivo = entrada + d * orden.tp_pips * pip
-    alto, bajo = barras["h"], barras["l"]
-    for j in range(k, len(alto)):
-        fav, adv = (alto[j], bajo[j]) if d == 1 else (bajo[j] + spread_precio, alto[j] + spread_precio)
+    d, pip, tol = a.orden.direccion, c.pip, c.tolerancia_pips * c.pip
+    parada = a.entrada - d * a.orden.sl_pips * pip
+    objetivo = a.entrada + d * a.orden.tp_pips * pip
+    for j in range(k, len(barras["h"])):
+        fav, adv = _extremos(barras, j, d, c.spread_pips * pip)
         if d * (adv - parada) <= tol:
-            return "SL", d * (parada - entrada) / pip, j
+            return "SL", d * (parada - a.entrada) / pip, j
         if d * (fav - objetivo) >= -tol:
-            return "TP", float(orden.tp_pips), j
-        mejor = d * (fav - entrada) / pip
-        for disparo, asegura in orden.bloqueos:
-            if mejor >= disparo - tol / pip and asegura < mejor and d * (entrada + d * asegura * pip - parada) > 0:
-                parada = entrada + d * asegura * pip
+            return "TP", float(a.orden.tp_pips), j
+        parada = _parada_asegurada(a, parada, d * (fav - a.entrada) / pip, c)
     return None
 
 
@@ -61,6 +83,40 @@ class Punto:
     i_h1: int                 # última vela H1 cerrada en `t_decision`
 
 
+def _en_fino(t_ap: float, a: _Abierta, fino, paso: float, c: Costes):
+    """(res, t_cierre) con las velas finas; None si no cubren la entrada o no cierra en ellas."""
+    if fino is None:
+        return None
+    k = int(np.searchsorted(fino["t"], t_ap))
+    if k >= len(fino["t"]) or fino["t"][k] - t_ap >= paso:
+        return None
+    res = _resolver(fino, k, a, c)
+    return None if res is None else (res, float(fino["t"][res[2]] + paso_de(fino)))
+
+
+def _resolver_entrada(t_ap: float, a: _Abierta, h1, fino, c: Costes):
+    """(res, resolucion, t_cierre): primero las velas finas; si no, las H1 desde la de la entrada."""
+    paso = paso_de(h1)
+    en_fino = _en_fino(t_ap, a, fino, paso, c)
+    if en_fino is not None:
+        return en_fino[0], "M1", en_fino[1]
+    res = _resolver(h1, int(np.searchsorted(h1["t"], t_ap)), a, c)
+    return res, "H1", float(h1["t"][res[2]] + paso) if res else float(h1["t"][-1] + paso)
+
+
+def _operacion(p: "Punto", orden: Orden, h1, fino, c: Costes) -> dict:
+    d, spread = orden.direccion, c.spread_pips * c.pip
+    a = _Abierta(orden, p.precio_apertura + (spread if d == 1 else 0.0))
+    res, resolucion, t_cierre = _resolver_entrada(p.t_entrada, a, h1, fino, c)
+    if res is None:     # no cierra: al cierre de la última vela (la compra sale al bid, la venta al ask)
+        razon, pips = "fin", d * (float(h1["c"][-1]) + (spread if d == -1 else 0.0) - a.entrada) / c.pip
+    else:
+        razon, pips = res[0], res[1]
+    return {"i": p.i_h1, "direccion": d, "t_decision": p.t_decision, "apertura": p.t_entrada, "cierre": t_cierre,
+            "razon": razon, "resolucion": resolucion, "pips": pips,
+            "eur": pips * orden.lotes * orden.ppl_eur - c.comision_lote * orden.lotes}
+
+
 def simular_puntos(puntos, h1, fino, decidir, costes: Costes):
     """Lista de operaciones. `h1`/`fino`: dict de arrays t (s), o, h, l, c; `fino` puede ser None.
 
@@ -68,50 +124,38 @@ def simular_puntos(puntos, h1, fino, decidir, costes: Costes):
     La entrada es la apertura del punto (bid; la compra paga además el spread). Sin velas finas que
     cubran la entrada, se resuelve con las H1 posteriores a ella: nunca con datos anteriores a la entrada.
     """
-    pip, comision_lote = costes.pip, costes.comision_lote
-    spread, tol = costes.spread_pips * pip, costes.tolerancia_pips * pip
-    paso = paso_de(h1)
     ops, libre_desde = [], -np.inf
     for p in puntos:
-        if p.t_decision < libre_desde:
-            continue
-        orden = decidir(p)
+        orden = decidir(p) if p.t_decision >= libre_desde else None
         if orden is None:
             continue
-        d, t_ap = orden.direccion, p.t_entrada
-        entrada = p.precio_apertura + (spread if d == 1 else 0.0)
-        res, resolucion, t_cierre = None, "H1", None
-        if fino is not None:
-            k = int(np.searchsorted(fino["t"], t_ap))
-            if k < len(fino["t"]) and fino["t"][k] - t_ap < paso:
-                res = _resolver(fino, k, orden, entrada, spread, pip, tol)
-                if res is not None:
-                    resolucion, t_cierre = "M1", float(fino["t"][res[2]] + paso_de(fino))
-        if res is None:
-            res = _resolver(h1, int(np.searchsorted(h1["t"], t_ap)), orden, entrada, spread, pip, tol)
-            resolucion = "H1"
-            t_cierre = float(h1["t"][res[2]] + paso) if res else float(h1["t"][-1] + paso)
-        if res is None:
-            razon, pips = "fin", d * (float(h1["c"][-1]) + (spread if d == -1 else 0.0) - entrada) / pip
-        else:
-            razon, pips = res[0], res[1]
-        ops.append({"i": p.i_h1, "direccion": d, "t_decision": p.t_decision, "apertura": t_ap, "cierre": t_cierre,
-                    "razon": razon, "resolucion": resolucion, "pips": pips,
-                    "eur": pips * orden.lotes * orden.ppl_eur - comision_lote * orden.lotes})
-        libre_desde = t_cierre
+        ops.append(_operacion(p, orden, h1, fino, costes))
+        libre_desde = ops[-1]["cierre"]
     return ops
+
+
+def _media(x, vacio):
+    return float(x.mean()) if len(x) else vacio
+
+
+def _peor_caida(eur) -> float:
+    if not len(eur):
+        return 0.0
+    acum = np.cumsum(eur)
+    pico = np.maximum.accumulate(np.concatenate([[0.0], acum]))[1:]
+    return float((acum - pico).min())
+
+
+def _factor_beneficio(eur):
+    perdidas = eur[eur < 0]
+    return float(eur[eur > 0].sum() / -perdidas.sum()) if len(perdidas) else None
 
 
 def _bloque(ops):
     eur = np.array([x["eur"] for x in ops], dtype=float)
-    acum = np.cumsum(eur) if len(eur) else np.zeros(1)
-    pico = np.maximum.accumulate(np.concatenate([[0.0], acum]))[1:]
-    return {"n": len(ops), "ganadoras": int((eur > 0).sum()), "total": float(eur.sum()),
-            "media": float(eur.mean()) if len(eur) else 0.0,
-            "peor_caida": float((acum - pico).min()) if len(eur) else 0.0,
-            "ganancia_media": float(eur[eur > 0].mean()) if (eur > 0).any() else None,
-            "perdida_media": float(eur[eur <= 0].mean()) if (eur <= 0).any() else None,
-            "factor_beneficio": float(eur[eur > 0].sum() / -eur[eur < 0].sum()) if (eur < 0).any() else None}
+    return {"n": len(ops), "ganadoras": int((eur > 0).sum()), "total": float(eur.sum()), "media": _media(eur, 0.0),
+            "peor_caida": _peor_caida(eur), "ganancia_media": _media(eur[eur > 0], None),
+            "perdida_media": _media(eur[eur <= 0], None), "factor_beneficio": _factor_beneficio(eur)}
 
 
 def resumen(ops):

@@ -153,7 +153,18 @@ Hecho como abajo, con estos detalles:
 
 Commit: `refactor: ciclo en pasos de una tarea y puertos segregados`.
 
-## Fase 5 — Bajar la complejidad
+## Fase 5 — Bajar la complejidad · HECHA (pendiente de desplegar)
+
+Hecho como abajo, con estos detalles:
+- Simulador: `_resolver(barras, k, _Abierta(orden, entrada), costes)` con `_extremos` y `_parada_asegurada`;
+  `_resolver_entrada(t_ap, abierta, h1, fino, costes)` (con `_en_fino`) y `_operacion(p, orden, h1, fino, costes)`;
+  `_bloque` con `_media`, `_peor_caida` y `_factor_beneficio`.
+- `registrar_cierre` no se tocó: ya no supera ningún límite (lo partió la fase 11 de funcionalidades).
+- `motivos_cuenta`: una función por límite en `LIMITES_CUENTA`; `_rechazo_de_solicitud` con `_rechazo_de_par` y
+  `_rechazo_de_forma`; `_con_dinero` con `_rechazo_de_spread`; `nivel_mas_cercano` con `_mas_cercano`;
+  `puntos_intra` con `_m1_completa`.
+- Comprobado: el probador de EURUSD y USDJPY (cada 60 min) y GBPCAD (cada 15) del 2 al 16-11-2026 da el mismo JSON
+  byte a byte antes y después.
 
 - **`simular_puntos`:** `_resolver_entrada(p, orden, h1, fino, costes) -> Resolucion` (M1 primero, H1 si no) y
   `_operacion(p, orden, resolucion, costes) -> dict`. El bucle solo decide, resuelve y anota.

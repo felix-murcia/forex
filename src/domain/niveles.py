@@ -43,9 +43,16 @@ def nivel_mas_cercano(n: Niveles, hacia_arriba: bool, precio: float, b: Busqueda
     alto, bajo = np.asarray(n.alto, dtype=float), np.asarray(n.bajo, dtype=float)
     lado, ventana, banda = b.lado, b.ventana, b.banda
     altos, bajos = swings(alto, bajo, lado)
-    serie, marca = (alto, altos) if hacia_arriba else (bajo, bajos)
+    serie, marca, signo = (alto, altos, 1) if hacia_arriba else (bajo, bajos, -1)
     desde = max(len(serie) - lado - ventana, 0)   # la ventana cuenta posiciones que ya pueden ser swing
-    signo = 1 if hacia_arriba else -1
-    distancias = [((nivel - precio) * signo, float(nivel)) for nivel in serie[desde:][marca[desde:]]]
-    validas = sorted(par for par in distancias if par[0] > 0 and par[0] >= banda)
+    return _mas_cercano([((nivel - precio) * signo, float(nivel)) for nivel in serie[desde:][marca[desde:]]], banda)
+
+
+def _cumple(distancia: float, banda: float) -> bool:
+    return distancia > 0 and distancia >= banda
+
+
+def _mas_cercano(distancias: list[tuple[float, float]], banda: float) -> Optional[float]:
+    """El nivel de menor distancia (en el sentido pedido) que está a `banda` o más; None si no hay ninguno."""
+    validas = sorted(par for par in distancias if _cumple(par[0], banda))
     return validas[0][1] if validas else None

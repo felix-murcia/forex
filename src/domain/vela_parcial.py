@@ -53,6 +53,13 @@ def precio_en(m1: pd.DataFrame, t: pd.Timestamp) -> Optional[float]:
     return None if np.isnan(precio) else precio
 
 
+def _m1_completa(m1: dict, t: float, k_inicio: int, minutos: int) -> Optional[int]:
+    """El índice de la M1 que abre en `t` si están todas las M1 desde el inicio de la vela; None si falta alguna."""
+    k = int(np.searchsorted(m1["t"], t))
+    completa = k < len(m1["t"]) and m1["t"][k] == t and k - k_inicio == minutos
+    return k if completa else None
+
+
 def puntos_intra(h1: dict, m1: dict, cada_min: int, calentamiento: int) -> tuple[list[Punto], int]:
     """Un punto cada `cada_min` minutos dentro de cada vela posterior al calentamiento.
 
@@ -70,10 +77,9 @@ def puntos_intra(h1: dict, m1: dict, cada_min: int, calentamiento: int) -> tuple
         k_inicio = int(np.searchsorted(m1["t"], inicio))
         for n in range(1, por_hora):
             t = inicio + n * cada_min * paso_m1
-            k = int(np.searchsorted(m1["t"], t))
-            completa = k < len(m1["t"]) and m1["t"][k] == t and k - k_inicio == n * cada_min
-            if completa:
-                puntos.append(Punto(t, t, float(m1["o"][k]), i))
-            else:
+            k = _m1_completa(m1, t, k_inicio, n * cada_min)
+            if k is None:
                 saltados += 1
+            else:
+                puntos.append(Punto(t, t, float(m1["o"][k]), i))
     return puntos, saltados

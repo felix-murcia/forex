@@ -46,18 +46,24 @@ def _geometria_valida(s: SolicitudOrden) -> bool:
     return signo * (s.entrada - s.sl) > 0 and signo * (s.tp - s.entrada) > 0
 
 
-def _rechazo_de_solicitud(s: SolicitudOrden, par: Optional[ParCiclo], ya_existe: bool) -> str:
-    if s.tipo not in TIPOS:
-        return "tipo_invalido"
+def _rechazo_de_par(par: Optional[ParCiclo], ya_existe: bool) -> str:
     if par is None:
         return "par_no_configurado"
     if not par.habilitado:
         return "par_deshabilitado"
-    if ya_existe:
-        return "ciclo_ya_tiene_orden"
+    return "ciclo_ya_tiene_orden" if ya_existe else ""
+
+
+def _rechazo_de_forma(s: SolicitudOrden) -> str:
     if s.volumen <= 0:
         return "volumen_invalido"
     return "" if _geometria_valida(s) else "geometria_invalida"
+
+
+def _rechazo_de_solicitud(s: SolicitudOrden, par: Optional[ParCiclo], ya_existe: bool) -> str:
+    if s.tipo not in TIPOS:
+        return "tipo_invalido"
+    return _rechazo_de_par(par, ya_existe) or _rechazo_de_forma(s)
 
 
 class RepoAprobacion(Ordenes, EstadoDiario, Auditoria, Protocol):

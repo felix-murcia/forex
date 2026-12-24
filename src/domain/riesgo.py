@@ -101,13 +101,18 @@ def preparar_atr(par: Par, p: ParametrosRiesgo, e: Entrada, k: Cuenta, d: Distan
     return _con_dinero(par, p, e, k, d)
 
 
+def _rechazo_de_spread(spread_pips: Optional[float], sl_pips: float, p: ParametrosRiesgo) -> str:
+    if spread_pips is None or spread_pips != spread_pips:     # NaN: sin dato
+        return "sin dato: spread"
+    return "spread_caro" if spread_pips > p.spread_max_frac_sl * sl_pips else ""
+
+
 def _con_dinero(par: Par, p: ParametrosRiesgo, e: Entrada, k: Cuenta, d: Distancias) -> Operacion:
     """Spread frente al SL, lote por riesgo y contrato de dinero (I1, I2, I3)."""
-    sl_pips, tp_pips, spread_pips, direccion, precio = d.sl_pips, d.tp_pips, e.spread_pips, e.direccion, e.precio
-    if spread_pips is None or spread_pips != spread_pips:
-        return Operacion(False, "sin dato: spread")
-    if spread_pips > p.spread_max_frac_sl * sl_pips:
-        return Operacion(False, "spread_caro")
+    sl_pips, tp_pips, direccion, precio = d.sl_pips, d.tp_pips, e.direccion, e.precio
+    motivo = _rechazo_de_spread(e.spread_pips, sl_pips, p)
+    if motivo:
+        return Operacion(False, motivo)
     ppl = valor_pip_eur(par, k.divisa_por_eur)
     lotes = _lotes_por_riesgo(k.equity * par.riesgo_pct, sl_pips, ppl, par)
     if lotes < par.lote_paso:

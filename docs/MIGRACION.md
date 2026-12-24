@@ -516,3 +516,5 @@ egistro_diario.jsonl`, solo añadiendo. Prueba en seco con
   `/v1/orders/prepare` con el código nuevo (`registrar_orden(OrdenNueva)`): se comprueba con la próxima orden.
 - Refactor, fase 4 (2026-12-24): `Ciclo` con pasos de una tarea, `LectorCuenta` compartido con la aprobación de
   órdenes, puertos `Auditoria`, `EstadoDiario` y `Ordenes`, y `crear_app` con los casos de uso montados (`CasosEa`).
+- Refactor, fase 5 (2026-12-24): complejidad 6 o menos en simulador, cuenta, órdenes, riesgo, niveles, vela parcial y
+  `crear_app`. Solo quedan en `test_complejidad` las excepciones de `config.py` (fase 6).

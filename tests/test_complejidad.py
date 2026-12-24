@@ -11,17 +11,6 @@ RAMAS = (ast.If, ast.IfExp, ast.For, ast.AsyncFor, ast.While, ast.ExceptHandler,
 FUNCIONES = (ast.FunctionDef, ast.AsyncFunctionDef)
 
 EXCEPCIONES = {   # (archivo, función, medida): fase del plan que la quita
-    ("application/ordenes.py", "_rechazo_de_solicitud", "complejidad"): 5,
-    ("domain/cuenta.py", "motivos_cuenta", "complejidad"): 5,
-    ("domain/niveles.py", "nivel_mas_cercano", "complejidad"): 5,
-    ("domain/riesgo.py", "_con_dinero", "complejidad"): 5,
-    ("domain/simulador.py", "_bloque", "complejidad"): 5,
-    ("domain/simulador.py", "_resolver", "argumentos"): 5,
-    ("domain/simulador.py", "_resolver", "complejidad"): 5,
-    ("domain/simulador.py", "simular_puntos", "complejidad"): 5,
-    ("domain/simulador.py", "simular_puntos", "lineas"): 5,
-    ("domain/vela_parcial.py", "puntos_intra", "complejidad"): 5,
-    ("infrastructure/api/app.py", "crear_app", "lineas"): 5,
     ("infrastructure/config.py", "_horas", "complejidad"): 6,
     ("infrastructure/config.py", "_pares", "complejidad"): 6,
     ("infrastructure/config.py", "cargar", "lineas"): 6,
