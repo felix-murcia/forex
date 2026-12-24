@@ -42,7 +42,7 @@ Las fases siguientes avisan a través de esta.
 
 Commit: `feat: alertas con nivel y limite de repeticion`.
 
-## Fase 3 — Reloj del bróker · HECHA (pendiente de desplegar)
+## Fase 3 — Reloj del bróker · HECHA (desplegada el 2026-12-24)
 
 - **Convenio (decisión 1):** `trade_outcomes` sigue guardando la hora del bróker, como legacy. Se declara en
   `puertos.py`, en la columna de `docs/MIGRACION.md` y en un test que fija el convenio.

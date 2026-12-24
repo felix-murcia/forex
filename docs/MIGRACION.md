@@ -415,3 +415,6 @@ bróker en `trade_outcomes`; la única conversión vive en `src/domain/reloj.py`
   guarda en `broker_clock_state` cuando cambia). Convenio declarado y fijado en un test: `trade_outcomes.entry_time` y
   `exit_time` llevan la hora del bróker en bruto, como legacy. Legacy medía además con las velas H1 si faltaba el precio;
   V3 siempre tiene `mt5_time`, así que no hace falta.
+- Despliegue (2026-12-24, 13:15:04 UTC): funcionalidades fase 3. `/docs` 200; los 5 `/predict` de las 13:16 responden 200
+  sin alertas del reloj (desfase medido de 2 h, igual al guardado por legacy, así que `broker_clock_state` no se
+  reescribe) y con los mismos motivos que antes del reinicio.
