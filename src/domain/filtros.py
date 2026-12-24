@@ -59,6 +59,16 @@ class FiltroCaidaSeparacionDI:
 
 
 @dataclass(frozen=True)
+class FiltroAdx:
+    minimo: float   # ADX mínimo (0 a 1) para abrir; 0 no bloquea
+
+    def motivo(self, c: Contexto) -> Optional[str]:
+        if c.lectura.adx is None:
+            return "sin dato: ADX"
+        return f"ADX {c.lectura.adx:.2f} < {self.minimo}" if c.lectura.adx < self.minimo else None
+
+
+@dataclass(frozen=True)
 class FiltroHorario:
     desde: int
     hasta: int   # excluida

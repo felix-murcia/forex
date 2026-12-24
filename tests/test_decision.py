@@ -102,3 +102,8 @@ def test_busca_una_vela_donde_todo_se_cumple_y_prepara_la_operacion():
 def test_la_caida_de_la_separacion_llega_a_los_motivos_de_la_decision():
     motivos = [m for n in range(60, 160) for m in decidir(mercado(ONDAS[:n]), config(filtros(di_caida_max=0.0))).motivos]
     assert any(m.startswith("separación DI cayendo") for m in motivos)
+
+
+def test_el_adx_minimo_llega_a_los_motivos_de_la_decision():
+    motivos = [m for n in range(60, 160) for m in decidir(mercado(ONDAS[:n]), config(filtros(adx_min=1.0))).motivos]
+    assert any(m.startswith("ADX ") for m in motivos)

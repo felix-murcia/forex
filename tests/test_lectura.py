@@ -1,7 +1,7 @@
 import numpy as np
 import pandas as pd
 
-from src.domain.indicadores import atr, di, ema, macd_histograma
+from src.domain.indicadores import adx, atr, di, ema, macd_histograma
 from src.domain.lectura import ParametrosLectura, leer
 
 P = ParametrosLectura(periodo_wilder=14, ema_periodo=20, macd_rapida=12, macd_lenta=26, macd_senal=9,
@@ -57,3 +57,10 @@ def test_los_di_de_la_vela_cerrada_son_los_de_la_penultima():
     assert lectura.mas_di_cerrada != lectura.mas_di
     corta = leer(h1(ONDA[:15]), P)                       # el DI de la última ya existe, el de la cerrada aún no
     assert corta.mas_di is not None and corta.mas_di_cerrada is None
+
+
+def test_la_lectura_trae_el_adx_de_la_ultima_vela():
+    v = h1(ONDA)
+    h, l, c = (v[k].to_numpy(float) for k in ("high", "low", "close"))
+    assert leer(v, P).adx == float(adx(h, l, c, 14)[-1])
+    assert leer(h1(ONDA[:20]), P).adx is None

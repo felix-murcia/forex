@@ -1,12 +1,14 @@
 from dataclasses import replace
 
-from src.domain.filtros import (Contexto, FiltroAgotamiento, FiltroCaidaSeparacionDI, FiltroHorario, FiltroSeparacionDI,
+from src.domain.filtros import (Contexto, FiltroAdx, FiltroAgotamiento, FiltroCaidaSeparacionDI, FiltroHorario,
+                                FiltroSeparacionDI,
                                 extension_en_precio,
                                 motivos_bloqueo)
 from src.domain.lectura import Lectura
 
 BASE = Lectura(cierre=1.1, atr=0.001, mas_di=0.30, menos_di=0.10, ema=1.1, macd_hist=0.0, sma=1.1,
-               sma_referencia=1.1, cierre_referencia=1.1, mas_di_cerrada=0.30, menos_di_cerrada=0.10)
+               sma_referencia=1.1, cierre_referencia=1.1, mas_di_cerrada=0.30, menos_di_cerrada=0.10,
+               adx=0.25)
 FILTROS = (FiltroSeparacionDI(0.10), FiltroHorario(9, 21), FiltroAgotamiento(1.5))
 
 
@@ -94,3 +96,16 @@ def test_en_venta_la_separacion_es_la_del_menos_di():
 def test_sin_los_di_de_la_vela_cerrada_no_se_abre():
     assert CAIDA.motivo(contexto(mas_di_cerrada=None)) == "sin dato: separación DI de la vela cerrada"
     assert CAIDA.motivo(contexto(menos_di=None)) == "sin dato: separación DI de la vela cerrada"
+
+
+def test_adx_por_debajo_del_minimo_bloquea():
+    assert FiltroAdx(0.20).motivo(contexto(adx=0.15)) == "ADX 0.15 < 0.2"
+    assert FiltroAdx(0.20).motivo(contexto(adx=0.20)) is None and FiltroAdx(0.20).motivo(contexto()) is None
+
+
+def test_adx_minimo_0_nunca_bloquea_con_dato():
+    assert FiltroAdx(0.0).motivo(contexto(adx=0.0)) is None
+
+
+def test_sin_adx_no_se_abre():
+    assert FiltroAdx(0.0).motivo(contexto(adx=None)) == "sin dato: ADX"

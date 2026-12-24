@@ -487,3 +487,9 @@ egistro_diario.jsonl`, solo añadiendo. Prueba en seco con
   Sin dato de la vela cerrada, no se abre. Lo usan por igual la operativa y el probador (`filtros_par`).
 - Despliegue (2026-12-24, 15:26 UTC): filtro de caída de la separación de los DI. `/salud` 200; 15 `/predict` con 200
   de 15:27 a 15:29, todos HOLD por otros motivos (el filtro nuevo aún no ha saltado).
+- Filtro nuevo (2026-12-24, petición de Félix): `FiltroAdx`. No se abre si el ADX(14) de las velas de operar, con la
+  vela en formación y en escala 0 a 1, es menor que `ADX_MIN`. Félix pidió 0 por defecto; por la norma de «sin
+  valores por defecto en el código» se decidió `ADX_MIN=0` obligatorio en `.env` (con 0 no bloquea nada; sin dato
+  de ADX, «sin dato: ADX»). Vuelve el ADX que quitó `03ef476`, ahora con `<` (antes `<=`) y como filtro propio. Se
+  borra `test_adx_min_ya_no_existe`. Referencia H1 2025–2026 (EURUSD, USDCHF, GBPCAD, EURJPY): mediana 0,23–0,24;
+  por debajo de 0,20 el 34–39 % de las velas.

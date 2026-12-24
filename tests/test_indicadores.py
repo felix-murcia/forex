@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.domain.indicadores import atr, di, direccion_di, ema, macd_histograma, media_simple, wilder
+from src.domain.indicadores import adx, atr, di, direccion_di, ema, macd_histograma, media_simple, wilder
 
 
 def serie(valores):
@@ -94,3 +94,24 @@ def test_media_simple_de_los_valores_que_acaban_antes_de_fin():
     v = np.array([1.0, 2.0, 3.0, 4.0, 5.0])
     assert media_simple(v, 2, 5) == 4.5 and media_simple(v, 3, 3) == 2.0
     assert media_simple(v, 3, 2) is None                       # no hay tantos valores antes de `fin`
+
+
+def test_adx_es_el_wilder_del_dx_en_0_a_1():
+    c = serie(np.random.default_rng(3).normal(size=120).cumsum())
+    h, l = c + 0.4, c - 0.4
+    mas, menos = di(h, l, c, 14)
+    dx = np.abs(mas - menos) / (mas + menos)
+    assert adx(h, l, c, 14) == pytest.approx(wilder(dx, 14), nan_ok=True)
+    assert 0.0 <= np.nanmin(adx(h, l, c, 14)) and np.nanmax(adx(h, l, c, 14)) <= 1.0
+
+
+def test_adx_en_tendencia_limpia_es_1_y_sin_calentamiento_falta():
+    sube = serie(np.arange(60, dtype=float))     # solo +DM: DX 1 en cada vela
+    a = adx(sube + 0.5, sube - 0.5, sube, 14)
+    assert a[-1] == pytest.approx(1.0)
+    assert np.isnan(a[26]) and not np.isnan(a[27])   # DI desde la vela 14 y 14 DX para la semilla
+
+
+def test_adx_sin_movimiento_direccional_es_0():
+    plano = serie(np.ones(40))
+    assert adx(plano + 0.5, plano - 0.5, plano, 14)[-1] == 0.0

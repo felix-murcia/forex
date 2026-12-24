@@ -102,6 +102,16 @@ def di(alto, bajo, cierre, periodo: int) -> tuple[np.ndarray, np.ndarray]:
     return wilder(mas, periodo) / media, wilder(menos, periodo) / media
 
 
+def adx(alto, bajo, cierre, periodo: int) -> np.ndarray:
+    """ADX de Wilder en [0, 1]: suavizado del DX = |+DI − −DI| / (+DI + −DI). Sin movimiento direccional (los dos DI
+    a 0) el DX es 0: no hay tendencia. NaN durante el calentamiento."""
+    mas, menos = di(alto, bajo, cierre, periodo)
+    suma = mas + menos
+    dx = np.divide(np.abs(mas - menos), suma, out=np.zeros(len(suma)), where=suma > 0)
+    dx[np.isnan(suma)] = np.nan
+    return wilder(dx, periodo)
+
+
 def _ema_completa(valores: np.ndarray, periodo: int) -> np.ndarray:
     lista = valores.tolist()
     previo = lista[0]

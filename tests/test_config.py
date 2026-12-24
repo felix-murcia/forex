@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from src.domain.filtros import FiltroAgotamiento, FiltroCaidaSeparacionDI, FiltroHorario, FiltroSeparacionDI
+from src.domain.filtros import FiltroAdx, FiltroAgotamiento, FiltroCaidaSeparacionDI, FiltroHorario, FiltroSeparacionDI
 from src.domain.ruptura import ParametrosRuptura
 from src.application.noticias import ParametrosNoticias
 from src.application.silencio import ParametrosSilencio
@@ -35,7 +35,7 @@ def test_el_ejemplo_es_una_configuracion_valida(tmp_path):
 def test_los_filtros_van_en_el_orden_de_los_motivos(tmp_path):
     cfg = cargar(entorno(tmp_path))
     assert [type(f) for f in cfg.filtros_par("EURUSD")] == [
-        type(cfg.lateral), FiltroSeparacionDI, FiltroCaidaSeparacionDI, FiltroHorario, FiltroAgotamiento]
+        type(cfg.lateral), FiltroSeparacionDI, FiltroCaidaSeparacionDI, FiltroAdx, FiltroHorario, FiltroAgotamiento]
 
 
 def test_si_falta_un_parametro_no_arranca_y_dice_cual(tmp_path):
@@ -193,12 +193,6 @@ def test_el_rsi_ya_no_se_configura(tmp_path):
     for k in ("RSI_MAX_COMPRA", "RSI_MIN_VENTA"):
         e.pop(k, None)
     assert not any(hasattr(f, "rsi_max_compra") for f in cargar(e).filtros_par("EURUSD"))
-
-
-def test_adx_min_ya_no_existe(tmp_path):
-    e = entorno(tmp_path)
-    e.pop("ADX_MIN", None)
-    assert not any(hasattr(f, "adx_min") for f in cargar(e).filtros_par("EURUSD"))
 
 
 def test_ya_no_hay_ventana_del_gatillo(tmp_path):
@@ -359,4 +353,16 @@ def test_la_caida_de_la_separacion_se_configura(tmp_path):
     e = entorno(tmp_path)
     del e["DI_SEPARACION_CAIDA_MAX"]
     with pytest.raises(ConfigError, match="DI_SEPARACION_CAIDA_MAX"):
+        cargar(e)
+
+
+@pytest.mark.parametrize("valor", [None, ""])
+def test_el_adx_minimo_es_obligatorio(tmp_path, valor):
+    assert filtro(cargar(entorno(tmp_path)).filtros_par("EURUSD"), FiltroAdx) == FiltroAdx(0.0)
+    e = entorno(tmp_path)
+    if valor is None:
+        del e["ADX_MIN"]
+    else:
+        e["ADX_MIN"] = valor
+    with pytest.raises(ConfigError, match="ADX_MIN"):
         cargar(e)

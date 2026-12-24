@@ -6,7 +6,7 @@ from typing import Optional
 import numpy as np
 import pandas as pd
 
-from src.domain.indicadores import atr, di, ema, macd_histograma, media_simple
+from src.domain.indicadores import adx, atr, di, ema, macd_histograma, media_simple
 
 
 @dataclass(frozen=True)
@@ -33,6 +33,7 @@ class Lectura:
     cierre_referencia: Optional[float]  # el cierre de hace `ventana_horas`
     mas_di_cerrada: Optional[float]     # +DI de la vela anterior a la última (la última cerrada)
     menos_di_cerrada: Optional[float]
+    adx: Optional[float]                # de 0 a 1, con la vela en formación
 
 
 def _dato(valor) -> Optional[float]:
@@ -71,4 +72,5 @@ def leer(velas: pd.DataFrame, p: ParametrosLectura) -> Lectura:
         macd_hist=_macd(cierre, p), sma=media_simple(cierre, p.sma_periodo, len(cierre)),
         sma_referencia=media_simple(cierre, p.sma_periodo, k),
         cierre_referencia=float(cierre[k - 1]) if k > 0 else None,
-        mas_di_cerrada=_penultimo(mas), menos_di_cerrada=_penultimo(menos))
+        mas_di_cerrada=_penultimo(mas), menos_di_cerrada=_penultimo(menos),
+        adx=_dato(adx(alto, bajo, cierre, p.periodo_wilder)[-1]))
