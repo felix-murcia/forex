@@ -137,7 +137,7 @@ Decisiones de Félix (2026-12-24), que corrigen lo de abajo:
 
 Commit: `feat: bloqueo de aperturas por noticias de alto impacto`.
 
-## Fase 8 — Vigilancia · HECHA (pendiente de desplegar)
+## Fase 8 — Vigilancia · HECHA (desplegada el 2026-12-24)
 
 Decisiones de Félix (2026-12-24), que corrigen lo de abajo:
 - Vigilante del proceso colgado: «de momento pasamos de esto». Queda `GET /salud`, sin vigilante que la consulte.

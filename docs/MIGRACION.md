@@ -459,3 +459,6 @@ bróker en `trade_outcomes`; la única conversión vive en `src/domain/reloj.py`
   Test nuevo: todo lo que se guarda de un cierre está en `CAMPOS_CIERRE` (el repositorio falso aceptaba cualquier campo).
 - Funcionalidades, fase 8 (2026-12-24): silencio del EA, `GET /salud`, log rotado y test de base caída (ver el plan).
   Legacy lo hacía con `monitor_nocturno.py` externo; V3 lo hace dentro del servicio, sin vigilante del proceso colgado.
+- Despliegue (2026-12-24, 14:44 UTC): vigilancia. La acción de la tarea `forex-v3` lleva ahora la salida suelta a
+  `v3.salida.log` (antes `v3.log`; disparador y `IgnoreNew` intactos). `/salud` da 200 con las cuatro comprobaciones
+  en `ok`; `v3.log` lo escribe V3 en UTC con el nombre del registro; los `/predict` responden 200.
