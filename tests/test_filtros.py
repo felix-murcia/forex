@@ -2,11 +2,11 @@ import math
 
 from src.domain.filtros import ParametrosFiltros, extension_en_precio, motivos_bloqueo
 
-P = ParametrosFiltros(hora_desde=9, hora_hasta=21, spread_max_pips=2.0, agotamiento_max_atr=1.5)
+P = ParametrosFiltros(hora_desde=9, hora_hasta=21, spread_max_pips=2.0, agotamiento_max_atr=1.5, di_separacion_min=0.10)
 
 
-def motivos(direccion=1, hora=12, spread=1.0, extension=0.0, lateral=False):
-    return motivos_bloqueo(direccion, hora, spread, extension, lateral, P)
+def motivos(direccion=1, hora=12, spread=1.0, extension=0.0, separacion=0.5, lateral=False):
+    return motivos_bloqueo(direccion, hora, spread, extension, separacion, lateral, P)
 
 
 def test_el_adx_ya_no_es_filtro():
@@ -49,6 +49,17 @@ def test_agotamiento_solo_en_la_direccion_de_la_senal():
 def test_lateral_va_primero_y_los_motivos_se_acumulan():
     assert motivos(lateral=True, hora=3)[0].startswith("mercado lateral")
     assert len(motivos(lateral=True, hora=3, spread=5.0)) == 3
+
+
+def test_la_separacion_de_los_di_debe_superar_el_minimo():
+    assert motivos(separacion=0.11) == []
+    assert "separación DI" in motivos(separacion=0.10)[0]
+    assert "separación DI" in motivos(separacion=-0.3)[0]
+
+
+def test_sin_separacion_de_los_di_bloquea_y_se_nombra():
+    assert "sin dato: separación DI" in motivos(separacion=math.nan)
+    assert "sin dato: separación DI" in motivos(separacion=None)
 
 
 def test_un_dato_que_falta_bloquea_y_se_nombra():

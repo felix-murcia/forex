@@ -76,7 +76,7 @@ CAMPOS: dict[str, Callable[[str], object]] = {
     "HISTORICOS_DIR": _carpeta,
     "PERIODO_WILDER": int,
     "GATILLO_VENTANA_VELAS": int,
-    "GATILLO_DI_SEPARACION_MIN": float,
+    "DI_SEPARACION_MIN": float,
     "EMA_PERIODO": int,
     "SPREAD_MAX_PIPS": float,
     "AGOTAMIENTO_MAX_ATR": float,
@@ -174,7 +174,7 @@ class Config:
     historicos_dir: Path
     periodo_wilder: int
     gatillo_ventana_velas: int
-    gatillo_di_separacion_min: float
+    di_separacion_min: float
     ema_periodo: int
     spread_max_pips: float
     agotamiento_max_atr: float
@@ -209,7 +209,8 @@ class Config:
         """Filtros de apertura del par: su horario y los límites globales. KeyError si no existe."""
         e = self.pares[simbolo]
         return ParametrosFiltros(hora_desde=e.hora_desde, hora_hasta=e.hora_hasta,
-                                 spread_max_pips=self.spread_max_pips, agotamiento_max_atr=self.agotamiento_max_atr)
+                                 spread_max_pips=self.spread_max_pips, agotamiento_max_atr=self.agotamiento_max_atr,
+                                 di_separacion_min=self.di_separacion_min)
 
     def parametros_ciclo(self) -> ParametrosCiclo:
         velas = {"H1": self.velas_h1, "H4": self.velas_h4}
@@ -218,8 +219,7 @@ class Config:
     def pares_ciclo(self) -> dict[str, ParCiclo]:
         """Cada par del ciclo de decisión: sus parámetros de decisión, su símbolo de conversión y si está habilitado."""
         return {s: ParCiclo(Configuracion(self.par(s), self.riesgo, self.filtros_par(s), self.cuenta, self.lateral,
-                                          self.periodo_wilder, self.ema_periodo, self.gatillo_ventana_velas,
-                                          self.gatillo_di_separacion_min),
+                                          self.periodo_wilder, self.ema_periodo, self.gatillo_ventana_velas),
                           e.simbolo_eur, e.habilitado)
                 for s, e in self.pares.items()}
 
@@ -261,7 +261,7 @@ def cargar(entorno: Mapping[str, str]) -> Config:
     return Config(
         historicos_dir=v["HISTORICOS_DIR"],
         periodo_wilder=v["PERIODO_WILDER"], gatillo_ventana_velas=v["GATILLO_VENTANA_VELAS"],
-        gatillo_di_separacion_min=v["GATILLO_DI_SEPARACION_MIN"],
+        di_separacion_min=v["DI_SEPARACION_MIN"],
         ema_periodo=v["EMA_PERIODO"],
         spread_max_pips=v["SPREAD_MAX_PIPS"], agotamiento_max_atr=v["AGOTAMIENTO_MAX_ATR"],
         lateral=ParametrosLateral(

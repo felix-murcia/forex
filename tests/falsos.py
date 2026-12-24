@@ -13,7 +13,8 @@ from src.domain.temporalidad import TEMPORALIDADES
 PAR = Par("EURUSD", 0.0001, 100000, 0.01, 0.5, 0.01, 4.0)
 PAR_CHF = Par("USDCHF", 0.0001, 100000, 0.01, 0.5, 0.01, 4.0)
 RIESGO = ParametrosRiesgo(3.0, 5.0, 3.0, 0.0, 1000.0, 100.0, 5.0, 0.75, 120, 2)   # topes del SL abiertos
-ABIERTO = ParametrosFiltros(hora_desde=0, hora_hasta=24, spread_max_pips=100.0, agotamiento_max_atr=100.0)
+ABIERTO = ParametrosFiltros(hora_desde=0, hora_hasta=24, spread_max_pips=100.0, agotamiento_max_atr=100.0,
+                            di_separacion_min=0.0)
 CUENTA = ParametrosCuenta(0.05, 1.0, 1, 5, 5, 1.0)
 LATERAL = ParametrosLateral(14, 24, 1.5, 20, 2.0, 0.8, 12, 26, 9, 0.0002, 20, 0.5, 3)
 # Oscilación dominante sobre una tendencia suave: cruces de DI y soportes y resistencias a los dos lados.
@@ -24,8 +25,7 @@ VELAS = ParametrosCiclo(TEMPORALIDADES["H1"], 500)
 def configuracion(par=PAR, cuenta=CUENTA):
     return Configuracion(par=par, riesgo=RIESGO, filtros=ABIERTO, cuenta=cuenta, lateral=LATERAL,
                          periodo_wilder=14, ema_periodo=20,
-                         gatillo_ventana_velas=1000,   # ventana amplia y sin separación mínima: estos escenarios
-                         gatillo_di_separacion_min=0.0)           # prueban la cadena, no el gatillo
+                         gatillo_ventana_velas=1000)   # ventana amplia: estos escenarios prueban la cadena
 
 
 def pares(cuenta=CUENTA, habilitado=True):

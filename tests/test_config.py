@@ -181,12 +181,13 @@ def test_la_ventana_del_gatillo_es_obligatoria_y_llega_al_ciclo(tmp_path):
         cargar(e)
 
 
-def test_la_separacion_de_los_di_del_gatillo_es_obligatoria_y_llega_al_ciclo(tmp_path):
-    cfg = cargar(entorno(tmp_path, GATILLO_DI_SEPARACION_MIN="0.25"))
-    assert all(p.configuracion.gatillo_di_separacion_min == 0.25 for p in cfg.pares_ciclo().values())
+def test_la_separacion_de_los_di_es_un_filtro_obligatorio_y_llega_al_ciclo(tmp_path):
+    cfg = cargar(entorno(tmp_path, DI_SEPARACION_MIN="0.25"))
+    assert all(p.configuracion.filtros.di_separacion_min == 0.25 for p in cfg.pares_ciclo().values())
+    assert not hasattr(cfg.pares_ciclo()["EURUSD"].configuracion, "gatillo_di_separacion_min")
     e = entorno(tmp_path)
-    del e["GATILLO_DI_SEPARACION_MIN"]
-    with pytest.raises(ConfigError, match="GATILLO_DI_SEPARACION_MIN"):
+    del e["DI_SEPARACION_MIN"]
+    with pytest.raises(ConfigError, match="DI_SEPARACION_MIN"):
         cargar(e)
 
 
