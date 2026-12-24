@@ -96,7 +96,7 @@ Commit: `feat: cierre enlazado con MT5 y cuarentena de cierres inverosimiles`.
 
 Commit: `feat: conciliacion de ordenes frente a MT5`.
 
-## Fase 6 — Deslizamiento · HECHA (pendiente de desplegar)
+## Fase 6 — Deslizamiento · HECHA (desplegada el 2026-12-24)
 
 - `ai_predict_cycle` audita también `bid`, `ask` y `mt5_time`.
 - Al cerrar, con el `cycle_id` de la orden se guardan `quote_bid`, `quote_ask`, `quote_time` y `slippage_pips`

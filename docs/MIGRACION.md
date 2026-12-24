@@ -444,3 +444,5 @@ bróker en `trade_outcomes`; la única conversión vive en `src/domain/reloj.py`
   (`domain/ejecucion.py`). Sin dato, `NULL` explícito (la columna tiene `DEFAULT 0`, que ya no se usa).
   - Base real (decisión 4): `UPDATE trade_outcomes SET slippage_pips = NULL WHERE slippage_pips = 0 AND quote_bid IS NULL`
     → 18 filas (ids 77–94: los 17 ceros de V3 y el cierre manual de la 27). Quedan 5 ceros de legacy con cotización.
+- Despliegue (2026-12-24, 13:43:11 UTC): deslizamiento. `/docs` 200; los 5 `/predict` de las 13:44 responden 200 con los
+  motivos de siempre y su `ai_predict_cycle` ya lleva `bid`, `ask` y `mt5_time`.
