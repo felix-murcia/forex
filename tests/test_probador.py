@@ -126,8 +126,8 @@ def test_el_decisor_decide_con_las_ultimas_n_velas_y_la_vela_en_formacion():
     conf = abierta()
     precio = p.precio_apertura + (0.5 * conf.par.pip_size if orden.direccion == 1 else 0.0)
     from src.domain.lectura import leer
-    m = Mercado(velas, leer(velas, conf.lectura), t.hour, 0.5, precio, 1.10,
-                EstadoCuenta(1000.0, 1000.0, 1000.0, 0, 0, 0, 0.0))
+    m = Mercado(velas, leer(velas, conf.lectura), t, 0.5, precio, 1.10,
+                EstadoCuenta(1000.0, 1000.0, 1000.0, 0, 0, 0, 0.0), None)
     d = decidir(m, conf)
     assert len(velas) == VENTANA and velas.index[-1] == v.index[i + 1]
     from src.domain.indicadores import atr
@@ -213,3 +213,16 @@ def test_el_tipo_eur_es_el_precio_del_cruce_en_el_instante_como_la_operativa():
     d = DecisorHistorico(DatosHistoricos(v, m1, m1_eur), conf, ParametrosSalida(*SALIDA_ARGS),
                          ParametrosPrueba(VENTANA, H1, 0.5, 1000.0))
     assert d(p).ppl_eur == pytest.approx(valor_pip_eur(conf.par, 1.25))
+
+
+def test_tras_una_perdida_simulada_el_decisor_no_abre_en_las_velas_siguientes():
+    from dataclasses import replace
+    from src.domain.bloqueo_perdida import BloqueoPerdida
+    v, m1 = mundo()
+    d = decisor(v, m1, conf=replace(abierta(), bloqueo_perdida=BloqueoPerdida(2, H1.duracion)))
+    i, _ = primera_orden(d, v, m1)
+    p = punto(v, i, 15, m1)
+    d.cerrada({"eur": 4.0, "cierre": p.t_decision - 60})       # una ganancia no bloquea
+    assert d(p) is not None
+    d.cerrada({"eur": -4.0, "cierre": p.t_decision - 60})
+    assert d(p) is None

@@ -92,6 +92,12 @@ class RepositorioPostgres:
             "ON CONFLICT (deal_ticket) WHERE deal_ticket IS NOT NULL DO NOTHING", *(cierre[c] for c in columnas))
         return resultado.endswith(" 1")
 
+    async def ultima_perdida(self, simbolo) -> Optional[float]:
+        """`exit_time` lleva la hora del bróker en bruto: sus segundos son los del reloj del bróker."""
+        cierre = await self._pool.fetchval(
+            "SELECT max(exit_time) FROM trade_outcomes WHERE symbol=$1 AND pnl < 0", simbolo)
+        return None if cierre is None else cierre.timestamp()
+
     async def leer_estado_cuenta(self) -> Optional[tuple[date, float, float]]:
         fila = await self._pool.fetchrow("SELECT day, daily_start_equity, peak_equity FROM risk_account_state")
         return None if fila is None else (fila["day"], fila["daily_start_equity"], fila["peak_equity"])

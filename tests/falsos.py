@@ -41,13 +41,14 @@ SIN_RUPTURA = ParametrosRuptura(velas=55, horas=(), entrada_min=60, sl_atr=2.0, 
 VELAS = ParametrosCiclo(TEMPORALIDADES["H1"], 500, 200, SIN_RUPTURA)
 
 
-def configuracion(par=PAR, cuenta=CUENTA):
-    return Configuracion(par=par, riesgo=RIESGO, filtros=ABIERTO, cuenta=cuenta, lectura=LECTURA)
+def configuracion(par=PAR, cuenta=CUENTA, bloqueo=None):
+    return Configuracion(par=par, riesgo=RIESGO, filtros=ABIERTO, cuenta=cuenta, lectura=LECTURA,
+                         bloqueo_perdida=bloqueo)
 
 
-def pares(cuenta=CUENTA, habilitado=True):
-    return {"EURUSD": ParCiclo(configuracion(PAR, cuenta), "EURUSD", habilitado),
-            "USDCHF": ParCiclo(configuracion(PAR_CHF, cuenta), "EURCHF", True)}
+def pares(cuenta=CUENTA, habilitado=True, bloqueo=None):
+    return {"EURUSD": ParCiclo(configuracion(PAR, cuenta, bloqueo), "EURUSD", habilitado),
+            "USDCHF": ParCiclo(configuracion(PAR_CHF, cuenta, bloqueo), "EURCHF", True)}
 
 
 
@@ -87,8 +88,12 @@ class RepoFalso:
         self.offset, self.offsets = offset, []
         self.confirmadas, self.vivas, self.rechazadas, self.cotizaciones = [], [], [], {}
         self.ultimo_ciclo, self.fotos, self.consultas_equity = None, [], []
-        self.cierres_del_dia, self.equity_del_dia = {}, None
+        self.cierres_del_dia, self.equity_del_dia, self.perdidas = {}, None, {}
         self.ordenes, self.cierres, self.cerradas, self.volumenes, self.deals = [], [], [], {}, set()
+
+    async def ultima_perdida(self, simbolo):
+        self.consultas_perdida = getattr(self, "consultas_perdida", []) + [simbolo]
+        return self.perdidas.get(simbolo)
 
     async def leer_estado_cuenta(self):
         return self.estado

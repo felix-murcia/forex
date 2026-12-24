@@ -2,6 +2,7 @@ import numpy as np
 import pandas as pd
 
 from src.application.decision import Configuracion, Mercado, decidir, decidir_ruptura
+from src.domain.bloqueo_perdida import BloqueoPerdida
 from src.domain.cuenta import EstadoCuenta, ParametrosCuenta
 from src.domain.lectura import leer
 from src.domain.riesgo import ParametrosRiesgo, Par
@@ -22,13 +23,14 @@ def h1(cierres):
 
 def mercado(cierres, **cambios):
     cerradas = h1(cierres)
-    base = dict(velas=cerradas, lectura=leer(cerradas, LECTURA), hora_broker=12, spread_pips=0.5, precio=cierres[-1],
-                divisa_por_eur=1.10, estado=SANA)
+    base = dict(velas=cerradas, lectura=leer(cerradas, LECTURA), ahora=pd.Timestamp("2026-01-05 12:00"),
+                spread_pips=0.5, precio=cierres[-1], divisa_por_eur=1.10, estado=SANA, ultima_perdida=None)
     return Mercado(**{**base, **cambios})
 
 
-def config(lista=ABIERTO):
-    return Configuracion(par=PAR, riesgo=RIESGO, filtros=lista, cuenta=CUENTA, lectura=LECTURA)
+def config(lista=ABIERTO, bloqueo=None):
+    return Configuracion(par=PAR, riesgo=RIESGO, filtros=lista, cuenta=CUENTA, lectura=LECTURA,
+                         bloqueo_perdida=bloqueo)
 
 
 
@@ -41,7 +43,7 @@ def test_sin_sentido_no_se_decide():
 def test_los_filtros_y_la_cuenta_se_acumulan_como_motivos():
     cerrado = filtros(desde=9, hasta=21, di_separacion_min=1.0)
     sin_cupo = EstadoCuenta(1000.0, 1000.0, 1000.0, 1, 1, 0, 0.0)
-    d = decidir(mercado(ONDAS, hora_broker=3, estado=sin_cupo), config(cerrado))
+    d = decidir(mercado(ONDAS, ahora=pd.Timestamp("2026-01-05 03:00"), estado=sin_cupo), config(cerrado))
     assert d.operacion is None
     assert any("horario" in m for m in d.motivos)
     assert any("separación DI" in m for m in d.motivos)
@@ -138,3 +140,35 @@ def test_la_ruptura_toma_el_atr_de_su_lectura_y_sin_el_no_abre():
     assert decidir_ruptura(m, 1, config(), r).atr == m.lectura.atr
     sin_atr = replace(m, lectura=replace(m.lectura, atr=None))
     assert decidir_ruptura(sin_atr, 1, config(), r).motivos == ["sin dato: ATR H4"]
+
+
+BLOQUEO = BloqueoPerdida(2, pd.Timedelta("1h"))
+RECIENTE = pd.Timestamp("2026-01-05 11:40")     # vela de las 11: bloquea hasta las 14:00
+
+
+def primera_que_abre():
+    for n in range(60, 160):
+        op = decidir(mercado(ONDAS[:n]), config()).operacion
+        if op is not None and op.ok:
+            return n
+    raise AssertionError("ninguna serie abre")
+
+
+def test_tras_una_perdida_reciente_no_se_abre_y_se_dice_por_que():
+    n = primera_que_abre()
+    d = decidir(mercado(ONDAS[:n], ultima_perdida=RECIENTE), config(bloqueo=BLOQUEO))
+    assert d.operacion is None and any(m.startswith("pérdida reciente") for m in d.motivos)
+
+
+def test_una_perdida_antigua_o_el_bloqueo_apagado_no_cambian_la_decision():
+    n = primera_que_abre()
+    antigua = pd.Timestamp("2026-01-05 08:59")
+    assert decidir(mercado(ONDAS[:n], ultima_perdida=antigua), config(bloqueo=BLOQUEO)).operacion.ok
+    assert decidir(mercado(ONDAS[:n], ultima_perdida=RECIENTE), config()).operacion.ok
+
+
+def test_la_perdida_reciente_tambien_bloquea_la_ruptura():
+    from src.domain.ruptura import ParametrosRuptura
+    r = ParametrosRuptura(velas=2, horas=(0,), entrada_min=1, sl_atr=1.0, tp_atr=1.0)
+    d = decidir_ruptura(mercado(ONDAS[:120], ultima_perdida=RECIENTE), 1, config(bloqueo=BLOQUEO), r)
+    assert d.operacion is None and any(m.startswith("pérdida reciente") for m in d.motivos)

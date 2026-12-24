@@ -377,3 +377,20 @@ def test_el_rsi_se_configura_y_es_obligatorio(tmp_path, nombre):
     del e[nombre]
     with pytest.raises(ConfigError, match=nombre):
         cargar(e)
+
+
+def test_el_bloqueo_tras_perdida_se_activa_con_su_numero_de_velas(tmp_path):
+    import pandas as pd
+    from src.domain.bloqueo_perdida import BloqueoPerdida
+    activo = cargar(entorno(tmp_path, BLOQUEO_TRAS_PERDIDA="true", BLOQUEO_TRAS_PERDIDA_VELAS="3", TEMPORALIDAD="H1"))
+    esperado = BloqueoPerdida(3, pd.Timedelta("1h"))
+    assert all(p.configuracion.bloqueo_perdida == esperado for p in activo.pares_ciclo().values())
+    apagado = cargar(entorno(tmp_path, BLOQUEO_TRAS_PERDIDA="false"))
+    assert all(p.configuracion.bloqueo_perdida is None for p in apagado.pares_ciclo().values())
+
+
+@pytest.mark.parametrize("nombre,valor", [("BLOQUEO_TRAS_PERDIDA", "si"), ("BLOQUEO_TRAS_PERDIDA", "1"),
+                                          ("BLOQUEO_TRAS_PERDIDA_VELAS", "0"), ("BLOQUEO_TRAS_PERDIDA_VELAS", "2.5")])
+def test_el_bloqueo_tras_perdida_solo_admite_true_o_false_y_velas_enteras_positivas(tmp_path, nombre, valor):
+    with pytest.raises(ConfigError, match=f"{nombre}:"):
+        cargar(entorno(tmp_path, **{nombre: valor}))

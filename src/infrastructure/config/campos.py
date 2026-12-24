@@ -118,6 +118,21 @@ def _pares(texto: str) -> dict[str, EntradaPar]:
         raise ValueError(f"lista de pares mal formada ({error!r})")
 
 
+def _positivo(convertir: Callable[[str], float]) -> Callable[[str], float]:
+    def leer(texto: str) -> float:
+        valor = convertir(texto)
+        if valor <= 0:
+            raise ValueError("debe ser positivo")
+        return valor
+    return leer
+
+
+def _booleano(texto: str) -> bool:
+    if texto not in ("true", "false"):
+        raise ValueError("se espera true o false")
+    return texto == "true"
+
+
 # nombre en el .env → conversor
 CAMPOS: dict[str, Callable[[str], object]] = {
     "HISTORICOS_DIR": _carpeta,
@@ -127,6 +142,8 @@ CAMPOS: dict[str, Callable[[str], object]] = {
     "ADX_MIN": float,
     "RSI_MAX_COMPRA": float,
     "RSI_MIN_VENTA": float,
+    "BLOQUEO_TRAS_PERDIDA": _booleano,
+    "BLOQUEO_TRAS_PERDIDA_VELAS": _positivo(int),
     "EMA_PERIODO": int,
     "SPREAD_MAX_FRAC_SL": float,
     "AGOTAMIENTO_MAX_ATR": float,
@@ -220,15 +237,6 @@ def _spreads(texto: str) -> dict[str, float]:
     if not spreads or any(valor <= 0 for valor in spreads.values()):
         raise ValueError("debe haber al menos un par y todos los spreads deben ser positivos")
     return spreads
-
-
-def _positivo(convertir: Callable[[str], float]) -> Callable[[str], float]:
-    def leer(texto: str) -> float:
-        valor = convertir(texto)
-        if valor <= 0:
-            raise ValueError("debe ser positivo")
-        return valor
-    return leer
 
 
 # Solo los lee el probador: la operativa arranca sin ellos.

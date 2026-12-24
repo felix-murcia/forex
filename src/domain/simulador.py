@@ -7,6 +7,7 @@ SL, TP o un aseguramiento. Con velas finas se sabe qué se tocó primero; con H1
 (el cálculo en coma flotante deja los empates exactos a ~1e-16).
 """
 from dataclasses import dataclass, field
+from typing import Protocol, runtime_checkable
 
 import numpy as np
 
@@ -19,6 +20,12 @@ class Orden:
     lotes: float
     ppl_eur: float            # € por pip y lote
     bloqueos: list = field(default_factory=list)   # [(disparo_pips, asegura_pips)]
+
+
+@runtime_checkable
+class AvisoCierre(Protocol):
+    """Un `decidir` que quiere saber de cada operación cerrada (p. ej. para bloquear tras una pérdida)."""
+    def cerrada(self, op: dict) -> None: ...
 
 
 @dataclass(frozen=True)
@@ -131,6 +138,8 @@ def simular_puntos(puntos, h1, fino, decidir, costes: Costes):
             continue
         ops.append(_operacion(p, orden, h1, fino, costes))
         libre_desde = ops[-1]["cierre"]
+        if isinstance(decidir, AvisoCierre):
+            decidir.cerrada(ops[-1])
     return ops
 
 

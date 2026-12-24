@@ -191,3 +191,20 @@ def test_resumen_ganancia_y_perdida_medias_y_factor_de_beneficio():
     solo_ganadoras = resumen([{"eur": 4.0, "direccion": 1}])
     assert solo_ganadoras["perdida_media"] is None and solo_ganadoras["factor_beneficio"] is None
     assert resumen([])["ganancia_media"] is None
+
+
+def test_el_simulador_avisa_al_decisor_de_cada_operacion_cerrada():
+    class Decisor:
+        def __init__(self):
+            self.cerradas = []
+
+        def __call__(self, p):
+            return Orden(1, sl_pips=20, tp_pips=25, lotes=0.1, ppl_eur=10.0) if p.i_h1 == 0 else None
+
+        def cerrada(self, op):
+            self.cerradas.append(op)
+
+    h1 = barras([(1.1000, 1.1000, 1.1000, 1.1000), (1.1000, 1.1030, 1.0995, 1.1020), (1.1020,) * 4])
+    d = Decisor()
+    ops = simular_puntos(puntos_al_cierre(h1), h1, None, d, Costes(PIP, 0.0, 0.0, 0.0))
+    assert len(ops) == 1 and d.cerradas == ops

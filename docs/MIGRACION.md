@@ -525,3 +525,7 @@ egistro_diario.jsonl`, solo añadiendo. Prueba en seco con
   nuevo: se comprueba con la próxima orden.
 - Despliegue (2026-12-24, 16:31 UTC): `leer_env` lee el `.env` en UTF-8. `/salud` 200; 15 `/predict` con 200 de 16:31
   a 16:33, sin respuestas distintas de 200; motivos de HOLD como antes.
+- Bloqueo tras pérdida (2026-12-24): tras un cierre con `pnl < 0` en `trade_outcomes`, ese par no abre (ni por DI ni
+  por ruptura H4) el resto de la vela del cierre y `BLOQUEO_TRAS_PERDIDA_VELAS` velas enteras más. Se activa con
+  `BLOQUEO_TRAS_PERDIDA=true`. El probador lo aplica con sus propias pérdidas (`DecisorHistorico.cerrada`). Legacy no
+  lo tenía. Probador EURUSD 2-16/11/2026 cada 15 min: con bloqueo 17 operaciones y −21,24 EUR; sin él, 20 y −4,75.

@@ -135,3 +135,14 @@ def test_entradas_vivas_del_par_y_cotizacion_del_ciclo():
         await repo.auditar("c2", "ai_predict_cycle", {"bid": 1.2, "ask": 1.2001, "mt5_time": 7.0})
         assert await repo.cotizacion_ciclo("c2") == Cotizacion(1.2, 1.2001, 7.0) and await repo.cotizacion_ciclo("c9") is None
     correr(prueba)
+
+
+def test_ultima_perdida_del_par_en_hora_del_broker():
+    async def prueba(repo, pool):
+        assert await repo.ultima_perdida("EURUSD") is None
+        for ticket, (h, pnl, par) in enumerate([(9, -3.0, "EURUSD"), (11, -1.0, "EURUSD"), (12, 5.0, "EURUSD"),
+                                                (13, -2.0, "USDCHF")]):
+            await repo.registrar_cierre(symbol=par, direction="LONG", entry_time=hora(h - 1), exit_time=hora(h),
+                                        pnl=pnl, pnl_pct=0.0, exit_reason="sl", deal_ticket=ticket)
+        assert await repo.ultima_perdida("EURUSD") == hora(11).timestamp()
+    correr(prueba)

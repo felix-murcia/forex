@@ -13,7 +13,7 @@ from typing import Awaitable, Callable, Mapping, Optional, Protocol
 import pandas as pd
 
 from src.application.decision import Configuracion, Decision, Mercado, decidir, decidir_ruptura
-from src.application.puertos import Auditoria, EstadoDiario, PuenteMercado
+from src.application.puertos import Auditoria, EstadoDiario, HistorialCierres, PuenteMercado
 from src.domain.cuenta import EstadoCuenta, Posicion, riesgo_posicion_eur
 from src.domain.lectura import Lectura, leer
 from src.domain.ruptura import ParametrosRuptura, cerradas, direccion_contra_ruptura, en_ventana
@@ -74,7 +74,7 @@ class _Consulta:
     ahora: pd.Timestamp
 
 
-class RepoCiclo(Auditoria, EstadoDiario, Protocol):
+class RepoCiclo(Auditoria, EstadoDiario, HistorialCierres, Protocol):
     """Lo único que el ciclo pide a la persistencia."""
 
 
@@ -163,7 +163,15 @@ class Ciclo:
         estado = await self._cuenta.estado(q.s.simbolo, direccion, await self._estado_diario(equity, q.ahora.date()))
         cambio = await self._cuenta.cambio(q.s.simbolo)
         precio = q.s.ask if direccion == 1 else q.s.bid
-        return Mercado(velas, lectura, q.ahora.hour, q.spread, precio, cambio, estado)
+        perdida = await self._ultima_perdida(q.s.simbolo)
+        return Mercado(velas, lectura, q.ahora, q.spread, precio, cambio, estado, perdida)
+
+    async def _ultima_perdida(self, simbolo: str) -> Optional[pd.Timestamp]:
+        """Solo se pregunta a la base si el bloqueo tras pérdida está activo."""
+        if self._pares[simbolo].configuracion.bloqueo_perdida is None:
+            return None
+        cierre_s = await self._repo.ultima_perdida(simbolo)
+        return None if cierre_s is None else pd.Timestamp(cierre_s, unit="s")
 
     async def _ruptura(self, q: _Consulta) -> Decision:
         p = self._p

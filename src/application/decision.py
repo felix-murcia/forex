@@ -5,6 +5,7 @@ from typing import Optional
 
 import pandas as pd
 
+from src.domain.bloqueo_perdida import BloqueoPerdida
 from src.domain.cuenta import EstadoCuenta, ParametrosCuenta, motivos_cuenta
 from src.domain.filtros import Contexto, Filtro, motivos_bloqueo
 from src.domain.lectura import Lectura, ParametrosLectura
@@ -22,17 +23,19 @@ class Configuracion:
     filtros: tuple[Filtro, ...]   # en el orden en que se dan los motivos
     cuenta: ParametrosCuenta
     lectura: ParametrosLectura
+    bloqueo_perdida: Optional[BloqueoPerdida]   # None: apagado (BLOQUEO_TRAS_PERDIDA=false)
 
 
 @dataclass(frozen=True)
 class Mercado:
     velas: pd.DataFrame         # high, low, close de la temporalidad de operar; la última puede estar en formación
     lectura: Lectura            # los indicadores de `velas`, calculados una vez por quien arma el mercado
-    hora_broker: int
+    ahora: pd.Timestamp         # hora del bróker de la decisión
     spread_pips: Optional[float]
     precio: float               # precio de entrada (ask si compra, bid si vende)
     divisa_por_eur: float
     estado: EstadoCuenta
+    ultima_perdida: Optional[pd.Timestamp]   # cierre (bróker) de la última pérdida del par; None si no se mira
 
 
 @dataclass(frozen=True)
@@ -43,14 +46,19 @@ class Decision:
     atr: Optional[float]        # el de la lectura con la que se decidió, en precio
 
 
+def _motivos_perdida(m: Mercado, c: Configuracion) -> list[str]:
+    motivo = None if c.bloqueo_perdida is None else c.bloqueo_perdida.motivo(m.ahora, m.ultima_perdida)
+    return [] if motivo is None else [motivo]
+
+
 def decidir(m: Mercado, c: Configuracion) -> Decision:
     """Solo orquesta: sentido, filtros, cuenta y riesgo sobre la lectura del mercado. No calcula indicadores."""
     l = m.lectura
     direccion = sentido(l)
     if direccion == 0:
         return Decision(0, None, ["sin dirección"], l.atr)
-    motivos = motivos_bloqueo(c.filtros, Contexto(l, direccion, m.hora_broker, m.precio))
-    motivos += motivos_cuenta(m.estado, c.cuenta)
+    motivos = motivos_bloqueo(c.filtros, Contexto(l, direccion, m.ahora.hour, m.precio))
+    motivos += _motivos_perdida(m, c) + motivos_cuenta(m.estado, c.cuenta)
     if motivos:
         return Decision(direccion, None, motivos, l.atr)
     alto, bajo = (m.velas[k].to_numpy(float) for k in ("high", "low"))
@@ -63,7 +71,7 @@ def decidir_ruptura(m: Mercado, direccion: int, c: Configuracion, r: ParametrosR
     """Entrada en contra de la ruptura H4 (`m.velas` y `m.lectura` son de las H4 cerradas): solo la cuenta y el
     riesgo, con SL y TP fijos en ATR de H4. Ni lateral, ni agotamiento, ni separación de los DI."""
     rango = m.lectura.atr
-    motivos = motivos_cuenta(m.estado, c.cuenta)
+    motivos = _motivos_perdida(m, c) + motivos_cuenta(m.estado, c.cuenta)
     if motivos:
         return Decision(direccion, None, motivos, rango)
     if rango is None:

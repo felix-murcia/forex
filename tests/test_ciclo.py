@@ -244,3 +244,24 @@ def test_el_ciclo_solo_necesita_auditoria_y_estado_diario():
             assert repo.estado is not None and repo.auditoria[0][1] == "ai_predict_cycle"
             return
     pytest.fail("ninguna vela de la serie produjo una compra")
+
+
+def test_tras_una_perdida_del_par_el_ciclo_no_abre_y_la_de_otro_par_no_le_afecta():
+    from src.domain.bloqueo_perdida import BloqueoPerdida
+    n, _ = primera_compra()
+    mapa = pares(bloqueo=BloqueoPerdida(2, TEMPORALIDADES["H1"].duracion))
+    perdio = RepoFalso()
+    perdio.perdidas["EURUSD"] = ahora_tras(n) - 600          # diez minutos antes de la consulta
+    r = correr(perdio, PuenteFalso(ONDAS[:n]), pedir(n), mapa=mapa)
+    assert r.decision == "HOLD" and any(m.startswith("pérdida reciente") for m in r.motivos)
+    assert perdio.consultas_perdida == ["EURUSD"]
+    otro = RepoFalso()
+    otro.perdidas["USDCHF"] = ahora_tras(n) - 600
+    assert correr(otro, PuenteFalso(ONDAS[:n]), pedir(n), mapa=mapa).decision == "BUY"
+
+
+def test_con_el_bloqueo_apagado_no_se_consultan_las_perdidas():
+    n, _ = primera_compra()
+    repo = RepoFalso()
+    correr(repo, PuenteFalso(ONDAS[:n]), pedir(n))
+    assert not hasattr(repo, "consultas_perdida")

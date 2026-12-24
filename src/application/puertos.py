@@ -22,6 +22,11 @@ class EstadoDiario(Protocol):
 
 
 @runtime_checkable
+class HistorialCierres(Protocol):
+    async def ultima_perdida(self, simbolo: str) -> Optional[float]: ...   # exit_time (bróker, s) del último pnl < 0
+
+
+@runtime_checkable
 class Ordenes(Protocol):
     async def registrar_orden(self, o: "OrdenNueva") -> int: ...
     async def existe_orden_ciclo(self, ciclo: str) -> bool: ...
@@ -37,7 +42,7 @@ class Ordenes(Protocol):
 
 
 @runtime_checkable
-class Repositorio(Auditoria, EstadoDiario, Ordenes, Protocol):
+class Repositorio(Auditoria, EstadoDiario, HistorialCierres, Ordenes, Protocol):
     """Todo lo que el adaptador de Postgres implementa; cada caso de uso pide solo los puertos que usa."""
     async def leer_offset_reloj(self) -> Optional[int]: ...
     async def guardar_offset_reloj(self, horas: int, fuente: str) -> None: ...

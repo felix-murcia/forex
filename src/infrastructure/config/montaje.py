@@ -1,13 +1,14 @@
 """`Config` y su montaje desde los campos leídos del `.env`."""
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Mapping
+from typing import Mapping, Optional
 
 from src.application.ciclo import ParCiclo, ParametrosCiclo
 from src.application.decision import Configuracion
 from src.application.noticias import ParametrosNoticias
 from src.application.silencio import ParametrosSilencio
 from src.application.ordenes import ParametrosCierre, ParametrosOrden
+from src.domain.bloqueo_perdida import BloqueoPerdida
 from src.domain.cuenta import ParametrosCuenta
 from src.domain.filtros import (Filtro, FiltroAdx, FiltroAgotamiento, FiltroCaidaSeparacionDI, FiltroHorario,
                                 FiltroRsi, FiltroSeparacionDI)
@@ -37,6 +38,8 @@ class Config:
     adx_min: float
     rsi_max_compra: float
     rsi_min_venta: float
+    bloqueo_tras_perdida: bool
+    bloqueo_tras_perdida_velas: int
     agotamiento_max_atr: float
     lateral: FiltroLateral
     riesgo: ParametrosRiesgo
@@ -119,9 +122,16 @@ class Config:
 
     def pares_ciclo(self) -> dict[str, ParCiclo]:
         """Cada par del ciclo de decisión: sus parámetros de decisión, su símbolo de conversión y si está habilitado."""
-        return {s: ParCiclo(Configuracion(self.par(s), self.riesgo, self.filtros_par(s), self.cuenta, self.lectura),
-                          e.simbolo_eur, e.habilitado)
+        bloqueo = self.bloqueo_perdida()
+        return {s: ParCiclo(Configuracion(self.par(s), self.riesgo, self.filtros_par(s), self.cuenta, self.lectura,
+                                          bloqueo), e.simbolo_eur, e.habilitado)
                 for s, e in self.pares.items()}
+
+    def bloqueo_perdida(self) -> Optional[BloqueoPerdida]:
+        """El bloqueo tras pérdida en velas de la temporalidad de operar; None si está apagado."""
+        if not self.bloqueo_tras_perdida:
+            return None
+        return BloqueoPerdida(self.bloqueo_tras_perdida_velas, TEMPORALIDADES[self.temporalidad].duracion)
 
 
 def cargar_probador(entorno: Mapping[str, str]) -> ParametrosProbador:
@@ -181,6 +191,8 @@ DIRECTOS = {
     "adx_min": "ADX_MIN",
     "rsi_max_compra": "RSI_MAX_COMPRA",
     "rsi_min_venta": "RSI_MIN_VENTA",
+    "bloqueo_tras_perdida": "BLOQUEO_TRAS_PERDIDA",
+    "bloqueo_tras_perdida_velas": "BLOQUEO_TRAS_PERDIDA_VELAS",
     "agotamiento_max_atr": "AGOTAMIENTO_MAX_ATR",
     "lote_paso": "LOTE_PASO",
     "lote_max": "LOTE_MAX",

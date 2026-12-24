@@ -86,12 +86,19 @@ class DecisorHistorico:
         self._estado = EstadoCuenta(e, e, e, 0, 0, 0, 0.0)
         self.sin_dato = Counter()
         self._memoria, self._vela_memoria = {}, None
+        self._ultima_perdida = None     # cierre (bróker) de la última operación simulada en pérdida
 
     def __call__(self, p: Punto):
         if p.i_h1 != self._vela_memoria:          # otras velas cerradas: lo recordado ya no sirve
             self._memoria, self._vela_memoria = {}, p.i_h1
         with con_memoria(self._memoria):
             return self._decidir(p)
+
+    def cerrada(self, op: dict) -> None:
+        """El simulador avisa de cada operación cerrada: una pérdida activa el bloqueo, como `trade_outcomes` en
+        vivo."""
+        if op["eur"] < 0:
+            self._ultima_perdida = pd.Timestamp(op["cierre"], unit="s")
 
     def _velas_en(self, p: Punto, t: pd.Timestamp):
         """Las `n_velas` de la decisión: cerradas hasta `p.i_h1` más la vela en formación; None si no se puede
@@ -123,8 +130,8 @@ class DecisorHistorico:
         if cambio is None:
             return None
         precio = p.precio_apertura + (self._spread * c.par.pip_size if direccion == 1 else 0.0)
-        return self._orden(decidir(Mercado(velas, lectura, t.hour, self._spread, precio, cambio, self._estado), c),
-                           cambio)
+        m = Mercado(velas, lectura, t, self._spread, precio, cambio, self._estado, self._ultima_perdida)
+        return self._orden(decidir(m, c), cambio)
 
     def _orden(self, d, cambio: float):
         c = self._conf
