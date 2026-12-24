@@ -1,7 +1,7 @@
 from fastapi.testclient import TestClient
 
 from src.infrastructure.api.arranque import app_desde_config
-from src.infrastructure.config import cargar
+from src.infrastructure.config.montaje import cargar
 from test_config import entorno
 
 

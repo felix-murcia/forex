@@ -177,7 +177,15 @@ Hecho como abajo, con estos detalles:
 
 Commit: `refactor: menos complejidad en simulador, cierres, api y cuenta`.
 
-## Fase 6 — Configuración separada y despliegue
+## Fase 6 — Configuración separada y despliegue · HECHA
+
+Hecho como abajo, con estos detalles:
+- `leer_campos` pasa a pública: la usa `montaje`.
+- `cargar` monta `_lectura`, `_lateral`, `_riesgo`, `_cuenta`, `_salida` y `_ruptura`; el resto de valores pasa tal
+  cual con la tabla `DIRECTOS` (atributo de `Config` -> nombre en el `.env`).
+- `_pares` valida cada fila con `_entrada_par`; `_horas` usa `_hora_valida`.
+- Comprobado: la `Config` del `.env` real (y lo que deriva de ella) es idéntica antes y después (hash de su `repr`).
+- `test_complejidad.EXCEPCIONES` queda vacía.
 
 - **`src/infrastructure/config.py` pasa a ser el paquete `src/infrastructure/config/`:**
   - `entorno.py`: `leer_env`, `_leer_campos` y `ConfigError`.

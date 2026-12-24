@@ -6,7 +6,8 @@ import pandas as pd
 import pytest
 
 from src.infrastructure.cli.probar import Prueba, ejecutar, main
-from src.infrastructure.config import ConfigError, cargar, cargar_probador, leer_env
+from src.infrastructure.config.entorno import ConfigError, leer_env
+from src.infrastructure.config.montaje import cargar, cargar_probador
 from src.infrastructure.velas_csv import a_marco
 from test_config import EJEMPLO, entorno
 

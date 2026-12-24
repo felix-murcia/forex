@@ -518,3 +518,5 @@ egistro_diario.jsonl`, solo añadiendo. Prueba en seco con
   órdenes, puertos `Auditoria`, `EstadoDiario` y `Ordenes`, y `crear_app` con los casos de uso montados (`CasosEa`).
 - Refactor, fase 5 (2026-12-24): complejidad 6 o menos en simulador, cuenta, órdenes, riesgo, niveles, vela parcial y
   `crear_app`. Solo quedan en `test_complejidad` las excepciones de `config.py` (fase 6).
+- Refactor, fase 6 (2026-12-24): `src/infrastructure/config/` con `entorno`, `campos` y `montaje`; sin excepciones en
+  `test_complejidad`.

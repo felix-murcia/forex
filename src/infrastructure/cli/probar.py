@@ -15,7 +15,8 @@ import pandas as pd
 from src.application.probador import DatosHistoricos, DecisorHistorico, ParametrosPrueba, a_barras, probar_puntos
 from src.domain.simulador import Costes
 from src.domain.vela_parcial import puntos_intra
-from src.infrastructure.config import Config, ConfigError, ParametrosProbador, cargar, cargar_probador, leer_env
+from src.infrastructure.config.entorno import ConfigError, leer_env
+from src.infrastructure.config.montaje import Config, ParametrosProbador, cargar, cargar_probador
 from src.infrastructure.velas_csv import leer_velas
 
 

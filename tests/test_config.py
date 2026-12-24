@@ -7,7 +7,9 @@ from src.domain.filtros import (FiltroAdx, FiltroAgotamiento, FiltroCaidaSeparac
 from src.domain.ruptura import ParametrosRuptura
 from src.application.noticias import ParametrosNoticias
 from src.application.silencio import ParametrosSilencio
-from src.infrastructure.config import NOMBRES, NOMBRES_PROBADOR, ConfigError, cargar, cargar_probador, leer_env
+from src.infrastructure.config.campos import NOMBRES, NOMBRES_PROBADOR
+from src.infrastructure.config.entorno import ConfigError, leer_env
+from src.infrastructure.config.montaje import cargar, cargar_probador
 
 EJEMPLO = Path(__file__).resolve().parent.parent / ".env.example"
 

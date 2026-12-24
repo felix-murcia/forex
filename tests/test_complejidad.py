@@ -10,11 +10,7 @@ LIMITES = {"complejidad": 6, "lineas": 25, "argumentos": 5}
 RAMAS = (ast.If, ast.IfExp, ast.For, ast.AsyncFor, ast.While, ast.ExceptHandler, ast.match_case)
 FUNCIONES = (ast.FunctionDef, ast.AsyncFunctionDef)
 
-EXCEPCIONES = {   # (archivo, función, medida): fase del plan que la quita
-    ("infrastructure/config.py", "_horas", "complejidad"): 6,
-    ("infrastructure/config.py", "_pares", "complejidad"): 6,
-    ("infrastructure/config.py", "cargar", "lineas"): 6,
-}
+EXCEPCIONES: dict = {}   # (archivo, función, medida): fase del plan que la quita
 
 
 def _cuerpo(funcion):

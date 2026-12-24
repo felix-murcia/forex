@@ -26,7 +26,8 @@ from src.infrastructure.alertas_log import AlertasLog
 from src.infrastructure.api.app import CasosEa, crear_app
 from src.infrastructure.api.salud import anadir_salud, comprobaciones_salud
 from src.infrastructure.calendario_ff import CalendarioFF
-from src.infrastructure.config import Config, cargar, leer_env
+from src.infrastructure.config.entorno import leer_env
+from src.infrastructure.config.montaje import Config, cargar
 from src.infrastructure.mt5_directo import PuenteMt5Directo
 from src.infrastructure.mt5_http import PuenteMt5Http
 from src.infrastructure.registro import configurar_log
