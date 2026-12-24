@@ -523,3 +523,5 @@ egistro_diario.jsonl`, solo añadiendo. Prueba en seco con
 - Despliegue (2026-12-24, 16:19 UTC): refactor fases 4, 5 y 6 juntas. `/salud` 200; 15 `/predict` con 200 de 16:20 a
   16:22, sin respuestas distintas de 200; motivos de HOLD como antes. Sigue sin `/v1/orders/prepare` con el código
   nuevo: se comprueba con la próxima orden.
+- Despliegue (2026-12-24, 16:31 UTC): `leer_env` lee el `.env` en UTF-8. `/salud` 200; 15 `/predict` con 200 de 16:31
+  a 16:33, sin respuestas distintas de 200; motivos de HOLD como antes.
