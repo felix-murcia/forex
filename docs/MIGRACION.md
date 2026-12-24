@@ -346,4 +346,6 @@ probador.
   señal del lateral. Con H1 2023–2026 de 4 pares, comparando el rango de las 24 h siguientes en las velas que no son
   laterales y en las que sí: el ADX H4 bajo marca justo las que luego se mueven más (−0,29 ATR, en los 4 pares y los
   dos tramos); con él, «2 de 4» −0,09, «3 de 4» 0,00 y «4 de 4» +0,10. Sin él, «2 de 3» +0,10 y «3 de 3» +0,28
-  (marca el 11 % de las velas frente al 40 %). No se añade; `LATERAL_SENALES_MIN=3`.
+  (marca el 11 % de las velas frente al 40 %). No se añade. «3 de 3» se descartó antes de desplegarlo: es más
+  permisivo y no habría parado la compra de GBPCAD de las 12:13 en pleno rango (solo 1 de 3 señales decía lateral).
+  Sigue `LATERAL_SENALES_MIN=2`.
