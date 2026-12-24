@@ -406,3 +406,6 @@ bróker en `trade_outcomes`; la única conversión vive en `src/domain/reloj.py`
   las críticas nunca se limitan) y `infrastructure/alertas_log.py` (logger `alertas`, en UTC, a `v3.log`). Legacy
   además mandaba a Telegram: descartado por decisión de Félix. Primer consumidor: el cierre rechazado con 422, que no
   llega a `trade_outcomes`, es alerta `CRITICO`.
+- Despliegue (2026-12-24, 13:09:40 UTC): `master` avanza a la rama `refactor-clean-code` (refactor fases 0 y 1 y
+  funcionalidades fase 2). `/docs` 200; los ciclos de USDJPY y AUDNZD de las 13:10 dan los mismos motivos que los de las
+  13:09 con el código anterior.

@@ -29,7 +29,7 @@ sin declarar** es lo que recoge este plan. Pruebas principales:
 
 `docs/MIGRACION.md`, «Inventario de legacy».
 
-## Fase 2 — Alertas · HECHA (pendiente de desplegar)
+## Fase 2 — Alertas · HECHA (desplegada el 2026-12-24)
 
 Las fases siguientes avisan a través de esta.
 - Puerto `Alertas` con `avisar(nivel, componente, mensaje)` y niveles `AVISO`, `ERROR` y `CRITICO`.
