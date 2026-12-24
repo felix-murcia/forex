@@ -6,7 +6,7 @@ from src.domain.riesgo import Par, ParametrosRiesgo, preparar, valor_pip_eur
 
 P = ParametrosRiesgo(nivel_margen_pips=3.0, comision_por_lote_eur=5.0, ganancia_min_eur=3.0,
                      sl_min_pips=10.0, sl_max_pips=50.0, sl_atr_tope=1.5,
-                     nivel_min_pips=5.0, nivel_atr=0.75, ventana_niveles=120, swing_lado=2)
+                     nivel_min_pips=5.0, nivel_atr=0.75, ventana_niveles=120, swing_lado=2, spread_max_frac_sl=0.10)
 EURUSD = Par("EURUSD", pip_size=0.0001, tamano_contrato=100000, lote_paso=0.01, lote_max=0.5,
              riesgo_pct=0.01, bloqueo_min_eur=4.0)
 USDJPY = Par("USDJPY", pip_size=0.01, tamano_contrato=100000, lote_paso=0.01, lote_max=0.5,
@@ -25,9 +25,9 @@ def velas(precio=1.1000, arriba=1.1040, abajo=1.0980):
     return alto, bajo
 
 
-def operar(direccion=1, equity=1000.0, atr=0.0020, par=EURUSD, eur=1.10, **cambios):
+def operar(direccion=1, equity=1000.0, atr=0.0020, par=EURUSD, eur=1.10, spread=0.5, **cambios):
     alto, bajo = velas()
-    return preparar(par, replace(P, **cambios), direccion, 1.1000, equity, atr, alto, bajo, eur)
+    return preparar(par, replace(P, **cambios), direccion, 1.1000, equity, atr, alto, bajo, eur, spread)
 
 
 def test_una_compra_factible_cumple_los_tres_invariantes():
@@ -52,7 +52,7 @@ def test_los_precios_de_sl_y_tp_van_en_el_sentido_de_la_operacion():
 
 def test_sin_nivel_objetivo_no_se_abre():
     alto, bajo = velas()
-    op = preparar(EURUSD, P, -1, 1.1000, 1000.0, 0.0020, alto, [b + 1 for b in bajo], 1.10)
+    op = preparar(EURUSD, P, -1, 1.1000, 1000.0, 0.0020, alto, [b + 1 for b in bajo], 1.10, 0.5)
     assert not op.ok and op.motivo == "sin_nivel_objetivo"
 
 
@@ -69,13 +69,13 @@ def test_si_el_riesgo_no_llega_al_bloqueo_no_se_abre():
 def test_un_objetivo_que_no_paga_la_ganancia_minima_no_se_abre():
     alto, bajo = velas()
     exigente = replace(P, ganancia_min_eur=100.0)
-    op = preparar(EURUSD, exigente, 1, 1.1000, 1000.0, 0.0020, alto, bajo, 1.10)
+    op = preparar(EURUSD, exigente, 1, 1.1000, 1000.0, 0.0020, alto, bajo, 1.10, 0.5)
     assert not op.ok and op.motivo == "tp_no_paga"
 
 
 def test_un_nivel_dentro_de_la_banda_no_cuenta_como_objetivo():
     alto, bajo = velas(arriba=1.1007)    # a 7 pips, menos que 0,75 ATR (15 pips)
-    op = preparar(EURUSD, P, 1, 1.1000, 1000.0, 0.0020, alto, bajo, 1.10)
+    op = preparar(EURUSD, P, 1, 1.1000, 1000.0, 0.0020, alto, bajo, 1.10, 0.5)
     assert not op.ok and op.motivo == "sin_nivel_objetivo"
 
 
@@ -83,7 +83,7 @@ def test_un_par_jpy_usa_su_pip_y_su_conversion():
     # USDJPY a 160: pip 0,01; ATR 0,40 = 40 pips; niveles a 80 arriba y 40 abajo
     alto = [160.00, 160.10, 160.20, 160.80, 160.20, 160.05, 160.00, 160.00]
     bajo = [159.50, 159.60, 159.80, 160.00, 159.80, 159.60, 159.90, 159.95]
-    op = preparar(USDJPY, P, 1, 160.00, 1000.0, 0.40, alto, bajo, 160.0)
+    op = preparar(USDJPY, P, 1, 160.00, 1000.0, 0.40, alto, bajo, 160.0, 0.5)
     assert op.ok
     assert op.tp_pips == pytest.approx(77.0) and op.sl_pips == pytest.approx(43.0)
     assert op.precio_tp == pytest.approx(160.77) and op.precio_sl == pytest.approx(159.57)
@@ -92,7 +92,7 @@ def test_un_par_jpy_usa_su_pip_y_su_conversion():
 def test_sin_soporte_por_detras_no_se_abre():
     alto, bajo = velas()
     sin_soporte = [b + 0.0030 if i == 5 else b for i, b in enumerate(bajo)]   # el swing bajo desaparece
-    op = preparar(EURUSD, P, 1, 1.1000, 1000.0, 0.0020, alto, sin_soporte, 1.10)
+    op = preparar(EURUSD, P, 1, 1.1000, 1000.0, 0.0020, alto, sin_soporte, 1.10, 0.5)
     assert not op.ok and op.motivo == "sin_nivel_stop"
 
 
@@ -100,3 +100,22 @@ def test_un_stop_fuera_de_los_topes_no_se_abre():
     assert operar(1, sl_atr_tope=1.0).motivo == "stop_fuera_de_topes"     # 23 pips > 1,0 x ATR 20
     assert operar(1, sl_max_pips=20.0).motivo == "stop_fuera_de_topes"    # 23 pips > 20
     assert operar(1, sl_min_pips=30.0).motivo == "stop_fuera_de_topes"    # 23 pips < 30
+
+
+def test_el_spread_no_puede_pasar_de_su_fraccion_del_sl():
+    sl = operar(1).sl_pips                                              # 23 pips: hasta 2,3 pips de spread
+    assert operar(1, spread=0.10 * sl).ok
+    assert operar(1, spread=0.10 * sl + 0.01).motivo == "spread_caro"
+
+
+def test_en_un_par_jpy_el_spread_tambien_se_compara_en_pips_con_el_sl():
+    alto = [160.00, 160.10, 160.20, 160.80, 160.20, 160.05, 160.00, 160.00]
+    bajo = [159.50, 159.60, 159.80, 160.00, 159.80, 159.60, 159.90, 159.95]
+    assert preparar(USDJPY, P, 1, 160.00, 1000.0, 0.40, alto, bajo, 160.0, 4.3).ok          # SL 43 pips
+    assert preparar(USDJPY, P, 1, 160.00, 1000.0, 0.40, alto, bajo, 160.0, 4.4).motivo == "spread_caro"
+
+
+def test_sin_spread_no_se_abre_y_se_nombra():
+    import math
+    assert operar(1, spread=None).motivo == "sin dato: spread"
+    assert operar(1, spread=math.nan).motivo == "sin dato: spread"

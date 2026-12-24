@@ -77,7 +77,7 @@ CAMPOS: dict[str, Callable[[str], object]] = {
     "PERIODO_WILDER": int,
     "DI_SEPARACION_MIN": float,
     "EMA_PERIODO": int,
-    "SPREAD_MAX_PIPS": float,
+    "SPREAD_MAX_FRAC_SL": float,
     "AGOTAMIENTO_MAX_ATR": float,
     "LATERAL_VENTANA_HORAS": int,
     "LATERAL_DESPLAZAMIENTO_MAX_ATR": float,
@@ -171,7 +171,6 @@ class Config:
     periodo_wilder: int
     di_separacion_min: float
     ema_periodo: int
-    spread_max_pips: float
     agotamiento_max_atr: float
     lateral: ParametrosLateral
     riesgo: ParametrosRiesgo
@@ -204,7 +203,7 @@ class Config:
         """Filtros de apertura del par: su horario y los límites globales. KeyError si no existe."""
         e = self.pares[simbolo]
         return ParametrosFiltros(hora_desde=e.hora_desde, hora_hasta=e.hora_hasta,
-                                 spread_max_pips=self.spread_max_pips, agotamiento_max_atr=self.agotamiento_max_atr,
+                                 agotamiento_max_atr=self.agotamiento_max_atr,
                                  di_separacion_min=self.di_separacion_min)
 
     def parametros_ciclo(self) -> ParametrosCiclo:
@@ -258,7 +257,7 @@ def cargar(entorno: Mapping[str, str]) -> Config:
         periodo_wilder=v["PERIODO_WILDER"],
         di_separacion_min=v["DI_SEPARACION_MIN"],
         ema_periodo=v["EMA_PERIODO"],
-        spread_max_pips=v["SPREAD_MAX_PIPS"], agotamiento_max_atr=v["AGOTAMIENTO_MAX_ATR"],
+        agotamiento_max_atr=v["AGOTAMIENTO_MAX_ATR"],
         lateral=ParametrosLateral(
             periodo_wilder=v["PERIODO_WILDER"], ventana_horas=v["LATERAL_VENTANA_HORAS"],
             desplazamiento_max_atr=v["LATERAL_DESPLAZAMIENTO_MAX_ATR"],
@@ -271,7 +270,8 @@ def cargar(entorno: Mapping[str, str]) -> Config:
             ganancia_min_eur=v["GANANCIA_MIN_EUR"], sl_min_pips=v["SL_MIN_PIPS"], sl_max_pips=v["SL_MAX_PIPS"],
             sl_atr_tope=v["SL_ATR_TOPE"],
             nivel_min_pips=v["NIVEL_MIN_PIPS"], nivel_atr=v["NIVEL_ATR"],
-            ventana_niveles=v["VENTANA_NIVELES"], swing_lado=v["SWING_LADO"]),
+            ventana_niveles=v["VENTANA_NIVELES"], swing_lado=v["SWING_LADO"],
+            spread_max_frac_sl=v["SPREAD_MAX_FRAC_SL"]),
         cuenta=ParametrosCuenta(
             perdida_diaria_max_frac=v["PERDIDA_DIARIA_MAX_FRAC"], caida_max_frac=v["CAIDA_MAX_FRAC"],
             max_posiciones_par=v["MAX_POSICIONES_PAR"], max_posiciones_total=v["MAX_POSICIONES_TOTAL"],

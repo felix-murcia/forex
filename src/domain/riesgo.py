@@ -1,6 +1,7 @@
 """Riesgo por operación: stop, objetivo, lote por riesgo y contrato de dinero (I1, I2, I3)."""
 from dataclasses import dataclass
 from decimal import Decimal
+from typing import Optional
 
 from src.domain.niveles import nivel_mas_cercano
 
@@ -28,6 +29,7 @@ class ParametrosRiesgo:
     nivel_atr: float           # un nivel cuenta a partir de esto x ATR
     ventana_niveles: int
     swing_lado: int
+    spread_max_frac_sl: float  # el spread no puede pasar de esta fracción del SL
 
 
 @dataclass(frozen=True)
@@ -55,10 +57,10 @@ def _lotes_por_riesgo(riesgo_max_eur: float, sl_pips: float, ppl_eur: float, par
 
 
 def preparar(par: Par, p: ParametrosRiesgo, direccion: int, precio: float, equity: float,
-             atr: float, alto, bajo, divisa_por_eur: float) -> Operacion:
+             atr: float, alto, bajo, divisa_por_eur: float, spread_pips: Optional[float]) -> Operacion:
     """Stop y objetivo en los soportes y resistencias más cercanos (a 0,75 ATR o más): el SL `nivel_margen_pips` tras
-    su nivel y el TP otros tantos antes del suyo; nunca se inventan. Lote por riesgo. Si algún invariante no se
-    cumple, no se abre y se dice por qué."""
+    su nivel y el TP otros tantos antes del suyo; nunca se inventan. El spread no pasa de `spread_max_frac_sl` del SL.
+    Lote por riesgo. Si algún invariante no se cumple, no se abre y se dice por qué."""
     atr_pips = atr / par.pip_size
     banda = max(p.nivel_atr * atr_pips, p.nivel_min_pips) * par.pip_size
     cerca = lambda arriba: nivel_mas_cercano(alto, bajo, arriba, precio, banda, p.swing_lado, p.ventana_niveles)
@@ -71,6 +73,10 @@ def preparar(par: Par, p: ParametrosRiesgo, direccion: int, precio: float, equit
     sl_pips = abs(precio - stop) / par.pip_size + p.nivel_margen_pips
     if not p.sl_min_pips <= sl_pips <= min(p.sl_max_pips, p.sl_atr_tope * atr_pips):
         return Operacion(False, "stop_fuera_de_topes")
+    if spread_pips is None or spread_pips != spread_pips:
+        return Operacion(False, "sin dato: spread")
+    if spread_pips > p.spread_max_frac_sl * sl_pips:
+        return Operacion(False, "spread_caro")
     tp_pips = abs(objetivo - precio) / par.pip_size - p.nivel_margen_pips
 
     ppl = valor_pip_eur(par, divisa_por_eur)

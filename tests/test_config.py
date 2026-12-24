@@ -17,15 +17,15 @@ def test_el_ejemplo_es_una_configuracion_valida(tmp_path):
     assert cfg.periodo_wilder == 14 and cfg.ema_periodo == 20
     eurusd, usdjpy = cfg.filtros_par("EURUSD"), cfg.filtros_par("USDJPY")
     assert (eurusd.hora_desde, eurusd.hora_hasta, usdjpy.hora_desde, usdjpy.hora_hasta) == (9, 21, 2, 21)
-    assert eurusd.spread_max_pips == 2.0 and usdjpy.agotamiento_max_atr == eurusd.agotamiento_max_atr == 2.5
+    assert cfg.riesgo.spread_max_frac_sl == 0.10 and usdjpy.agotamiento_max_atr == eurusd.agotamiento_max_atr == 2.5
     assert cfg.lateral.desplazamiento_max_atr == 1.5 and cfg.lateral.periodo_wilder == cfg.periodo_wilder
     assert eurusd.di_separacion_min == 0.05
 
 
 def test_si_falta_un_parametro_no_arranca_y_dice_cual(tmp_path):
     e = entorno(tmp_path)
-    del e["SPREAD_MAX_PIPS"]
-    with pytest.raises(ConfigError, match="SPREAD_MAX_PIPS"):
+    del e["SPREAD_MAX_FRAC_SL"]
+    with pytest.raises(ConfigError, match="SPREAD_MAX_FRAC_SL"):
         cargar(e)
 
 

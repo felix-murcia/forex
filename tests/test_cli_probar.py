@@ -33,7 +33,7 @@ def mundo(tmp_path):
     pares = json.loads(leer_env(EJEMPLO)["PAIRS"])
     for p in pares:
         p.update(hora_desde=0, hora_hasta=24)                    # sin horario, spread ni agotamiento que bloqueen
-    cfg = cargar(entorno(tmp_path, PAIRS=json.dumps(pares), SPREAD_MAX_PIPS="100", AGOTAMIENTO_MAX_ATR="100"))
+    cfg = cargar(entorno(tmp_path, PAIRS=json.dumps(pares), SPREAD_MAX_FRAC_SL="100", AGOTAMIENTO_MAX_ATR="100"))
     return cfg, cargar_probador(entorno(tmp_path)), a_marco(m1, "H1")
 
 

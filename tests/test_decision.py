@@ -9,8 +9,8 @@ from src.domain.riesgo import ParametrosRiesgo, Par
 from falsos import ONDAS   # bajada y subida con ondas: hay cruce de DI y máximos por encima del precio
 
 PAR = Par("EURUSD", 0.0001, 100000, 0.01, 0.5, 0.01, 4.0)
-RIESGO = ParametrosRiesgo(3.0, 5.0, 3.0, 0.0, 1000.0, 100.0, 5.0, 0.75, 120, 2)   # topes del SL abiertos
-ABIERTO = ParametrosFiltros(hora_desde=0, hora_hasta=24, spread_max_pips=100.0, agotamiento_max_atr=100.0,
+RIESGO = ParametrosRiesgo(3.0, 5.0, 3.0, 0.0, 1000.0, 100.0, 5.0, 0.75, 120, 2, 100.0)   # topes del SL y del spread abiertos
+ABIERTO = ParametrosFiltros(hora_desde=0, hora_hasta=24, agotamiento_max_atr=100.0,
                             di_separacion_min=0.0)
 CUENTA = ParametrosCuenta(0.05, 1.0, 1, 5, 5, 1.0)
 LATERAL = ParametrosLateral(14, 24, 1.5, 12, 26, 9, 0.15, 20, 0.5, 2)
@@ -43,14 +43,23 @@ def test_sin_sentido_no_se_decide():
 
 
 def test_los_filtros_y_la_cuenta_se_acumulan_como_motivos():
-    cerrado = ParametrosFiltros(hora_desde=9, hora_hasta=21, spread_max_pips=0.1, agotamiento_max_atr=100.0,
-                                di_separacion_min=0.0)
+    cerrado = ParametrosFiltros(hora_desde=9, hora_hasta=21, agotamiento_max_atr=100.0, di_separacion_min=1.0)
     sin_cupo = EstadoCuenta(1000.0, 1000.0, 1000.0, 1, 1, 0, 0.0)
-    d = decidir(mercado(ONDAS, hora_broker=3, spread_pips=1.0, estado=sin_cupo), config(cerrado))
+    d = decidir(mercado(ONDAS, hora_broker=3, estado=sin_cupo), config(cerrado))
     assert d.operacion is None
     assert any("horario" in m for m in d.motivos)
-    assert any("spread" in m for m in d.motivos)
+    assert any("separación DI" in m for m in d.motivos)
     assert any("por par" in m for m in d.motivos)
+
+
+def test_el_spread_se_compara_con_el_sl_de_la_operacion():
+    from dataclasses import replace
+    estricta = replace(config(), riesgo=replace(RIESGO, spread_max_frac_sl=0.10))
+    abiertas = [(n, decidir(mercado(ONDAS[:n]), estricta)) for n in range(60, 160)]
+    n, d = next((n, d) for n, d in abiertas if d.operacion is not None and d.operacion.ok)
+    sl = d.operacion.sl_pips
+    assert decidir(mercado(ONDAS[:n], spread_pips=0.10 * sl - 0.01), estricta).operacion.ok
+    assert decidir(mercado(ONDAS[:n], spread_pips=0.10 * sl + 0.01), estricta).motivos == ["spread_caro"]
 
 
 def test_la_decision_no_cambia_con_una_sola_serie():

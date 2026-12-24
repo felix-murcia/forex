@@ -60,10 +60,11 @@ def decidir(m: Mercado, c: Configuracion) -> Decision:
         extension = extension_en_precio(extension, direccion, ultimo, m.precio, rango)
     mas, menos = di(alto, bajo, cierre, c.periodo_wilder)
     separacion = direccion * float(mas[-1] - menos[-1])   # con la vela en formación, como los demás filtros
-    motivos = motivos_bloqueo(direccion, m.hora_broker, m.spread_pips, extension, separacion,
+    motivos = motivos_bloqueo(direccion, m.hora_broker, extension, separacion,
                               es_lateral(m.velas, c.lateral), c.filtros)
     motivos += motivos_cuenta(m.estado, c.cuenta)
     if motivos:
         return Decision(direccion, None, motivos)
-    op = preparar(c.par, c.riesgo, direccion, float(m.precio), m.estado.equity, rango, alto, bajo, m.divisa_por_eur)
+    op = preparar(c.par, c.riesgo, direccion, float(m.precio), m.estado.equity, rango, alto, bajo, m.divisa_por_eur,
+                 m.spread_pips)
     return Decision(direccion, op, [] if op.ok else [op.motivo])

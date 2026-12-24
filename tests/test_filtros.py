@@ -2,11 +2,11 @@ import math
 
 from src.domain.filtros import ParametrosFiltros, extension_en_precio, motivos_bloqueo
 
-P = ParametrosFiltros(hora_desde=9, hora_hasta=21, spread_max_pips=2.0, agotamiento_max_atr=1.5, di_separacion_min=0.10)
+P = ParametrosFiltros(hora_desde=9, hora_hasta=21, agotamiento_max_atr=1.5, di_separacion_min=0.10)
 
 
-def motivos(direccion=1, hora=12, spread=1.0, extension=0.0, separacion=0.5, lateral=False):
-    return motivos_bloqueo(direccion, hora, spread, extension, separacion, lateral, P)
+def motivos(direccion=1, hora=12, extension=0.0, separacion=0.5, lateral=False):
+    return motivos_bloqueo(direccion, hora, extension, separacion, lateral, P)
 
 
 def test_el_adx_ya_no_es_filtro():
@@ -30,9 +30,9 @@ def test_horario_incluye_el_inicio_y_excluye_el_final():
     assert "horario" in motivos(hora=8)[0] and "horario" in motivos(hora=21)[0]
 
 
-def test_spread_sobre_el_maximo():
-    assert motivos(spread=2.0) == []
-    assert "spread" in motivos(spread=2.1)[0]
+def test_el_spread_ya_no_es_un_filtro_sino_parte_del_riesgo():
+    import inspect
+    assert "spread_pips" not in inspect.signature(motivos_bloqueo).parameters and not hasattr(P, "spread_max_pips")
 
 
 def test_motivos_bloqueo_no_acepta_tendencia():
@@ -48,7 +48,7 @@ def test_agotamiento_solo_en_la_direccion_de_la_senal():
 
 def test_lateral_va_primero_y_los_motivos_se_acumulan():
     assert motivos(lateral=True, hora=3)[0].startswith("mercado lateral")
-    assert len(motivos(lateral=True, hora=3, spread=5.0)) == 3
+    assert len(motivos(lateral=True, hora=3, extension=3.0)) == 3
 
 
 def test_la_separacion_de_los_di_debe_superar_el_minimo():
@@ -63,8 +63,8 @@ def test_sin_separacion_de_los_di_bloquea_y_se_nombra():
 
 
 def test_un_dato_que_falta_bloquea_y_se_nombra():
-    for campo in ("spread", "extension", "lateral"):
-        valor = {campo: None if campo in ("spread", "lateral") else math.nan}
+    for campo in ("extension", "lateral"):
+        valor = {campo: None if campo == "lateral" else math.nan}
         assert f"sin dato: {campo}" in motivos(**valor)
 
 

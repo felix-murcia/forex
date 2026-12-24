@@ -7,7 +7,6 @@ from typing import Optional
 class ParametrosFiltros:
     hora_desde: int
     hora_hasta: int  # excluida
-    spread_max_pips: float
     agotamiento_max_atr: float
     di_separacion_min: float   # el DI del sentido debe superar al contrario en más de esto (0 a 1)
 
@@ -23,7 +22,7 @@ def extension_en_precio(extension_atr: float, direccion: int, ultimo_cierre: flo
 
 
 def motivos_bloqueo(
-    direccion: int, hora_broker: int, spread_pips: Optional[float], extension_atr: Optional[float],
+    direccion: int, hora_broker: int, extension_atr: Optional[float],
     separacion_di: Optional[float], lateral: Optional[bool], p: ParametrosFiltros,
 ) -> list[str]:
     """Todos los motivos para no abrir en `direccion` (1 compra, -1 venta), de más a menos restrictivo.
@@ -41,10 +40,6 @@ def motivos_bloqueo(
         motivos.append(f"separación DI {separacion_di:.2f} <= {p.di_separacion_min}")
     if not p.hora_desde <= hora_broker < p.hora_hasta:
         motivos.append(f"fuera de horario: {hora_broker}h del bróker (se abre de {p.hora_desde} a {p.hora_hasta})")
-    if _falta(spread_pips):
-        motivos.append("sin dato: spread")
-    elif spread_pips > p.spread_max_pips:
-        motivos.append(f"spread {spread_pips:.1f} pips > {p.spread_max_pips}")
     if _falta(extension_atr):
         motivos.append("sin dato: extension")
     elif extension_atr * direccion > p.agotamiento_max_atr:
