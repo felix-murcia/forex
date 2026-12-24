@@ -342,3 +342,8 @@ probador.
 - Fase 7: desplegado a las 12:12 (`master` en `089d70c`, `.env` actualizado por Claude con permiso de Félix,
   `forex-v3` reiniciado, `/docs` 200). Primer ciclo (12:13): GBPCAD BUY; EURUSD y USDCHF «mercado lateral»,
   USDJPY «separación DI 0.04 <= 0.05», AUDNZD lateral, separación y fuera de horario.
+- Tras el plan sin gatillo (2026-12-24): se estudió añadir el ADX(14) H4 (última H4 cerrada, < 0,25) como cuarta
+  señal del lateral. Con H1 2023–2026 de 4 pares, comparando el rango de las 24 h siguientes en las velas que no son
+  laterales y en las que sí: el ADX H4 bajo marca justo las que luego se mueven más (−0,29 ATR, en los 4 pares y los
+  dos tramos); con él, «2 de 4» −0,09, «3 de 4» 0,00 y «4 de 4» +0,10. Sin él, «2 de 3» +0,10 y «3 de 3» +0,28
+  (marca el 11 % de las velas frente al 40 %). No se añade; `LATERAL_SENALES_MIN=3`.
