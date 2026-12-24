@@ -4,9 +4,8 @@ import pandas as pd
 from src.domain.lateral import ParametrosLateral, es_lateral
 
 P = ParametrosLateral(periodo_wilder=14, ventana_horas=24, desplazamiento_max_atr=1.5,
-                      bollinger_periodo=20, bollinger_desviaciones=2.0, bb_pos_max=0.8,
                       macd_rapida=12, macd_lenta=26, macd_senal=9, macd_hist_max=0.0002, sma_periodo=200,
-                      sma_pendiente_max_atr=0.5, senales_min=3)
+                      sma_pendiente_max_atr=0.5, senales_min=2)
 
 
 def h1(cierres):
@@ -25,14 +24,18 @@ def test_un_rango_estrecho_es_lateral():
 
 def test_basta_con_las_senales_minimas():
     from dataclasses import replace
-    con_pendiente = replace(P, sma_pendiente_max_atr=-1.0)       # la SMA deja de contar como plana: 3 de 4
+    con_pendiente = replace(P, sma_pendiente_max_atr=-1.0)       # la SMA deja de contar como plana: 2 de 3
     assert es_lateral(h1(rango()), con_pendiente) is True
-    assert es_lateral(h1(rango()), replace(con_pendiente, senales_min=4)) is False
+    assert es_lateral(h1(rango()), replace(con_pendiente, senales_min=3)) is False
 
 
 def test_una_tendencia_limpia_no_es_lateral():
-    # desplazamiento grande y SMA con pendiente: dos señales de tendencia; MACD y Bollinger no bastan
+    # desplazamiento grande y SMA con pendiente: dos señales de tendencia; el MACD solo no basta
     assert es_lateral(h1(1.1 + np.arange(300) * 0.001), P) is False
+
+
+def test_bollinger_ya_no_es_senal_del_lateral():
+    assert not {"bollinger_periodo", "bollinger_desviaciones", "bb_pos_max"} & set(ParametrosLateral.__dataclass_fields__)
 
 
 def test_el_adx_ya_no_es_senal_del_lateral():

@@ -81,9 +81,6 @@ CAMPOS: dict[str, Callable[[str], object]] = {
     "AGOTAMIENTO_MAX_ATR": float,
     "LATERAL_VENTANA_HORAS": int,
     "LATERAL_DESPLAZAMIENTO_MAX_ATR": float,
-    "BOLLINGER_PERIODO": int,
-    "BOLLINGER_DESVIACIONES": float,
-    "LATERAL_BB_POS_MAX": float,
     "MACD_RAPIDA": int,
     "MACD_LENTA": int,
     "MACD_SENAL": int,
@@ -265,8 +262,6 @@ def cargar(entorno: Mapping[str, str]) -> Config:
         lateral=ParametrosLateral(
             periodo_wilder=v["PERIODO_WILDER"], ventana_horas=v["LATERAL_VENTANA_HORAS"],
             desplazamiento_max_atr=v["LATERAL_DESPLAZAMIENTO_MAX_ATR"],
-            bollinger_periodo=v["BOLLINGER_PERIODO"], bollinger_desviaciones=v["BOLLINGER_DESVIACIONES"],
-            bb_pos_max=v["LATERAL_BB_POS_MAX"],
             macd_rapida=v["MACD_RAPIDA"], macd_lenta=v["MACD_LENTA"], macd_senal=v["MACD_SENAL"],
             sma_periodo=v["LATERAL_SMA_PERIODO"], sma_pendiente_max_atr=v["LATERAL_SMA_PENDIENTE_MAX_ATR"],
             senales_min=v["LATERAL_SENALES_MIN"],

@@ -1,4 +1,4 @@
-"""Mercado lateral: al menos `senales_min` de las cuatro señales de lateralidad se cumplen."""
+"""Mercado lateral: al menos `senales_min` de las tres señales de lateralidad se cumplen."""
 from dataclasses import dataclass
 from typing import Optional
 
@@ -13,23 +13,20 @@ class ParametrosLateral:
     periodo_wilder: int
     ventana_horas: int
     desplazamiento_max_atr: float
-    bollinger_periodo: int
-    bollinger_desviaciones: float
-    bb_pos_max: float
     macd_rapida: int
     macd_lenta: int
     macd_senal: int
     macd_hist_max: float
     sma_periodo: int
     sma_pendiente_max_atr: float   # SMA plana: su cambio en `ventana_horas`, en ATR, no supera este valor
-    senales_min: int   # señales de lateralidad (de 4) que bastan para declarar lateral
+    senales_min: int   # señales de lateralidad (de 3) que bastan para declarar lateral
 
 
 def es_lateral(h1: pd.DataFrame, p: ParametrosLateral) -> Optional[bool]:
     """`h1`: velas de operar (índice horario; high, low, close), la última la actual.
 
     Devuelve None si falta algún dato: no se decide, y el filtro bloquea."""
-    minimo = max(p.bollinger_periodo, p.macd_lenta + p.macd_senal, p.periodo_wilder + 1, p.sma_periodo)
+    minimo = max(p.macd_lenta + p.macd_senal, p.periodo_wilder + 1, p.sma_periodo)
     if len(h1) < minimo:
         return None
     c = h1["close"].to_numpy(float)
@@ -38,18 +35,14 @@ def es_lateral(h1: pd.DataFrame, p: ParametrosLateral) -> Optional[bool]:
     k = int(h1.index.searchsorted(h1.index[-1] - pd.Timedelta(hours=p.ventana_horas), side="right"))
     if k == 0 or np.isnan(rango) or rango <= 0:
         return None
-    ventana = c[-p.bollinger_periodo:]
-    with np.errstate(invalid="ignore", divide="ignore"):
-        posicion = (ultimo - ventana.mean()) / (p.bollinger_desviaciones * ventana.std(ddof=1))
     macd = ema(c, p.macd_rapida) - ema(c, p.macd_lenta)
     histograma = float((macd - ema(macd, p.macd_senal))[-1]) / ultimo
-    if np.isnan(posicion) or k < p.sma_periodo:
+    if k < p.sma_periodo:
         return None
     pendiente_sma = abs(float(c[-p.sma_periodo:].mean()) - float(c[k - p.sma_periodo:k].mean())) / rango
     desplazamiento = abs(ultimo - float(c[k - 1])) / rango
     senales = (
         desplazamiento <= p.desplazamiento_max_atr,
-        abs(posicion) <= p.bb_pos_max,
         abs(histograma) < p.macd_hist_max,
         pendiente_sma <= p.sma_pendiente_max_atr,
     )
