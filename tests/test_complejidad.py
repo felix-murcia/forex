@@ -34,8 +34,6 @@ EXCEPCIONES = {   # (archivo, función, medida): fase del plan que la quita
     ("application/ciclo.py", "estado_cuenta", "argumentos"): 4,
     ("infrastructure/api/app.py", "crear_app", "argumentos"): 4,
     ("application/ordenes.py", "_rechazo_de_solicitud", "complejidad"): 5,
-    ("application/ordenes.py", "_registrar", "complejidad"): 5,
-    ("application/ordenes.py", "_registrar", "lineas"): 5,
     ("domain/cuenta.py", "motivos_cuenta", "complejidad"): 5,
     ("domain/niveles.py", "nivel_mas_cercano", "complejidad"): 5,
     ("domain/riesgo.py", "_con_dinero", "complejidad"): 5,

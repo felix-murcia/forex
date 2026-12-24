@@ -29,7 +29,8 @@ class RepositorioPostgres:
         return None if volumen is None else float(volumen)
 
     async def confirmar_orden(self, id_orden, id_mt5, id_posicion) -> None:
-        await self._pool.execute("UPDATE orders SET mt5_order_id=$2, mt5_position_id=$3 WHERE id=$1",
+        await self._pool.execute("UPDATE orders SET mt5_order_id=COALESCE($2, mt5_order_id), "
+                                 "mt5_position_id=COALESCE($3, mt5_position_id) WHERE id=$1",
                                  id_orden, id_mt5, id_posicion)
 
     async def cerrar_orden(self, id_orden) -> None:

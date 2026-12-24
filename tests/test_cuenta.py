@@ -41,3 +41,9 @@ def test_acumula_todos_los_motivos():
 def test_un_equity_no_positivo_o_sin_base_bloquea_y_se_nombra():
     assert "sin equity" in motivos_cuenta(estado(equity=0.0), P)[0]
     assert "sin equity" in motivos_cuenta(estado(equity_inicio_dia=0.0), P)[0]
+
+
+def test_un_pnl_inverosimil_mueve_mas_de_la_fraccion_del_equity():
+    from src.domain.cuenta import pnl_inverosimil
+    assert pnl_inverosimil(200.01, 1000.0, 0.2) and pnl_inverosimil(-200.01, 1000.0, 0.2)
+    assert not pnl_inverosimil(200.0, 1000.0, 0.2) and not pnl_inverosimil(-50.0, 1000.0, 0.2)

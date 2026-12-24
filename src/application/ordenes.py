@@ -1,12 +1,12 @@
 """Casos de uso de las órdenes: aprobar la apertura (gate del EA) y registrar el cierre. Sin I/O propio."""
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from typing import Mapping, Optional
 
 from src.application.ciclo import ParCiclo, estado_cuenta
 from src.application.alertas import Nivel
 from src.application.puertos import Alertas, PuenteMercado, Repositorio
-from src.domain.cuenta import motivos_cuenta
+from src.domain.cuenta import motivos_cuenta, pnl_inverosimil
 
 DIRECCION = {"BUY": 1, "SELL": -1}
 TIPOS = tuple(DIRECCION)
@@ -96,25 +96,51 @@ class Cierre:
     precio_entrada: Optional[float]
     comision: float
     fee: float
+    orden_mt5: Optional[int]   # ticket de MT5 de la orden de apertura
+
+
+@dataclass(frozen=True)
+class ParametrosCierre:
+    comision_por_lote_eur: float   # comisión simulada: el bróker demo no la cobra
+    pnl_max_frac_equity: float     # un cierre que mueve más de esta fracción del equity va a cuarentena
 
 
 def _hora(ts: float) -> datetime:
     return datetime.fromtimestamp(ts, tz=timezone.utc)
 
 
-async def registrar_cierre(repo: Repositorio, alertas: Alertas, comision_por_lote_eur: float, c: Cierre) -> str:
-    """Devuelve `recorded`, `duplicate` o `ignored_open_deal`. Un cierre incoherente no llega a `trade_outcomes`:
-    alerta crítica y ValueError."""
+def _positivo(valor: Optional[int]) -> Optional[int]:
+    return valor if valor is not None and valor > 0 else None
+
+
+async def registrar_cierre(repo: Repositorio, puente: PuenteMercado, alertas: Alertas, p: ParametrosCierre,
+                           c: Cierre) -> str:
+    """Devuelve `recorded`, `duplicate`, `quarantined` o `ignored_open_deal`. Un cierre incoherente no llega a
+    `trade_outcomes`: alerta crítica y ValueError."""
     try:
-        return await _registrar(repo, comision_por_lote_eur, c)
+        return await _registrar(repo, puente, alertas, p, c)
     except ValueError as error:
         alertas.avisar(Nivel.CRITICO, "cierres", f"cierre no guardado, deal {c.deal_ticket} {c.simbolo}: {error}")
         raise
 
 
-async def _registrar(repo: Repositorio, comision_por_lote_eur: float, c: Cierre) -> str:
+async def _registrar(repo: Repositorio, puente: PuenteMercado, alertas: Alertas, p: ParametrosCierre,
+                     c: Cierre) -> str:
     if c.entrada_ts == c.salida_ts and c.pnl == 0 and c.pnl_pct == 0:
         return "ignored_open_deal"          # reporte de la apertura (DEAL_ENTRY_IN)
+    salida = _salida_valida(c)
+    equity, _ = await puente.cuenta()       # sin equity la petición falla y el EA reintenta: no se adivina
+    if pnl_inverosimil(c.pnl, equity, p.pnl_max_frac_equity):
+        await _cuarentena(repo, alertas, c, equity)
+        estado = "quarantined"
+    else:
+        estado = "recorded" if await _guardar(repo, p.comision_por_lote_eur, c, salida) else "duplicate"
+    await _enlazar_orden(repo, alertas, c)
+    return estado
+
+
+def _salida_valida(c: Cierre) -> float:
+    """La hora de salida del cierre (un segundo después de la entrada si coinciden); ValueError si es incoherente."""
     salida = c.entrada_ts + 1 if c.entrada_ts == c.salida_ts else c.salida_ts
     if salida <= c.entrada_ts:
         raise ValueError("la salida debe ser posterior a la entrada")
@@ -124,19 +150,39 @@ async def _registrar(repo: Repositorio, comision_por_lote_eur: float, c: Cierre)
         raise ValueError(f"dirección desconocida: {c.direccion}")
     if c.deal_ticket <= 0:
         raise ValueError("deal_ticket inválido")
+    return salida
+
+
+async def _cuarentena(repo: Repositorio, alertas: Alertas, c: Cierre, equity: float) -> None:
+    """Se guarda aparte; si la escritura falla, falla la petición y el EA reintenta."""
+    await repo.auditar(str(c.deal_ticket), "trade_quarantined", {**asdict(c), "equity": equity})
+    alertas.avisar(Nivel.CRITICO, "cierres",
+                   f"cierre en cuarentena, deal {c.deal_ticket} {c.simbolo}: pnl {c.pnl} con equity {equity}")
+
+
+async def _guardar(repo: Repositorio, comision_por_lote_eur: float, c: Cierre, salida: float) -> bool:
     volumen = await repo.volumen_orden(c.order_db_id) if c.order_db_id is not None else None
-    simulada = (volumen or 0.0) * comision_por_lote_eur   # el bróker demo no cobra comisión
+    simulada = (volumen or 0.0) * comision_por_lote_eur
     guardado = await repo.registrar_cierre(
         symbol=c.simbolo, direction=DIRECCIONES[c.direccion.upper()], entry_time=_hora(c.entrada_ts),
         exit_time=_hora(salida), pnl=c.pnl - simulada, pnl_pct=c.pnl_pct, exit_reason=c.motivo_salida,
         deal_ticket=c.deal_ticket, position_id=c.position_id, order_db_id=c.order_db_id,
         commission=c.comision - simulada, fee=c.fee, sl_hit=c.sl_hit, tp_hit=c.tp_hit,
         entry_price=c.precio_entrada)
-    if c.order_db_id is not None:
-        await repo.cerrar_orden(c.order_db_id)      # por si el reporte de apertura no llegó; idempotente
-    if not guardado:
-        return "duplicate"
-    await repo.auditar(str(c.deal_ticket), "trade_filled",
-                       {"symbol": c.simbolo, "direction": c.direccion, "pnl": c.pnl - simulada,
-                        "deal_ticket": c.deal_ticket, "position_id": c.position_id})
-    return "recorded"
+    if guardado:
+        await repo.auditar(str(c.deal_ticket), "trade_filled",
+                           {"symbol": c.simbolo, "direction": c.direccion, "pnl": c.pnl - simulada,
+                            "deal_ticket": c.deal_ticket, "position_id": c.position_id})
+    return guardado
+
+
+async def _enlazar_orden(repo: Repositorio, alertas: Alertas, c: Cierre) -> None:
+    """Guarda en la orden su ticket y su posición de MT5 y la cierra (idempotente). Sin `order_db_id` no se toca
+    ninguna: casar por par y sentido podría asociar el cierre a otra orden (criterio de legacy)."""
+    if c.order_db_id is None:
+        alertas.avisar(Nivel.ERROR, "cierres", f"cierre sin su orden, deal {c.deal_ticket} {c.simbolo}, posición "
+                                               f"{c.position_id}: la orden queda pendiente")
+        return
+    ticket = _positivo(c.orden_mt5)
+    await repo.confirmar_orden(c.order_db_id, None if ticket is None else str(ticket), _positivo(c.position_id))
+    await repo.cerrar_orden(c.order_db_id)

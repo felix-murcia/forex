@@ -58,16 +58,19 @@ Commit: `feat: alertas con nivel y limite de repeticion`.
 
 Commit: `feat: desfase del reloj del broker detectado y guardado`.
 
-## Fase 4 — Cierre enlazado y cierres sospechosos
+## Fase 4 — Cierre enlazado y cierres sospechosos · HECHA (pendiente de desplegar)
 
 - `PeticionCierre` y `Cierre` aceptan `opening_order_ticket`.
-- `registrar_cierre` llama a `confirmar_orden(order_db_id, opening_order_ticket, position_id)`.
-- Si no llega `order_db_id`, casa la orden viva por el ticket de MT5 y, si no, por par y sentido, como
-  `mark_order_filled` de legacy. Así no queda `pending` para siempre.
+- `registrar_cierre` llama a `confirmar_orden(order_db_id, opening_order_ticket, position_id)` y cierra la orden. Un
+  ticket o una posición que faltan (0) se guardan como `NULL`, sin pisar lo que hubiera.
+- **Corregido al leer legacy:** si no llega `order_db_id` no se toca ninguna orden y se alerta `ERROR`. Legacy no casaba
+  por par y sentido a propósito («podría asociar el fill a una orden distinta»). Casar por el ticket tampoco sirve: el EA
+  solo informa de los cierres, así que el ticket no se conoce antes. Esa orden la encuentra la conciliación (fase 5).
 - **Cuarentena:** un cierre con `|pnl|` mayor que `CIERRE_PNL_MAX_FRAC_EQUITY` del equity no entra en
   `trade_outcomes`. Se guarda como `trade_quarantined` y alerta `CRITICO`. Si esa escritura falla, la petición falla y
   el EA reintenta.
-- `.env`: `CIERRE_PNL_MAX_FRAC_EQUITY` (legacy: 0,2).
+- `.env`: `CIERRE_PNL_MAX_FRAC_EQUITY` (legacy: 0,2). El equity sale de MT5 en cada cierre; si no se puede leer,
+  la petición falla y el EA reintenta (legacy guardaba el cierre sin validar).
 
 Commit: `feat: cierre enlazado con MT5 y cuarentena de cierres inverosimiles`.
 

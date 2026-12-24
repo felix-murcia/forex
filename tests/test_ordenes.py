@@ -5,12 +5,13 @@ import pytest
 
 from falsos import ONDAS, AlertasFalsas, PuenteFalso, RepoFalso, pares
 from src.application.alertas import Nivel
-from src.application.ordenes import Cierre, SolicitudOrden, aprobar_orden, registrar_cierre
+from src.application.ordenes import Cierre, ParametrosCierre, SolicitudOrden, aprobar_orden, registrar_cierre
 from src.application.puertos import Posicion
 from src.domain.cuenta import ParametrosCuenta
 
 
 COMISION = 5.0
+CIERRE = ParametrosCierre(comision_por_lote_eur=COMISION, pnl_max_frac_equity=0.2)
 
 
 def pedir(**cambios):
@@ -78,12 +79,12 @@ def test_la_caida_desde_el_maximo_guardado_rechaza_sin_cambiar_el_estado():
 def cierre(**cambios):
     base = dict(simbolo="EURUSD", direccion="BUY", entrada_ts=1000.0, salida_ts=2000.0, pnl=10.0, pnl_pct=1.0,
                 motivo_salida="tp", sl_hit=False, tp_hit=True, deal_ticket=5, position_id=6, order_db_id=1,
-                precio_entrada=1.1, comision=-0.5, fee=0.0)
+                precio_entrada=1.1, comision=-0.5, fee=0.0, orden_mt5=None)
     return Cierre(**{**base, **cambios})
 
 
-def guardar(repo, c, alertas=None):
-    return asyncio.run(registrar_cierre(repo, alertas or AlertasFalsas(), COMISION, c))
+def guardar(repo, c, alertas=None, equity=1000.0):
+    return asyncio.run(registrar_cierre(repo, PuenteFalso(ONDAS[:60], equity), alertas or AlertasFalsas(), CIERRE, c))
 
 
 def test_un_cierre_que_no_se_guarda_es_una_alerta_critica_y_el_error_sigue():
@@ -155,3 +156,49 @@ def test_sin_orden_enlazada_la_comision_simulada_es_cero():
     repo = RepoFalso()
     guardar(repo, cierre(order_db_id=None))
     assert repo.cierres[0]["pnl"] == 10.0 and repo.cerradas == []
+
+
+def test_el_cierre_enlaza_su_orden_con_el_ticket_y_la_posicion_de_mt5():
+    repo = RepoFalso()
+    assert guardar(repo, cierre(order_db_id=1, orden_mt5=777, position_id=6)) == "recorded"
+    assert repo.confirmadas == [(1, "777", 6)] and repo.cerradas == [1]
+
+
+def test_un_ticket_o_una_posicion_que_faltan_no_se_rellenan():
+    repo = RepoFalso()
+    guardar(repo, cierre(orden_mt5=0, position_id=0))
+    assert repo.confirmadas == [(1, None, None)]
+
+
+def test_un_cierre_sin_su_orden_se_guarda_pero_no_toca_ninguna_orden_y_alerta():
+    repo, alertas = RepoFalso(), AlertasFalsas()
+    assert guardar(repo, cierre(order_db_id=None, orden_mt5=777), alertas) == "recorded"
+    assert len(repo.cierres) == 1 and repo.confirmadas == [] and repo.cerradas == []
+    (nivel, componente, mensaje), = alertas.avisos
+    assert (nivel, componente) == (Nivel.ERROR, "cierres") and "deal 5" in mensaje and "EURUSD" in mensaje
+
+
+@pytest.mark.parametrize("pnl", [200.01, -200.01])
+def test_un_pnl_de_mas_de_la_fraccion_del_equity_va_a_cuarentena(pnl):
+    repo, alertas = RepoFalso(), AlertasFalsas()
+    assert guardar(repo, cierre(pnl=pnl, orden_mt5=777), alertas, equity=1000.0) == "quarantined"
+    assert repo.cierres == [] and repo.confirmadas == [(1, "777", 6)] and repo.cerradas == [1]
+    ciclo, evento, datos = repo.auditoria[-1]
+    assert (ciclo, evento) == ("5", "trade_quarantined") and datos["pnl"] == pnl and datos["equity"] == 1000.0
+    (nivel, componente, mensaje), = alertas.avisos
+    assert (nivel, componente) == (Nivel.CRITICO, "cierres") and "cuarentena" in mensaje
+
+
+def test_un_pnl_justo_en_el_limite_se_guarda():
+    repo = RepoFalso()
+    assert guardar(repo, cierre(pnl=200.0), equity=1000.0) == "recorded" and len(repo.cierres) == 1
+
+
+def test_si_la_cuarentena_no_se_puede_escribir_la_peticion_falla_y_el_ea_reintenta():
+    class SinAuditoria(RepoFalso):
+        async def auditar(self, ciclo, evento, datos):
+            raise RuntimeError("base caída")
+    repo = SinAuditoria()
+    with pytest.raises(RuntimeError):
+        guardar(repo, cierre(pnl=500.0))
+    assert repo.cierres == [] and repo.cerradas == []

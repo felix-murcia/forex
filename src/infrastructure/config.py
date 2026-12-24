@@ -8,6 +8,7 @@ import pandas as pd
 
 from src.application.ciclo import ParCiclo, ParametrosCiclo
 from src.application.decision import Configuracion
+from src.application.ordenes import ParametrosCierre
 from src.domain.cuenta import ParametrosCuenta
 from src.domain.filtros import Filtro, FiltroAgotamiento, FiltroHorario, FiltroSeparacionDI
 from src.domain.lateral import FiltroLateral, SenalDesplazamiento, SenalMacdPlano, SenalSmaPlana
@@ -143,6 +144,7 @@ CAMPOS: dict[str, Callable[[str], object]] = {
     "MT5_HTTP_TIMEOUT_S": float,
     "ALERTA_VENTANA_S": float,
     "RELOJ_TOLERANCIA_MIN": float,
+    "CIERRE_PNL_MAX_FRAC_EQUITY": float,
     "API_HOST": str,
     "API_PORT": int,
     "INTERNAL_TOKEN": str,
@@ -211,6 +213,7 @@ class Config:
     mt5_http_timeout_s: float
     alerta_ventana_s: float
     reloj_tolerancia_min: float
+    cierre_pnl_max_frac_equity: float
     api_host: str
     api_puerto: int
     internal_token: str
@@ -228,6 +231,9 @@ class Config:
         e = self.pares[simbolo]
         return (self.lateral, FiltroSeparacionDI(self.di_separacion_min), FiltroHorario(e.hora_desde, e.hora_hasta),
                 FiltroAgotamiento(self.agotamiento_max_atr))
+
+    def parametros_cierre(self) -> ParametrosCierre:
+        return ParametrosCierre(self.riesgo.comision_por_lote_eur, self.cierre_pnl_max_frac_equity)
 
     def parametros_ciclo(self) -> ParametrosCiclo:
         velas = {"H1": self.velas_h1, "H4": self.velas_h4}
@@ -310,6 +316,7 @@ def cargar(entorno: Mapping[str, str]) -> Config:
             sl_atr=v["RUPTURA_SL_ATR"], tp_atr=v["RUPTURA_TP_ATR"]),
         pares=v["PAIRS"], mt5_puente=v["MT5_PUENTE"], mt5_http_url=v["MT5_HTTP_URL"], mt5_http_timeout_s=v["MT5_HTTP_TIMEOUT_S"],
         alerta_ventana_s=v["ALERTA_VENTANA_S"], reloj_tolerancia_min=v["RELOJ_TOLERANCIA_MIN"],
+        cierre_pnl_max_frac_equity=v["CIERRE_PNL_MAX_FRAC_EQUITY"],
         api_host=v["API_HOST"], api_puerto=v["API_PORT"],
         internal_token=v["INTERNAL_TOKEN"], database_url=v["DATABASE_URL"],
     )

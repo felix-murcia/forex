@@ -6,7 +6,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException, status
 from pydantic import BaseModel
 
 from src.application.ciclo import ParCiclo, ParametrosCiclo, SolicitudCiclo, ciclo
-from src.application.ordenes import Cierre, SolicitudOrden, aprobar_orden, registrar_cierre
+from src.application.ordenes import Cierre, ParametrosCierre, SolicitudOrden, aprobar_orden, registrar_cierre
 from src.application.puertos import Alertas, PuenteMercado, Repositorio
 from src.application.reloj import VigiaReloj
 
@@ -45,6 +45,7 @@ class PeticionCierre(BaseModel):
     entry_price: Optional[float] = None
     commission: Optional[float] = None
     fee: Optional[float] = None
+    opening_order_ticket: Optional[int] = None
 
 
 class PeticionDecisionEa(BaseModel):
@@ -58,7 +59,7 @@ class PeticionDecisionEa(BaseModel):
 
 
 def crear_app(repo: Repositorio, puente: PuenteMercado, alertas: Alertas, vigia_reloj: VigiaReloj,
-              pares: Mapping[str, ParCiclo], p: ParametrosCiclo, comision_por_lote_eur: float, token: str,
+              pares: Mapping[str, ParCiclo], p: ParametrosCiclo, p_cierre: ParametrosCierre, token: str,
               nuevo_ciclo: Callable[[], str]) -> FastAPI:
     def autorizar(x_internal_token: Optional[str] = Header(default=None)) -> None:
         if x_internal_token is None or not hmac.compare_digest(x_internal_token, token):
@@ -85,9 +86,9 @@ def crear_app(repo: Repositorio, puente: PuenteMercado, alertas: Alertas, vigia_
     async def filled(q: PeticionCierre) -> dict:
         cierre = Cierre(q.symbol, q.direction, q.entry_time, q.exit_time, q.pnl, q.pnl_pct, q.exit_reason,
                         q.sl_hit, q.tp_hit, q.deal_ticket, q.position_id, q.order_db_id, q.entry_price,
-                        q.commission or 0.0, q.fee or 0.0)
+                        q.commission or 0.0, q.fee or 0.0, q.opening_order_ticket)
         try:
-            return {"status": await registrar_cierre(repo, alertas, comision_por_lote_eur, cierre)}
+            return {"status": await registrar_cierre(repo, puente, alertas, p_cierre, cierre)}
         except ValueError as error:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(error))
 

@@ -53,7 +53,7 @@ def crear_alertas(cfg: Config) -> AlertasLimitadas:
 def app_desde_config(cfg: Config, pool: asyncpg.Pool) -> FastAPI:
     repo, alertas = RepositorioPostgres(pool), crear_alertas(cfg)
     return crear_app(repo, crear_puente(cfg), alertas, VigiaReloj(repo, alertas, cfg.reloj_tolerancia_min, time.time),
-                     cfg.pares_ciclo(), cfg.parametros_ciclo(), cfg.riesgo.comision_por_lote_eur,
+                     cfg.pares_ciclo(), cfg.parametros_ciclo(), cfg.parametros_cierre(),
                      cfg.internal_token, lambda: uuid4().hex)
 
 

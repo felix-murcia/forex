@@ -418,3 +418,9 @@ bróker en `trade_outcomes`; la única conversión vive en `src/domain/reloj.py`
 - Despliegue (2026-12-24, 13:15:04 UTC): funcionalidades fase 3. `/docs` 200; los 5 `/predict` de las 13:16 responden 200
   sin alertas del reloj (desfase medido de 2 h, igual al guardado por legacy, así que `broker_clock_state` no se
   reescribe) y con los mismos motivos que antes del reinicio.
+- Funcionalidades, fase 4 (2026-12-24): cierre enlazado y cuarentena. Con `order_db_id`, la orden guarda su ticket y su
+  posición de MT5 (`confirmar_orden`, con `COALESCE`) y se cierra. Sin él no se toca ninguna orden y se alerta `ERROR`,
+  como legacy (`mark_order_filled` no casa por par y sentido). Un cierre con |PnL| mayor que `CIERRE_PNL_MAX_FRAC_EQUITY`
+  (0,2) del equity va a `audit_log` como `trade_quarantined`, no a `trade_outcomes`, con alerta `CRITICO` y respuesta
+  `quarantined`. Diferencia con legacy: sin equity de MT5 la petición falla y el EA reintenta. Con los 93 cierres
+  guardados no cambia nada: el mayor |PnL| es 23,12 € y ninguno de V3 llegó sin `order_db_id`.

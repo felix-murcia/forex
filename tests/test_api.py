@@ -2,18 +2,20 @@ import pytest
 from fastapi.testclient import TestClient
 
 from falsos import ONDAS, VELAS, AlertasFalsas, PuenteFalso, RepoFalso, ahora_tras, pares
+from src.application.ordenes import ParametrosCierre
 from src.application.reloj import VigiaReloj
 from src.infrastructure.api.app import crear_app
 
 TOKEN = "token-de-prueba"
 COMISION = 5.0
+CIERRE = ParametrosCierre(COMISION, 0.2)
 CABECERA = {"X-Internal-Token": TOKEN}
 
 
 def cliente(cierres=ONDAS[:100], repo=None, alertas=None, utc=None, **puente):
     repo, alertas = repo or RepoFalso(), alertas or AlertasFalsas()
     vigia = VigiaReloj(repo, alertas, 5, lambda: utc if utc is not None else 0.0)
-    app = crear_app(repo, PuenteFalso(cierres, **puente), alertas, vigia, pares(), VELAS, COMISION, TOKEN,
+    app = crear_app(repo, PuenteFalso(cierres, **puente), alertas, vigia, pares(), VELAS, CIERRE, TOKEN,
                     lambda: "ciclo-fijo")
     return TestClient(app), repo
 
@@ -131,3 +133,16 @@ def test_cada_predict_vigila_el_desfase_del_reloj_del_broker():
     c, _ = cliente(repo=repo, utc=cuerpo["mt5_time"] - 2 * 3600)
     assert c.post("/api/v1/ai/predict", json=cuerpo, headers=CABECERA).status_code == 200
     assert repo.offsets == [(2, "v3:predict")]
+
+
+def test_filled_enlaza_la_orden_con_el_ticket_de_apertura():
+    c, repo = cliente()
+    cuerpo = {**FILLED, "order_db_id": 3, "opening_order_ticket": 777}
+    assert c.post("/api/v1/ai/trade/filled", json=cuerpo, headers=CABECERA).json() == {"status": "recorded"}
+    assert repo.confirmadas == [(3, "777", 66)]
+
+
+def test_filled_con_un_pnl_inverosimil_queda_en_cuarentena():
+    c, repo = cliente()                                       # equity del puente falso: 1000
+    r = c.post("/api/v1/ai/trade/filled", json={**FILLED, "pnl": "250"}, headers=CABECERA)
+    assert r.json() == {"status": "quarantined"} and repo.cierres == []

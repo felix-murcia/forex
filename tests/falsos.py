@@ -78,6 +78,7 @@ class RepoFalso:
     def __init__(self, estado=None, offset=None):
         self.estado, self.auditoria = estado, []
         self.offset, self.offsets = offset, []
+        self.confirmadas = []
         self.ordenes, self.cierres, self.cerradas, self.volumenes, self.deals = [], [], [], {}, set()
 
     async def leer_estado_cuenta(self):
@@ -108,6 +109,9 @@ class RepoFalso:
 
     async def cerrar_orden(self, id_orden):
         self.cerradas.append(id_orden)
+
+    async def confirmar_orden(self, id_orden, id_mt5, id_posicion):
+        self.confirmadas.append((id_orden, id_mt5, id_posicion))
 
     async def registrar_cierre(self, **c):
         if c["deal_ticket"] in self.deals:

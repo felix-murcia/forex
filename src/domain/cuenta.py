@@ -43,3 +43,8 @@ def motivos_cuenta(e: EstadoCuenta, p: ParametrosCuenta) -> list[str]:
     if e.riesgo_abierto_eur >= presupuesto:
         motivos.append(f"riesgo agregado {e.riesgo_abierto_eur:.2f} >= {presupuesto:.2f} EUR")
     return motivos
+
+
+def pnl_inverosimil(pnl_eur: float, equity_eur: float, max_frac_equity: float) -> bool:
+    """Un cierre que mueve más de `max_frac_equity` del equity es un dato corrupto, no una operación."""
+    return abs(pnl_eur) > max_frac_equity * equity_eur
