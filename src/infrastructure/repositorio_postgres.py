@@ -80,6 +80,11 @@ class RepositorioPostgres:
         return [OrdenViva(f["id"], f["cycle_id"], f["symbol"], DIRECCION[f["type"]], f["created_at"].timestamp())
                 for f in filas]
 
+    async def cierres_ausentes_auditados(self) -> set[int]:
+        filas = await self._pool.fetch(
+            "SELECT DISTINCT (data->>'order_db_id')::int AS id FROM audit_log WHERE event = 'cierre_ausente'")
+        return {f["id"] for f in filas}
+
     async def registrar_cierre(self, **cierre) -> bool:
         """True si se guardó; False si ese `deal_ticket` ya estaba (el EA reintenta)."""
         columnas = [c for c in CAMPOS_CIERRE if c in cierre]

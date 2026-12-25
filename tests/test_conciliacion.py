@@ -69,3 +69,12 @@ def test_cada_cierre_ausente_se_avisa_una_sola_vez():
     assert conciliar([orden(7), orden(8)], [], repo, alertas, c)[0] == [8]
     assert [d["order_db_id"] for _, e, d in repo.auditoria if e == "cierre_ausente"] == [7, 8]
     assert len(alertas.avisos) == 2
+
+
+def test_un_cierre_ausente_ya_auditado_no_se_vuelve_a_avisar_tras_reiniciar():
+    repo = RepoFalso()                                          # la base sobrevive al reinicio; el conciliador, no
+    assert conciliar([orden(100, "GBPCAD")], [], repo)[0] == [100]
+    ausentes, _, alertas = conciliar([orden(100, "GBPCAD"), orden(103)], [], repo)
+    assert ausentes == [103]
+    assert ["orden 103" in m for _, _, m in alertas.avisos] == [True]
+    assert [d["order_db_id"] for _, e, d in repo.auditoria if e == "cierre_ausente"] == [100, 103]

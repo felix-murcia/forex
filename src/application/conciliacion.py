@@ -1,5 +1,5 @@
 """Conciliación de órdenes frente a MT5: una orden `pending` sin posición abierta es un cierre que no ha llegado.
-No se marca cerrada: se audita como `cierre_ausente` y se alerta, para que lo resuelva una persona."""
+No se marca cerrada: se audita como `cierre_ausente` y se alerta una sola vez, para que lo resuelva una persona."""
 from itertools import groupby
 from typing import Callable
 
@@ -30,13 +30,14 @@ class Conciliador:
                  reloj_utc: Callable[[], float]):
         self._repo, self._puente, self._alertas, self._reloj_utc = repo, puente, alertas, reloj_utc
         self._gracia_s = pd.Timedelta(minutes=gracia_min).total_seconds()
-        self._avisadas: set = set()
 
     async def __call__(self) -> list[int]:
-        """Los ids de los cierres ausentes nuevos. Cada uno se audita y se alerta una sola vez por arranque."""
+        """Los ids de los cierres ausentes nuevos. Cada uno se audita y se alerta una sola vez: la auditoría recuerda
+        los ya avisados, también tras reiniciar."""
         vivas, posiciones = await self._repo.ordenes_abiertas(), await self._puente.posiciones()
+        avisadas = await self._repo.cierres_ausentes_auditados()
         limite = self._reloj_utc() - self._gracia_s
-        nuevas = [o for o in ordenes_sin_posicion(vivas, posiciones, limite) if o.id not in self._avisadas]
+        nuevas = [o for o in ordenes_sin_posicion(vivas, posiciones, limite) if o.id not in avisadas]
         for o in nuevas:
             await self._avisar(o)
         return [o.id for o in nuevas]
@@ -47,4 +48,3 @@ class Conciliador:
                                                              "direction": o.direccion, "created_at": creada})
         self._alertas.avisar(Nivel.CRITICO, "conciliacion", f"orden {o.id} {o.simbolo} ({o.direccion:+d}) pendiente "
                                                             f"desde {creada} sin posición en MT5: cierre ausente")
-        self._avisadas.add(o.id)

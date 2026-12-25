@@ -128,6 +128,10 @@ class RepoFalso:
     async def ordenes_abiertas(self):
         return self.vivas
 
+    async def cierres_ausentes_auditados(self):
+        """Como el repositorio real: las órdenes ya auditadas como cierre ausente."""
+        return {d["order_db_id"] for _, e, d in self.auditoria if e == "cierre_ausente"}
+
     async def ultimo_ciclo_s(self):
         return self.ultimo_ciclo
 

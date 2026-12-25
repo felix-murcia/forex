@@ -146,3 +146,13 @@ def test_ultima_perdida_del_par_en_hora_del_broker():
                                         pnl=pnl, pnl_pct=0.0, exit_reason="sl", deal_ticket=ticket)
         assert await repo.ultima_perdida("EURUSD") == hora(11).timestamp()
     correr(prueba)
+
+
+def test_cierres_ausentes_auditados_son_las_ordenes_de_esa_auditoria():
+    async def prueba(repo, pool):
+        assert await repo.cierres_ausentes_auditados() == set()
+        for ciclo, orden in (("c1", 100), ("c2", 100), ("c3", 103)):                 # repetida: un reinicio
+            await repo.auditar(ciclo, "cierre_ausente", {"order_db_id": orden, "symbol": "EURUSD"})
+        await repo.auditar("c4", "ai_predict_cycle", {"order_db_id": 7})
+        assert await repo.cierres_ausentes_auditados() == {100, 103}
+    correr(prueba)
