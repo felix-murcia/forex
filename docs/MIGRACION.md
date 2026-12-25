@@ -585,3 +585,7 @@ egistro_diario.jsonl`, solo añadiendo. Prueba en seco con
   pares-periodo (GBPCAD en A pierde 6 EUR más). Buena parte de la mejora viene de abrir un 21-25 % menos. Descartado:
   limitar la distancia a la EMA a 1,5-2,0 ATR (no mejora). Con el filtro ya en el código, el probador reproduce A:
   EURUSD 53 y +46,22, GBPCAD 97 y −139,93, USDJPY 139 y −309,63, USDCHF 54 y −400,43.
+- Despliegue (2026-12-25, 12:47 UTC): recorrido máximo activo (`RECORRIDO_MAX_ATR=3.0`) en los 5 pares. Desde la
+  copia del inicio, el `.env` solo cambió en esa variable. Arranque sin errores; `/salud` 503 solo por `ciclo`, igual
+  que antes del reinicio: el mercado está cerrado por Navidad. Las alertas de conciliación de las órdenes 100 y 103
+  (cierre ausente) vienen del 24/12 a las 13:48 UTC, no de este cambio.
