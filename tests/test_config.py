@@ -2,8 +2,8 @@ from pathlib import Path
 
 import pytest
 
-from src.domain.filtros import (FiltroAdx, FiltroAgotamiento, FiltroCaidaSeparacionDI, FiltroHorario, FiltroRsi,
-                                FiltroSeparacionDI)
+from src.domain.filtros import (FiltroAdx, FiltroAgotamiento, FiltroCaidaSeparacionDI, FiltroHorario,
+                                FiltroRecorrido, FiltroRsi, FiltroSeparacionDI)
 from src.domain.ruptura import ParametrosRuptura
 from src.application.noticias import ParametrosNoticias
 from src.application.silencio import ParametrosSilencio
@@ -38,7 +38,8 @@ def test_el_ejemplo_es_una_configuracion_valida(tmp_path):
 def test_los_filtros_van_en_el_orden_de_los_motivos(tmp_path):
     cfg = cargar(entorno(tmp_path))
     assert [type(f) for f in cfg.filtros_par("EURUSD")] == [
-        type(cfg.lateral), FiltroSeparacionDI, FiltroCaidaSeparacionDI, FiltroAdx, FiltroHorario, FiltroAgotamiento, FiltroRsi]
+        type(cfg.lateral), FiltroSeparacionDI, FiltroCaidaSeparacionDI, FiltroAdx, FiltroHorario, FiltroAgotamiento,
+        FiltroRecorrido, FiltroRsi]
 
 
 def test_si_falta_un_parametro_no_arranca_y_dice_cual(tmp_path):
@@ -402,4 +403,16 @@ def test_el_ratio_tp_sl_minimo_se_configura_y_es_obligatorio(tmp_path):
     e = entorno(tmp_path)
     del e["RATIO_TP_SL_MIN"]
     with pytest.raises(ConfigError, match="RATIO_TP_SL_MIN"):
+        cargar(e)
+
+
+def test_el_recorrido_maximo_se_configura_para_todos_los_pares_y_es_obligatorio(tmp_path):
+    cfg = cargar(entorno(tmp_path))
+    assert filtro(cfg.filtros_par("USDJPY"), FiltroRecorrido) == filtro(cfg.filtros_par("EURUSD"), FiltroRecorrido) == (
+        FiltroRecorrido(3.0))
+    otro = cargar(entorno(tmp_path, RECORRIDO_MAX_ATR="3.5"))
+    assert filtro(otro.filtros_par("EURUSD"), FiltroRecorrido) == FiltroRecorrido(3.5)
+    e = entorno(tmp_path)
+    del e["RECORRIDO_MAX_ATR"]
+    with pytest.raises(ConfigError, match="RECORRIDO_MAX_ATR"):
         cargar(e)

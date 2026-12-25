@@ -8,8 +8,8 @@ from dataclasses import astuple
 
 from src.application.puertos import Cotizacion
 from src.domain.cuenta import ParametrosCuenta
-from src.domain.filtros import (FiltroAdx, FiltroAgotamiento, FiltroCaidaSeparacionDI, FiltroHorario, FiltroRsi,
-                                FiltroSeparacionDI)
+from src.domain.filtros import (FiltroAdx, FiltroAgotamiento, FiltroCaidaSeparacionDI, FiltroHorario,
+                                FiltroRecorrido, FiltroRsi, FiltroSeparacionDI)
 from src.domain.lateral import FiltroLateral, SenalDesplazamiento, SenalMacdPlano, SenalSmaPlana
 from src.domain.lectura import ParametrosLectura
 from src.domain.riesgo import ParametrosRiesgo, Par
@@ -27,11 +27,12 @@ LATERAL = FiltroLateral((SenalDesplazamiento(1.5), SenalMacdPlano(0.15), SenalSm
 
 
 def filtros(desde=0, hasta=24, agotamiento_max_atr=100.0, di_separacion_min=0.0, di_caida_max=100.0, adx_min=0.0,
-            rsi_max_compra=1.0, rsi_min_venta=0.0):
+            rsi_max_compra=1.0, rsi_min_venta=0.0, recorrido_max_atr=100.0):
     """Los filtros de la operativa en su orden; por defecto, abiertos salvo el lateral."""
     return (LATERAL, FiltroSeparacionDI(di_separacion_min), FiltroCaidaSeparacionDI(di_caida_max), FiltroAdx(adx_min),
             FiltroHorario(desde, hasta),
-            FiltroAgotamiento(agotamiento_max_atr), FiltroRsi(rsi_max_compra, rsi_min_venta))
+            FiltroAgotamiento(agotamiento_max_atr), FiltroRecorrido(recorrido_max_atr),
+            FiltroRsi(rsi_max_compra, rsi_min_venta))
 
 
 ABIERTO = filtros()

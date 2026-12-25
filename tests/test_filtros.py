@@ -1,7 +1,7 @@
 from dataclasses import replace
 
 from src.domain.filtros import (Contexto, FiltroAdx, FiltroAgotamiento, FiltroCaidaSeparacionDI, FiltroHorario,
-                                FiltroRsi, FiltroSeparacionDI,
+                                FiltroRecorrido, FiltroRsi, FiltroSeparacionDI,
                                 extension_en_precio,
                                 motivos_bloqueo)
 from src.domain.lectura import Lectura
@@ -123,3 +123,29 @@ def test_no_se_compra_con_sobrecompra_ni_se_vende_con_sobreventa():
 
 def test_sin_rsi_no_se_abre():
     assert RSI.motivo(contexto(rsi=None)) == "sin dato: RSI"
+
+
+RECORRIDO = FiltroRecorrido(3.0)
+
+
+def test_un_recorrido_a_favor_mayor_que_el_maximo_bloquea():
+    # EURUSD, orden 107: compró tras subir 4,2 ATR desde el cierre de hace 24 h
+    assert RECORRIDO.motivo(contexto(cierre_referencia=1.1 - 0.0042)) == "recorrido: 4.2 ATR a favor (máx. 3.0)"
+    assert RECORRIDO.motivo(contexto(direccion=-1, cierre_referencia=1.1 + 0.0042)) == (
+        "recorrido: 4.2 ATR a favor (máx. 3.0)")
+
+
+def test_un_recorrido_en_contra_no_bloquea():
+    assert RECORRIDO.motivo(contexto(cierre_referencia=1.1 + 0.0042)) is None
+    assert RECORRIDO.motivo(contexto(direccion=-1, cierre_referencia=1.1 - 0.0042)) is None
+
+
+def test_en_usdjpy_un_recorrido_justo_en_el_maximo_deja_pasar():
+    assert RECORRIDO.motivo(contexto(cierre=150.0, atr=0.5, cierre_referencia=148.5)) is None        # 3,0 ATR
+    assert RECORRIDO.motivo(contexto(cierre=150.0, atr=0.5, cierre_referencia=148.25)) == (
+        "recorrido: 3.5 ATR a favor (máx. 3.0)")
+
+
+def test_sin_cierre_de_referencia_o_sin_atr_no_se_abre():
+    assert RECORRIDO.motivo(contexto(cierre_referencia=None)) == "sin dato: recorrido"
+    assert RECORRIDO.motivo(contexto(atr=None)) == "sin dato: recorrido"

@@ -147,6 +147,7 @@ CAMPOS: dict[str, Callable[[str], object]] = {
     "EMA_PERIODO": int,
     "SPREAD_MAX_FRAC_SL": float,
     "AGOTAMIENTO_MAX_ATR": float,
+    "RECORRIDO_MAX_ATR": float,
     "LATERAL_VENTANA_HORAS": int,
     "LATERAL_DESPLAZAMIENTO_MAX_ATR": float,
     "MACD_RAPIDA": int,

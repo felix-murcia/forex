@@ -94,6 +94,21 @@ class FiltroAgotamiento:
 
 
 @dataclass(frozen=True)
+class FiltroRecorrido:
+    max_atr: float   # avance máximo a favor desde el cierre de referencia del lateral (hace su ventana), en ATR
+
+    def motivo(self, c: Contexto) -> Optional[str]:
+        """El precio ya ha recorrido mucho a favor: el movimiento puede estar agotado y no se entra."""
+        l = c.lectura
+        if l.atr is None or l.cierre_referencia is None:
+            return "sin dato: recorrido"
+        recorrido = c.direccion * (l.cierre - l.cierre_referencia) / l.atr
+        if recorrido <= self.max_atr:
+            return None
+        return f"recorrido: {recorrido:.1f} ATR a favor (máx. {self.max_atr})"
+
+
+@dataclass(frozen=True)
 class FiltroRsi:
     max_compra: float   # no se compra con el RSI (0 a 1) por encima: sobrecompra
     min_venta: float    # no se vende con el RSI (0 a 1) por debajo: sobreventa

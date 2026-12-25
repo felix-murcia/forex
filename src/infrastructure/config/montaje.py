@@ -11,7 +11,7 @@ from src.application.ordenes import ParametrosCierre, ParametrosOrden
 from src.domain.bloqueo_perdida import BloqueoPerdida
 from src.domain.cuenta import ParametrosCuenta
 from src.domain.filtros import (Filtro, FiltroAdx, FiltroAgotamiento, FiltroCaidaSeparacionDI, FiltroHorario,
-                                FiltroRsi, FiltroSeparacionDI)
+                                FiltroRecorrido, FiltroRsi, FiltroSeparacionDI)
 from src.domain.lateral import FiltroLateral, SenalDesplazamiento, SenalMacdPlano, SenalSmaPlana
 from src.domain.lectura import ParametrosLectura
 from src.domain.riesgo import Par, ParametrosRiesgo
@@ -41,6 +41,7 @@ class Config:
     bloqueo_tras_perdida: bool
     bloqueo_tras_perdida_velas: int
     agotamiento_max_atr: float
+    recorrido_max_atr: float
     lateral: FiltroLateral
     riesgo: ParametrosRiesgo
     cuenta: ParametrosCuenta
@@ -100,7 +101,8 @@ class Config:
         return (self.lateral, FiltroSeparacionDI(self.di_separacion_min),
                 FiltroCaidaSeparacionDI(self.di_separacion_caida_max), FiltroAdx(self.adx_min),
                 FiltroHorario(e.hora_desde, e.hora_hasta),
-                FiltroAgotamiento(self.agotamiento_max_atr), FiltroRsi(self.rsi_max_compra, self.rsi_min_venta))
+                FiltroAgotamiento(self.agotamiento_max_atr), FiltroRecorrido(self.recorrido_max_atr),
+                FiltroRsi(self.rsi_max_compra, self.rsi_min_venta))
 
     def parametros_cierre(self) -> ParametrosCierre:
         pips = {s: par.configuracion.par.pip_size for s, par in self.pares_ciclo().items()}
@@ -194,6 +196,7 @@ DIRECTOS = {
     "bloqueo_tras_perdida": "BLOQUEO_TRAS_PERDIDA",
     "bloqueo_tras_perdida_velas": "BLOQUEO_TRAS_PERDIDA_VELAS",
     "agotamiento_max_atr": "AGOTAMIENTO_MAX_ATR",
+    "recorrido_max_atr": "RECORRIDO_MAX_ATR",
     "lote_paso": "LOTE_PASO",
     "lote_max": "LOTE_MAX",
     "riesgo_pct": "RIESGO_PCT",
