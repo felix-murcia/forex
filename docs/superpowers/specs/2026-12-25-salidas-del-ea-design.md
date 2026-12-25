@@ -47,3 +47,10 @@ Un valor que solo gana en un periodo o en un par (sobreajuste).
 - Claude ajusta el bloque 8 del `.env` (solo las líneas afectadas, con copia previa) y lo anota en `docs/MIGRACION.md`.
 - Si la variante no se puede expresar con el `.env` actual (B1, T1, o B4 porque `BLOQUEO_MIN_EUR` también limita las
   entradas), se añade a V3 con el test primero.
+
+## Resultado (2026-12-25)
+No se cambia ninguna salida. Ninguna variante se distingue del ruido: frente a la actual, por par y mes (51
+pares-mes de A y B), t entre −0,65 y +1,04. `TrailingATRMult=1` pasa el criterio (+142 EUR en A, +23 en B, 3 de 4
+pares en cada periodo) pero mejora solo en 25 de 51 pares-mes. Se confirma el riesgo conocido: con TP = SL y sin
+costes las entradas aciertan el 49,5 % (433 de 875); el bruto de la configuración actual es −27 EUR en A y +98 en B,
+y la pérdida neta (−810 y −820) son los costes. Cifras en `docs/MIGRACION.md`.

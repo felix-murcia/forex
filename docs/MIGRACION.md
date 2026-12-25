@@ -545,3 +545,14 @@ egistro_diario.jsonl`, solo añadiendo. Prueba en seco con
   `ADX_MIN` cambió en el `.env` desde fuera (0 → 0.20 → 0.25); Félix pidió volver a 0 antes de desplegar. Arranque
   sin errores; `/salud` 503 solo por `ciclo`, igual que antes del reinicio: es Navidad, el mercado está cerrado y el
   EA no consulta desde las 22:05 UTC del 24. El primer `/predict` con la regla llegará con la reapertura.
+- Salidas del EA (2026-12-25): no se cambian. Probador cada 5 min con la configuración en vivo (`ADX_MIN=0`,
+  `RATIO_TP_SL_MIN=1.0`) en EURUSD, GBPCAD, USDJPY y USDCHF, con las mismas entradas para todas las variantes, en
+  dos periodos de 6 meses: A 23/05-23/11/2026 (GBPCAD 16/06-16/12) y B los 6 meses anteriores. Actual: A 432
+  operaciones y −810 EUR (bruto −27, costes 783); B 560 y −820 (bruto +98, costes 919). Con TP = SL, sin
+  aseguramientos ni costes, las entradas aciertan el 48,3 % en A y el 50,4 % en B (433 de 875): lo del azar. Para
+  cubrir los costes (~1,7 EUR por operación, ~0,09 R) harían falta ~54,5 %. Seis variantes (sin bloqueo, bloqueo a
+  1R, disparo a 16 EUR, asegurar 8 EUR, sin trailing, trailing a 1 ATR) y la de solo SL/TP: frente a la actual, por
+  par y mes (51), t entre −0,65 y +1,04; las que empeoran en A mejoran en B y al revés. `TrailingATRMult=1` pasa el
+  criterio del diseño (+142 EUR en A y +23 en B, 3 de 4 pares en cada uno) pero mejora solo en 25 de 51 pares-mes:
+  ruido. Con entradas sin ventaja las salidas solo reparten el resultado; la pérdida son los costes. Diseño en
+  `docs/superpowers/specs/2026-12-25-salidas-del-ea-design.md`.
