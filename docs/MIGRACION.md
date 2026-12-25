@@ -566,3 +566,10 @@ egistro_diario.jsonl`, solo añadiendo. Prueba en seco con
   netos por operación (52,9 % y 52,3 % ganadoras), z = 0,98; con las salidas del EA, +0,052 y −0,007. Positiva, pero
   no se distingue del azar; el estudio del 24/12 (+0,07 R, 55,4 %) no se reproduce con esa fuerza. Diseño en
   `docs/superpowers/specs/2026-12-25-ventaja-de-las-entradas-design.md`.
+- Ventaja de las entradas en D1 (2026-12-25): tampoco hay ventaja. Mismo método con velas diarias: CSV diario desde
+  2011 (igual al H1 agrupado por día), lectura igual a `leer`, resultados con velas H1, sin filtro de horario,
+  referencia del lateral a 24 velas, sin el tope de pips del SL y sin swap. El coste baja a ~0,017 R por operación
+  (ATR D1 mediano de 65 a 131 pips frente a 1-2 pips de coste). Dirección con TP = SL = 1 ATR: 48,5 % y 50,3 %
+  (necesario 50,8 %), −0,046 y −0,012 R netos. Sistema con su TP/SL de niveles: −0,008 y −0,014 R (218 y 250
+  operaciones de unos 6 días). Ninguno pasa. Lo mejor, cuando el lateral bloquea con el TP/SL de niveles (+0,072 y
+  +0,051 R, z = 1,55) y las compras (+0,039 y +0,115 R, z = 1,71): lo esperable por azar en un centenar de pruebas.

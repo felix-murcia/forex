@@ -71,3 +71,18 @@ diferencia máxima es 7e-15.
 Fuera del método, se midió también la otra entrada del sistema, la ruptura H4. Se usó el simulador del probador con
 solo sus entradas. Da +0,049 y +0,035 R netos sin las salidas del EA, con z = 0,98 y 538 operaciones. Con las salidas
 del EA da +0,052 y −0,007. Es positiva, pero no se distingue del azar. Cifras en `docs/MIGRACION.md`.
+
+## Resultado en D1 (2026-12-25)
+Félix pidió repetir la prueba en D1. Es el mismo método, con estas adaptaciones (decisiones de Claude):
+- Velas diarias del CSV diario desde 2011, iguales al H1 agrupado por día del bróker.
+- Ventana de 500 velas; la referencia del lateral, a 24 velas.
+- Sin filtro de horario, porque se decide una vez al día.
+- Sin el tope de pips del SL.
+- Resultados con velas H1, sin swap.
+
+Ningún subconjunto pasa.
+- **Coste:** baja a ~0,017 R por operación.
+- **Dirección:** acierta el 48,5 % y el 50,3 %; hace falta el 50,8 %.
+- **Sistema con su TP/SL de niveles:** −0,008 y −0,014 R.
+- **Lo mejor:** cuando el lateral bloquea, con el TP/SL de niveles, +0,072 y +0,051 R (z = 1,55). Es lo esperable por
+  azar en un centenar de pruebas.
