@@ -59,3 +59,15 @@ alguno sale bien por azar.
 ## Si algo pasa
 Se confirma con el probador real (cada 5 min, SL/TP de niveles y salidas del EA) en un periodo reciente, antes de
 proponer ningún cambio.
+
+## Resultado (2026-12-25)
+Ningún subconjunto pasa, con ningún objetivo. La lectura calculada sobre toda la serie es igual a la de `leer`: la
+diferencia máxima es 7e-15.
+- **Dirección:** acierta el 50,0 % y el 48,7 % con TP = SL = 1 ATR; hace falta el 54,7 %.
+- **Sistema (filtros + niveles):** el 50,0 % y el 50,3 % (4.680 operaciones), −0,08 R netos por operación.
+- **Filtros, horas, lados y pares:** el mejor no pasa del 52,4 % en ningún periodo.
+- **Objetivos de 0,5, 2 y 3 ATR y TP/SL de `preparar`:** ninguno es positivo en los dos periodos.
+
+Fuera del método, se midió también la otra entrada del sistema, la ruptura H4. Se usó el simulador del probador con
+solo sus entradas. Da +0,049 y +0,035 R netos sin las salidas del EA, con z = 0,98 y 538 operaciones. Con las salidas
+del EA da +0,052 y −0,007. Es positiva, pero no se distingue del azar. Cifras en `docs/MIGRACION.md`.

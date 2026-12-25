@@ -556,3 +556,13 @@ egistro_diario.jsonl`, solo añadiendo. Prueba en seco con
   criterio del diseño (+142 EUR en A y +23 en B, 3 de 4 pares en cada uno) pero mejora solo en 25 de 51 pares-mes:
   ruido. Con entradas sin ventaja las salidas solo reparten el resultado; la pérdida son los costes. Diseño en
   `docs/superpowers/specs/2026-12-25-salidas-del-ea-design.md`.
+- Ventaja de las entradas (2026-12-25): ninguna pieza de la entrada por DI cubre los costes. Decisión al cierre de cada
+  H1 con las funciones del dominio (lectura igual a `leer`: diferencia máxima 7e-15), 01/03/2015-23/11/2026, EURUSD,
+  GBPCAD, USDJPY y USDCHF, una posición a la vez, TP y SL de 1 ATR y costes incluidos. Toda la dirección acierta el
+  50,0 % en 2015-2020 y el 48,7 % en 2021-2026, con 54,7 % necesario; el sistema (filtros + niveles), el 50,0 % y el
+  50,3 % (4.680 operaciones, −0,08 R netos por operación). Ningún filtro, hora, lado ni par pasa del 52,4 % en ningún
+  periodo; con TP de 0,5, 2 y 3 ATR y con el TP/SL de `preparar`, ninguno es positivo en los dos periodos. Ruptura H4
+  (mismo simulador que el probador, solo sus entradas, 538 operaciones): sin las salidas del EA, +0,049 y +0,035 R
+  netos por operación (52,9 % y 52,3 % ganadoras), z = 0,98; con las salidas del EA, +0,052 y −0,007. Positiva, pero
+  no se distingue del azar; el estudio del 24/12 (+0,07 R, 55,4 %) no se reproduce con esa fuerza. Diseño en
+  `docs/superpowers/specs/2026-12-25-ventaja-de-las-entradas-design.md`.
