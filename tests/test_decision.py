@@ -10,7 +10,7 @@ from falsos import ABIERTO, LECTURA, filtros
 from falsos import ONDAS   # bajada y subida con ondas: hay cruce de DI y máximos por encima del precio
 
 PAR = Par("EURUSD", 0.0001, 100000, 0.01, 0.5, 0.01, 4.0)
-RIESGO = ParametrosRiesgo(3.0, 5.0, 3.0, 0.0, 1000.0, 100.0, 5.0, 0.75, 120, 2, 100.0)   # topes del SL y del spread abiertos
+RIESGO = ParametrosRiesgo(3.0, 5.0, 3.0, 0.0, 1000.0, 100.0, 5.0, 0.75, 120, 2, 100.0, 0.0)   # topes del SL, del spread y del ratio TP/SL abiertos
 CUENTA = ParametrosCuenta(0.05, 1.0, 1, 5, 5, 1.0)
 SANA = EstadoCuenta(1000.0, 1000.0, 1000.0, 0, 0, 0, 0.0)
 

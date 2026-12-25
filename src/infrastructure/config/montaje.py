@@ -160,7 +160,7 @@ def _riesgo(v: dict) -> ParametrosRiesgo:
         sl_atr_tope=v["SL_ATR_TOPE"],
         nivel_min_pips=v["NIVEL_MIN_PIPS"], nivel_atr=v["NIVEL_ATR"],
         ventana_niveles=v["VENTANA_NIVELES"], swing_lado=v["SWING_LADO"],
-        spread_max_frac_sl=v["SPREAD_MAX_FRAC_SL"])
+        spread_max_frac_sl=v["SPREAD_MAX_FRAC_SL"], ratio_tp_sl_min=v["RATIO_TP_SL_MIN"])
 
 
 def _cuenta(v: dict) -> ParametrosCuenta:

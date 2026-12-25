@@ -30,6 +30,7 @@ class ParametrosRiesgo:
     ventana_niveles: int
     swing_lado: int
     spread_max_frac_sl: float  # el spread no puede pasar de esta fracción del SL
+    ratio_tp_sl_min: float     # el TP no baja de esto x SL (0 no limita); `preparar_atr` no lo aplica
 
 
 @dataclass(frozen=True)
@@ -77,8 +78,9 @@ def _lotes_por_riesgo(riesgo_max_eur: float, sl_pips: float, ppl_eur: float, par
 
 def preparar(par: Par, p: ParametrosRiesgo, e: Entrada, k: Cuenta, n: Niveles) -> Operacion:
     """Stop y objetivo en los soportes y resistencias más cercanos (a 0,75 ATR o más): el SL `nivel_margen_pips` tras
-    su nivel y el TP otros tantos antes del suyo; nunca se inventan. El spread no pasa de `spread_max_frac_sl` del SL.
-    Lote por riesgo. Si algún invariante no se cumple, no se abre y se dice por qué."""
+    su nivel y el TP otros tantos antes del suyo; nunca se inventan. El TP no baja de `ratio_tp_sl_min` veces el SL y
+    el spread no pasa de `spread_max_frac_sl` del SL. Lote por riesgo. Si algún invariante no se cumple, no se abre y
+    se dice por qué."""
     atr_pips = n.atr / par.pip_size
     busqueda = Busqueda(max(p.nivel_atr * atr_pips, p.nivel_min_pips) * par.pip_size, p.swing_lado, p.ventana_niveles)
     cerca = lambda arriba: nivel_mas_cercano(n, arriba, e.precio, busqueda)
@@ -92,6 +94,8 @@ def preparar(par: Par, p: ParametrosRiesgo, e: Entrada, k: Cuenta, n: Niveles) -
     if not p.sl_min_pips <= sl_pips <= min(p.sl_max_pips, p.sl_atr_tope * atr_pips):
         return Operacion(False, "stop_fuera_de_topes")
     tp_pips = abs(objetivo - e.precio) / par.pip_size - p.nivel_margen_pips
+    if tp_pips < p.ratio_tp_sl_min * sl_pips:
+        return Operacion(False, "ratio_tp_sl_bajo")
     return _con_dinero(par, p, e, k, Distancias(sl_pips, tp_pips))
 
 

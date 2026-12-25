@@ -19,7 +19,7 @@ from src.domain.temporalidad import TEMPORALIDADES
 
 PAR = Par("EURUSD", 0.0001, 100000, 0.01, 0.5, 0.01, 4.0)
 PAR_CHF = Par("USDCHF", 0.0001, 100000, 0.01, 0.5, 0.01, 4.0)
-RIESGO = ParametrosRiesgo(3.0, 5.0, 3.0, 0.0, 1000.0, 100.0, 5.0, 0.75, 120, 2, 100.0)   # topes del SL y del spread abiertos
+RIESGO = ParametrosRiesgo(3.0, 5.0, 3.0, 0.0, 1000.0, 100.0, 5.0, 0.75, 120, 2, 100.0, 0.0)   # topes del SL, del spread y del ratio TP/SL abiertos
 CUENTA = ParametrosCuenta(0.05, 1.0, 1, 5, 5, 1.0)
 LECTURA = ParametrosLectura(periodo_wilder=14, ema_periodo=20, macd_rapida=12, macd_lenta=26, macd_senal=9,
                             sma_periodo=20, ventana_horas=24)

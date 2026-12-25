@@ -156,6 +156,7 @@ CAMPOS: dict[str, Callable[[str], object]] = {
     "NIVEL_MARGEN_PIPS": float,
     "COMISION_POR_LOTE_EUR": float,
     "GANANCIA_MIN_EUR": float,
+    "RATIO_TP_SL_MIN": float,
     "SL_MIN_PIPS": float,
     "SL_MAX_PIPS": float,
     "SL_ATR_TOPE": float,

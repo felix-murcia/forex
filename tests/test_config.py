@@ -394,3 +394,12 @@ def test_el_bloqueo_tras_perdida_se_activa_con_su_numero_de_velas(tmp_path):
 def test_el_bloqueo_tras_perdida_solo_admite_true_o_false_y_velas_enteras_positivas(tmp_path, nombre, valor):
     with pytest.raises(ConfigError, match=f"{nombre}:"):
         cargar(entorno(tmp_path, **{nombre: valor}))
+
+
+def test_el_ratio_tp_sl_minimo_se_configura_y_es_obligatorio(tmp_path):
+    assert cargar(entorno(tmp_path)).riesgo.ratio_tp_sl_min == 1.0
+    assert cargar(entorno(tmp_path, RATIO_TP_SL_MIN="1.2")).riesgo.ratio_tp_sl_min == 1.2
+    e = entorno(tmp_path)
+    del e["RATIO_TP_SL_MIN"]
+    with pytest.raises(ConfigError, match="RATIO_TP_SL_MIN"):
+        cargar(e)

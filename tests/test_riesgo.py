@@ -8,7 +8,8 @@ from src.domain.riesgo import (Cuenta, Distancias, Entrada, Par, ParametrosRiesg
 
 P = ParametrosRiesgo(nivel_margen_pips=3.0, comision_por_lote_eur=5.0, ganancia_min_eur=3.0,
                      sl_min_pips=10.0, sl_max_pips=50.0, sl_atr_tope=1.5,
-                     nivel_min_pips=5.0, nivel_atr=0.75, ventana_niveles=120, swing_lado=2, spread_max_frac_sl=0.10)
+                     nivel_min_pips=5.0, nivel_atr=0.75, ventana_niveles=120, swing_lado=2, spread_max_frac_sl=0.10,
+                     ratio_tp_sl_min=1.0)
 EURUSD = Par("EURUSD", pip_size=0.0001, tamano_contrato=100000, lote_paso=0.01, lote_max=0.5,
              riesgo_pct=0.01, bloqueo_min_eur=4.0)
 USDJPY = Par("USDJPY", pip_size=0.01, tamano_contrato=100000, lote_paso=0.01, lote_max=0.5,
@@ -124,6 +125,33 @@ def test_sin_spread_no_se_abre_y_se_nombra():
     assert operar(1, spread=math.nan).motivo == "sin dato: spread"
 
 
+def test_un_tp_menor_que_el_sl_no_se_abre():
+    alto, bajo = velas(arriba=1.1018)    # TP 18 - 3 = 15 pips frente a un SL de 20 + 3 = 23
+    op = preparar(EURUSD, P, Entrada(1, 1.1000, 0.5), Cuenta(1000.0, 1.10), Niveles(0.0020, alto, bajo))
+    assert not op.ok and op.motivo == "ratio_tp_sl_bajo"
+
+
+def test_el_tp_debe_llegar_al_multiplo_minimo_del_sl():
+    assert operar(1, ratio_tp_sl_min=1.6).ok                               # TP 37 >= 1,6 x SL 23 = 36,8
+    assert operar(1, ratio_tp_sl_min=1.7).motivo == "ratio_tp_sl_bajo"     # TP 37 < 1,7 x SL 23 = 39,1
+
+
+def test_con_ratio_cero_no_se_limita_el_tp_frente_al_sl():
+    alto, bajo = velas(arriba=1.1018)
+    op = preparar(EURUSD, replace(P, ratio_tp_sl_min=0.0), Entrada(1, 1.1000, 0.5), Cuenta(1000.0, 1.10),
+                  Niveles(0.0020, alto, bajo))
+    assert op.ok and op.tp_pips == pytest.approx(15.0) and op.sl_pips == pytest.approx(23.0)
+
+
+def test_en_un_par_jpy_el_ratio_compara_pips_de_jpy():
+    alto = [160.00, 160.10, 160.20, 160.80, 160.20, 160.05, 160.00, 160.00]   # TP 77 pips
+    bajo = [159.50, 159.60, 159.80, 160.00, 159.80, 159.60, 159.90, 159.95]   # SL 43 pips
+    jpy = lambda ratio: preparar(USDJPY, replace(P, ratio_tp_sl_min=ratio), Entrada(1, 160.00, 0.5),
+                                 Cuenta(1000.0, 160.0), Niveles(0.40, alto, bajo))
+    assert jpy(1.7).ok                                     # 77 >= 1,7 x 43 = 73,1
+    assert jpy(1.8).motivo == "ratio_tp_sl_bajo"           # 77 < 1,8 x 43 = 77,4
+
+
 def atr_fijo(direccion=1, equity=1000.0, atr=0.0020, par=EURUSD, eur=1.10, spread=0.5, precio=1.1000, **cambios):
     pips = 2.0 * atr / par.pip_size                               # quien llama pasa los múltiplos del ATR a pips
     return preparar_atr(par, replace(P, **cambios), Entrada(direccion, precio, spread), Cuenta(equity, eur),
@@ -153,3 +181,7 @@ def test_con_sl_y_tp_fijos_en_un_par_jpy():
     op = atr_fijo(par=USDJPY, atr=0.25, eur=160.0, precio=150.0)   # 2 ATR = 50 pips de 0,01
     assert op.ok and op.sl_pips == pytest.approx(50) and op.precio_sl == pytest.approx(149.5)
     assert op.riesgo_eur == pytest.approx(op.lotes * 50 * 1000 / 160.0)
+
+
+def test_con_sl_y_tp_fijos_no_se_aplica_el_ratio_minimo():
+    assert atr_fijo(ratio_tp_sl_min=2.0).ok     # la ruptura H4 trae su SL y su TP fijos del .env
