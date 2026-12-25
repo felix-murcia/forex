@@ -573,3 +573,15 @@ egistro_diario.jsonl`, solo añadiendo. Prueba en seco con
   (necesario 50,8 %), −0,046 y −0,012 R netos. Sistema con su TP/SL de niveles: −0,008 y −0,014 R (218 y 250
   operaciones de unos 6 días). Ninguno pasa. Lo mejor, cuando el lateral bloquea con el TP/SL de niveles (+0,072 y
   +0,051 R, z = 1,55) y las compras (+0,039 y +0,115 R, z = 1,71): lo esperable por azar en un centenar de pruebas.
+- Recorrido máximo a favor (2026-12-25): filtro nuevo `FiltroRecorrido`, tras el agotamiento. No se abre si el precio
+  ya ha avanzado a favor más de `RECORRIDO_MAX_ATR` (3,0) ATR desde el cierre de hace `LATERAL_VENTANA_HORAS` (la
+  referencia del lateral), con la vela en formación; motivo `recorrido: 4.2 ATR a favor (máx. 3.0)` y, sin dato, no se
+  abre. No se aplica a la ruptura H4, que no pasa por los filtros. Origen: la orden 107 (EURUSD, +4,2 ATR en 24 h y
+  1,94 ATR sobre la EMA). En 2015-2026, al cierre de cada H1 en los 4 pares, quita el 31 % de las entradas del sistema;
+  las que quedan aciertan el 50,6 % y el 51,3 % con TP = SL (antes, 50,0 % y 50,3 %) y pierden −0,094 y −0,079 R con
+  el TP/SL de niveles (antes, −0,105 y −0,086). Probador cada 5 min (`ADX_MIN=0`, `RATIO_TP_SL_MIN=1.0`) en los
+  periodos A y B de las salidas del EA (operaciones y EUR): sin el filtro, 432 y −810, y 560 y −820; con 3,0, 343 y
+  −804, y 419 y −421; con 3,5, 368 y −925, y 464 y −414; con 4,0, 394 y −919, y 498 y −487. Con 3,0 mejoran 7 de los 8
+  pares-periodo (GBPCAD en A pierde 6 EUR más). Buena parte de la mejora viene de abrir un 21-25 % menos. Descartado:
+  limitar la distancia a la EMA a 1,5-2,0 ATR (no mejora). Con el filtro ya en el código, el probador reproduce A:
+  EURUSD 53 y +46,22, GBPCAD 97 y −139,93, USDJPY 139 y −309,63, USDCHF 54 y −400,43.

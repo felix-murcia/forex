@@ -63,8 +63,8 @@ auditado:
    fijos en ATR. Si no abre, sigue la entrada de siempre.
 4. **Sentido:** el DI dominante, con la vela en formación. Sin dirección, HOLD.
 5. **Filtros de entrada**, en este orden: mercado lateral, separación de los DI, caída de esa separación dentro de la
-   vela, ADX mínimo, horario del par, agotamiento frente a la EMA, RSI (sobrecompra y sobreventa) y bloqueo tras una
-   pérdida del par.
+   vela, ADX mínimo, horario del par, agotamiento frente a la EMA, recorrido a favor desde hace 24 h, RSI
+   (sobrecompra y sobreventa) y bloqueo tras una pérdida del par.
 6. **Límites de la cuenta:** pérdida diaria, caída desde el máximo, cupos de posiciones (por par, total y por
    dirección) y riesgo agregado.
 7. **Riesgo de la operación:** SL y TP en los soportes y resistencias más cercanos (nunca inventados), TP de al menos
