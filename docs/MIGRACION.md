@@ -541,3 +541,7 @@ egistro_diario.jsonl`, solo añadiendo. Prueba en seco con
   +33,48, y 26 y +67,74. Elegido 1,0. Descartadas en la misma medición: no abrir con un swing a favor más cerca que
   la banda del TP (mejora GBPCAD y empeora EURUSD, también a 0,25 ATR) y `ADX_MIN=0.20` (efecto pequeño y opuesto
   en los dos pares).
+- Despliegue (2026-12-25, 11:21 UTC): ratio TP/SL mínimo activo (`RATIO_TP_SL_MIN=1.0`). Durante el trabajo
+  `ADX_MIN` cambió en el `.env` desde fuera (0 → 0.20 → 0.25); Félix pidió volver a 0 antes de desplegar. Arranque
+  sin errores; `/salud` 503 solo por `ciclo`, igual que antes del reinicio: es Navidad, el mercado está cerrado y el
+  EA no consulta desde las 22:05 UTC del 24. El primer `/predict` con la regla llegará con la reapertura.
