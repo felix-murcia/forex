@@ -589,3 +589,9 @@ egistro_diario.jsonl`, solo añadiendo. Prueba en seco con
   copia del inicio, el `.env` solo cambió en esa variable. Arranque sin errores; `/salud` 503 solo por `ciclo`, igual
   que antes del reinicio: el mercado está cerrado por Navidad. Las alertas de conciliación de las órdenes 100 y 103
   (cierre ausente) vienen del 24/12 a las 13:48 UTC, no de este cambio.
+- Cierre ausente con un solo aviso (2026-12-25): la conciliación recordaba en memoria los cierres ausentes avisados,
+  así que cada reinicio repetía la alerta crítica y la auditoría. Las órdenes 100 (GBPCAD) y 103 (EURUSD), `pending`
+  sin posición desde el 24/12, sumaban 17 filas de auditoría cada una. Ahora lee de la auditoría las órdenes ya avisadas
+  (`cierres_ausentes_auditados`): cada cierre ausente se avisa una sola vez, también tras reiniciar. Siguen `pending`
+  hasta que las resuelva una persona. Desplegado a las 12:57 UTC: sin líneas de conciliación al arrancar ni filas
+  nuevas de auditoría.

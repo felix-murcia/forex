@@ -90,7 +90,7 @@ La documentación interactiva de FastAPI está en `/docs`.
 
 | Tarea | Cada | Qué hace |
 |---|---|---|
-| Conciliación | `CONCILIACION_CADA_MIN` | Una orden `pending` sin posición en MT5 es un cierre que no ha llegado: se audita y se alerta. |
+| Conciliación | `CONCILIACION_CADA_MIN` | Una orden `pending` sin posición en MT5 es un cierre que no ha llegado: se audita y se alerta una sola vez, también tras reiniciar. |
 | Silencio del EA | `SILENCIO_CADA_MIN` | Con el mercado abierto, demasiado tiempo sin `/predict` es una alerta. |
 | Equity | `EQUITY_FOTO_CADA_MIN` | Foto de la cuenta y, al cambiar el día del bróker, la línea del día anterior en el registro diario (JSONL). |
 
