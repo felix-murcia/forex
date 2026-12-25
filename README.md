@@ -67,8 +67,8 @@ auditado:
    pérdida del par.
 6. **Límites de la cuenta:** pérdida diaria, caída desde el máximo, cupos de posiciones (por par, total y por
    dirección) y riesgo agregado.
-7. **Riesgo de la operación:** SL y TP en los soportes y resistencias más cercanos (nunca inventados), spread frente al
-   SL, lote por riesgo y ganancia mínima que pague la comisión.
+7. **Riesgo de la operación:** SL y TP en los soportes y resistencias más cercanos (nunca inventados), TP de al menos
+   `RATIO_TP_SL_MIN` veces el SL, spread frente al SL, lote por riesgo y ganancia mínima que pague la comisión.
 
 El probador usa la misma función (`src/application/decision.py`) con las mismas velas: lo que se mide es lo que opera.
 

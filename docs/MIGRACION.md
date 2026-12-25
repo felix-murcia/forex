@@ -532,3 +532,12 @@ egistro_diario.jsonl`, solo añadiendo. Prueba en seco con
 - Despliegue (2026-12-24, 16:50 UTC): bloqueo tras pérdida activo (`BLOQUEO_TRAS_PERDIDA=true`, 2 velas) y `.env`
   ordenado por bloques con un comentario por variable. `/salud` 200; 15 `/predict` con 200 de 16:51 a 16:53, sin
   respuestas distintas de 200. USDCHF llegó al riesgo (consulta de su última pérdida, del 21/12: no bloquea).
+- Ratio TP/SL mínimo (2026-12-25): `preparar` no abre si el TP queda por debajo de `RATIO_TP_SL_MIN` veces el SL
+  (motivo `ratio_tp_sl_bajo`; 0 no limita). No se aplica a la ruptura H4 (`preparar_atr`: SL y TP fijos del `.env`).
+  Origen: la orden 109 (GBPCAD BUY del 24/12 a 1,83619, TP 15,1 y SL 17,5 pips, comprada 1,3 pips bajo el máximo del
+  día) y la 107. En el probador, el 78-83 % de las operaciones tenía TP < SL y eran las que perdían. Probador cada 5
+  min con `ADX_MIN=0`, GBPCAD 16/09-16/12/2026 y EURUSD 23/08-23/11/2026 (operaciones y EUR): sin la regla 121 y
+  −256,36, y 109 y −144,27; con 0,8, 88 y −80,65, y 55 y −58,31; con 1,0, 60 y +38,10, y 37 y +83,52; con 1,2, 41 y
+  +33,48, y 26 y +67,74. Elegido 1,0. Descartadas en la misma medición: no abrir con un swing a favor más cerca que
+  la banda del TP (mejora GBPCAD y empeora EURUSD, también a 0,25 ATR) y `ADX_MIN=0.20` (efecto pequeño y opuesto
+  en los dos pares).
